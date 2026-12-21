@@ -1,0 +1,969 @@
+# Krikbuzz Live — Setup Guide
+
+Everything needed to go from a fresh machine to a running local stack, a production deployment
+with two instances, CI, secrets and monitoring. Follow the parts in order the first time; later,
+jump to the part you need.
+
+Sources of truth: [PLAN.md](PLAN.md) (when each step happens) · [ARCHITECTURE.md](ARCHITECTURE.md)
+§3, §4, §15, §18 · [DATABASE.md](DATABASE.md) §8, §9 · [AGENTS.md](AGENTS.md) §11 ·
+[DESIGN.md](DESIGN.md) (fonts and icons).
+
+| Part | You'll end with | Time |
+|---|---|---|
+| [1. Machine](#1-machine-prerequisites) | Node, pnpm, Docker, Git, CLIs installed | 20 min |
+| [2. Accounts](#2-accounts) | GitHub, host, Anthropic, uptime monitor | 15 min |
+| [3. Repository scaffold](#3-repository-scaffold) | Monorepo with config files (PLAN task 0.1) | 30 min |
+| [4. Local services](#4-local-services) | Postgres + Redis in Docker with the three roles | 10 min |
+| [5. Environment variables](#5-environment-variables) | `.env` with generated secrets | 10 min |
+| [6. Run locally](#6-run-locally) | App at `localhost:3000`, match bowling | 5 min |
+| [7. Production](#7-production-deployment) | Public URL, 2 replicas, migrations on deploy | 45 min |
+| [8. CI/CD](#8-cicd) | Tests on every push, nightly evals | 15 min |
+| [9. Monitoring and spend](#9-monitoring-and-spend-limits) | Alerts and budget caps | 10 min |
+| [10. Verify](#10-verification-checklist) | Day 1 gate passes | 5 min |
+
+> Commands are for **macOS** (zsh). Linux works the same with your package manager in place of
+> Homebrew. On Windows, use **WSL 2** (Ubuntu) and Docker Desktop's WSL integration; run every
+> command inside WSL.
+
+---
+
+## 1. Machine prerequisites
+
+### 1.1 Homebrew and Git
+
+```bash
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+```
+
+```bash
+brew install git gh jq
+```
+
+```bash
+git config --global user.name "Your Name" && git config --global user.email "you@example.com"
+```
+
+### 1.2 Node.js 22 (via fnm) and pnpm
+
+```bash
+brew install fnm && echo 'eval "$(fnm env --use-on-cd)"' >> ~/.zshrc && source ~/.zshrc
+```
+
+```bash
+fnm install 22 && fnm default 22
+```
+
+```bash
+corepack enable && corepack prepare pnpm@latest --activate
+```
+
+Check: `node -v` prints `v22.x`, `pnpm -v` prints `9.x` or newer.
+
+### 1.3 Docker Desktop
+
+```bash
+brew install --cask docker
+```
+
+Open Docker Desktop once and wait until it says it's running. Check: `docker compose version`.
+
+### 1.4 Platform CLIs
+
+| CLI | Install | Used for |
+|---|---|---|
+| GitHub CLI (`gh`) | installed above | Creating the repo, secrets |
+| Railway CLI | `brew install railway` | Production deploys and logs |
+| Anthropic CLI (`ant`) | `brew install anthropics/tap/ant` | Local Claude sign-in (no API key needed locally) |
+| `psql` | `brew install libpq && brew link --force libpq` | Creating database roles in production |
+
+### 1.5 Editor (recommended)
+
+VS Code or Cursor with the ESLint, Prettier, Tailwind CSS IntelliSense and Docker extensions. Enable
+"format on save".
+
+---
+
+## 2. Accounts
+
+| Account | Why | Notes |
+|---|---|---|
+| **GitHub** | Public repo, Actions CI | The repo must be **created on or after 21 Dec 2026** (PRD §17) |
+| **Railway** (or Fly.io) | Hosting app, Postgres and Redis | Use a paid plan that **never sleeps**; free tiers that idle stop the simulator |
+| **Anthropic Console** | Claude API for the AI agents | Separate from a claude.ai account; add billing credit and a spend limit |
+| **UptimeRobot** or **Better Stack** | Uptime alerts until 31 Jan | Free tier is enough (5-minute checks) |
+
+Sign the CLIs in:
+
+```bash
+gh auth login
+```
+
+```bash
+railway login
+```
+
+```bash
+ant auth login
+```
+
+`ant auth login` opens a browser to sign in to the Anthropic Console and stores a local credential
+the SDK picks up automatically, so local development needs no API key in `.env`. If you'd rather
+use a key, create one in the Console and set `ANTHROPIC_API_KEY` in `.env` instead (§5).
+
+> If you use Claude Code on this machine: when it warns that its own `/login` is expiring or has
+> ended, run `/login` before continuing. Otherwise it can switch to this Console sign-in without
+> asking, which sends the conversation to the Console organization and bills it there.
+
+---
+
+## 3. Repository scaffold
+
+This is PLAN task 0.1–0.4. The docs already in the folder become the first commit.
+
+### 3.1 Create the public repo
+
+```bash
+cd ~/Downloads/Krikbuzz && git init -b main
+```
+
+```bash
+git add . && git commit -m "docs: add product, design, architecture, database, API, agents, plan and setup docs"
+```
+
+```bash
+gh repo create krikbuzz-live --public --source . --push
+```
+
+### 3.2 Workspace files
+
+Create these at the repo root.
+
+**`pnpm-workspace.yaml`**
+
+```yaml
+packages:
+  - "apps/*"
+  - "packages/*"
+```
+
+**`.nvmrc`**
+
+```
+22
+```
+
+**`package.json`**
+
+```json
+{
+  "name": "krikbuzz-live",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@9.15.0",
+  "engines": { "node": ">=22 <23" },
+  "scripts": {
+    "dev": "pnpm --filter @krikbuzz/shared build && pnpm -r --parallel --filter ./apps/* dev",
+    "build": "pnpm --filter @krikbuzz/shared build && pnpm --filter @krikbuzz/web build && pnpm --filter @krikbuzz/server build",
+    "start": "pnpm --filter @krikbuzz/server start",
+    "lint": "eslint .",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "test:e2e": "pnpm --filter @krikbuzz/web test:e2e",
+    "db:generate": "pnpm --filter @krikbuzz/server db:generate",
+    "db:migrate": "pnpm --filter @krikbuzz/server db:migrate",
+    "seed": "pnpm --filter @krikbuzz/server seed",
+    "seed:game": "pnpm --filter @krikbuzz/server seed:game",
+    "eval:ai": "tsx scripts/eval-ai.ts",
+    "load:ws": "tsx scripts/load-ws.ts",
+    "smoke": "tsx scripts/smoke.ts",
+    "test:chaos": "pnpm --filter @krikbuzz/server test:chaos",
+    "format": "prettier --write ."
+  }
+}
+```
+
+Set `packageManager` to the version `pnpm -v` printed.
+
+**`tsconfig.base.json`**
+
+```json
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "lib": ["ES2023"],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "exactOptionalPropertyTypes": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "declaration": true,
+    "sourceMap": true
+  }
+}
+```
+
+**`.gitignore`**
+
+```gitignore
+node_modules/
+dist/
+.next/
+coverage/
+playwright-report/
+test-results/
+reports/*.json
+.env
+.env.*
+!.env.example
+.DS_Store
+*.log
+```
+
+**`.editorconfig`** and **`.prettierrc.json`**
+
+```ini
+root = true
+[*]
+indent_style = space
+indent_size = 2
+end_of_line = lf
+insert_final_newline = true
+charset = utf-8
+```
+
+```json
+{ "singleQuote": true, "semi": true, "trailingComma": "all", "printWidth": 100 }
+```
+
+### 3.3 Root dev dependencies
+
+```bash
+pnpm add -Dw typescript tsx prettier eslint @eslint/js typescript-eslint eslint-plugin-boundaries eslint-config-prettier
+```
+
+**`eslint.config.js`** (dependency rules from ARCHITECTURE §5.3)
+
+```js
+import js from '@eslint/js';
+import tseslint from 'typescript-eslint';
+import boundaries from 'eslint-plugin-boundaries';
+import prettier from 'eslint-config-prettier';
+
+export default tseslint.config(
+  { ignores: ['**/dist/**', '**/.next/**', '**/coverage/**'] },
+  js.configs.recommended,
+  ...tseslint.configs.recommended,
+  {
+    plugins: { boundaries },
+    settings: {
+      'boundaries/elements': [
+        { type: 'shared', pattern: 'packages/shared/*' },
+        { type: 'web', pattern: 'apps/web/*' },
+        { type: 'server', pattern: 'apps/server/*' },
+      ],
+    },
+    rules: {
+      'boundaries/element-types': ['error', {
+        default: 'disallow',
+        rules: [
+          { from: 'shared', allow: ['shared'] },
+          { from: 'web', allow: ['web', 'shared'] },
+          { from: 'server', allow: ['server', 'shared'] },
+        ],
+      }],
+      'no-restricted-imports': ['error', {
+        paths: [{ name: '@anthropic-ai/sdk', message: 'Only apps/server/src/ai/llm.ts may import the Claude SDK (AGENTS.md §4).' }],
+      }],
+    },
+  },
+  { files: ['apps/server/src/ai/llm.ts'], rules: { 'no-restricted-imports': 'off' } },
+  prettier,
+);
+```
+
+### 3.4 Shared package
+
+```bash
+mkdir -p packages/shared/src && cd packages/shared && pnpm init && cd ../..
+```
+
+Edit `packages/shared/package.json`:
+
+```json
+{
+  "name": "@krikbuzz/shared",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" } },
+  "scripts": {
+    "build": "tsup src/index.ts --format esm --dts --clean",
+    "dev": "tsup src/index.ts --format esm --dts --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  }
+}
+```
+
+```bash
+pnpm --filter @krikbuzz/shared add zod && pnpm --filter @krikbuzz/shared add -D tsup vitest
+```
+
+`packages/shared/tsconfig.json`:
+
+```json
+{ "extends": "../../tsconfig.base.json", "compilerOptions": { "outDir": "dist", "rootDir": "src" }, "include": ["src"] }
+```
+
+### 3.5 Server app
+
+```bash
+mkdir -p apps/server/src && cd apps/server && pnpm init && cd ../..
+```
+
+`apps/server/package.json` (name and scripts):
+
+```json
+{
+  "name": "@krikbuzz/server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "build": "tsup src/main.ts --format esm --clean",
+    "start": "node dist/main.js",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "tsx src/db/migrate.ts",
+    "seed": "tsx src/db/seed.ts",
+    "seed:game": "tsx src/db/seed-game.ts"
+  }
+}
+```
+
+```bash
+pnpm --filter @krikbuzz/server add @krikbuzz/shared@workspace:* express helmet cors ws pg drizzle-orm ioredis zod jsonwebtoken bcrypt pino pino-http p-queue uuidv7 web-push @anthropic-ai/sdk next react react-dom
+```
+
+```bash
+pnpm --filter @krikbuzz/server add -D drizzle-kit tsup vitest supertest @types/express @types/ws @types/pg @types/jsonwebtoken @types/bcrypt @types/supertest @types/web-push @types/cors
+```
+
+`next`, `react` and `react-dom` are server dependencies because the server process hands page
+requests to Next's request handler (ARCHITECTURE §3.1).
+
+`apps/server/drizzle.config.ts`:
+
+```ts
+import { defineConfig } from 'drizzle-kit';
+
+export default defineConfig({
+  schema: './src/db/schema.ts',
+  out: './src/db/migrations',
+  dialect: 'postgresql',
+  dbCredentials: { url: process.env.DATABASE_MIGRATE_URL ?? process.env.DATABASE_URL! },
+  strict: true,
+});
+```
+
+### 3.6 Web app
+
+```bash
+pnpm create next-app@latest apps/web --ts --tailwind --app --eslint --no-src-dir --import-alias "@/*" --use-pnpm --skip-install
+```
+
+Rename it to `@krikbuzz/web` in `apps/web/package.json`, delete the generated ESLint config (the
+root config covers it), then:
+
+```bash
+pnpm --filter @krikbuzz/web add @krikbuzz/shared@workspace:* zustand @phosphor-icons/react @serwist/next
+```
+
+```bash
+pnpm --filter @krikbuzz/web add -D serwist @playwright/test @axe-core/playwright vitest
+```
+
+Add `"typecheck": "tsc --noEmit"` and `"test:e2e": "playwright test"` to its scripts. In
+`next.config.ts` set `output: 'standalone'`.
+
+**Font:** download the Archivo variable font (SIL Open Font License, from Google Fonts) and place
+the `wdth,wght` variable `woff2` at `apps/web/app/fonts/Archivo-Variable.woff2`; load it with
+`next/font/local` (DESIGN.md Typography). Self-hosting avoids a third-party request on first load.
+
+### 3.7 Install and check
+
+```bash
+pnpm install && pnpm lint && pnpm typecheck
+```
+
+```bash
+git add . && git commit -m "chore: scaffold pnpm monorepo with strict TypeScript and lint boundaries" && git push
+```
+
+---
+
+## 4. Local services
+
+### 4.1 Database role script
+
+`infra/postgres/init.sql` runs once when the local Postgres volume is first created. It creates the
+three roles from DATABASE §8.1. Production roles are created by hand in §7.3.
+
+```sql
+CREATE ROLE krikbuzz_migrate LOGIN PASSWORD 'migrate_local' CREATEROLE;
+CREATE ROLE krikbuzz_app     LOGIN PASSWORD 'app_local';
+CREATE ROLE krikbuzz_ai_ro   LOGIN PASSWORD 'ai_ro_local';
+
+CREATE DATABASE krikbuzz OWNER krikbuzz_migrate;
+\connect krikbuzz
+ALTER SCHEMA public OWNER TO krikbuzz_migrate;
+CREATE EXTENSION IF NOT EXISTS citext;
+CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
+
+ALTER ROLE krikbuzz_app   SET statement_timeout = '5s';
+ALTER ROLE krikbuzz_app   SET lock_timeout = '2s';
+ALTER ROLE krikbuzz_app   SET idle_in_transaction_session_timeout = '10s';
+ALTER ROLE krikbuzz_ai_ro SET statement_timeout = '2s';
+ALTER ROLE krikbuzz_ai_ro SET default_transaction_read_only = on;
+```
+
+Table-level grants run inside the migrations (DATABASE §4, §8.1), so they stay in step with the schema.
+These local passwords are for Docker only; never reuse them anywhere else.
+
+### 4.2 `docker-compose.yml`
+
+```yaml
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_PASSWORD: postgres_local
+    command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements"]
+    ports: ["5432:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 2s
+      retries: 30
+
+  redis:
+    image: redis:7
+    ports: ["6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      retries: 30
+
+  app1: &app
+    build: { context: ., dockerfile: infra/Dockerfile }
+    env_file: .env
+    environment:
+      INSTANCE_ID: app-1
+      DATABASE_URL: postgres://krikbuzz_app:app_local@postgres:5432/krikbuzz
+      DATABASE_AI_RO_URL: postgres://krikbuzz_ai_ro:ai_ro_local@postgres:5432/krikbuzz
+      DATABASE_LEADER_URL: postgres://krikbuzz_app:app_local@postgres:5432/krikbuzz
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    profiles: ["prod-like"]
+
+  app2:
+    <<: *app
+    environment:
+      INSTANCE_ID: app-2
+      DATABASE_URL: postgres://krikbuzz_app:app_local@postgres:5432/krikbuzz
+      DATABASE_AI_RO_URL: postgres://krikbuzz_ai_ro:ai_ro_local@postgres:5432/krikbuzz
+      DATABASE_LEADER_URL: postgres://krikbuzz_app:app_local@postgres:5432/krikbuzz
+      REDIS_URL: redis://redis:6379
+
+  nginx:
+    image: nginx:1.27
+    ports: ["8080:80"]
+    volumes: ["./infra/nginx.conf:/etc/nginx/conf.d/default.conf:ro"]
+    depends_on: [app1, app2]
+    profiles: ["prod-like"]
+
+volumes:
+  pgdata:
+```
+
+### 4.3 `infra/nginx.conf` (two instances, WebSocket upgrade)
+
+```nginx
+upstream krikbuzz {
+  server app1:3000;
+  server app2:3000;
+}
+
+map $http_upgrade $connection_upgrade {
+  default upgrade;
+  ''      close;
+}
+
+server {
+  listen 80;
+  location / {
+    proxy_pass http://krikbuzz;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_read_timeout 1h;
+    proxy_send_timeout 1h;
+  }
+}
+```
+
+### 4.4 Start the services
+
+```bash
+docker compose up -d postgres redis
+```
+
+```bash
+docker compose ps
+```
+
+Both should show `healthy`. To start from a clean database later:
+
+```bash
+docker compose down -v && docker compose up -d postgres redis
+```
+
+`down -v` deletes the local database volume; only use it for local data you don't need.
+
+---
+
+## 5. Environment variables
+
+### 5.1 `.env.example` (committed)
+
+```dotenv
+# ---- Runtime ----
+NODE_ENV=development
+PORT=3000
+PUBLIC_ORIGIN=http://localhost:3000
+INSTANCE_ID=local
+LOG_LEVEL=info
+
+# ---- PostgreSQL (DATABASE.md §8) ----
+DATABASE_URL=postgres://krikbuzz_app:app_local@localhost:5432/krikbuzz
+DATABASE_AI_RO_URL=postgres://krikbuzz_ai_ro:ai_ro_local@localhost:5432/krikbuzz
+DATABASE_LEADER_URL=postgres://krikbuzz_app:app_local@localhost:5432/krikbuzz
+DATABASE_MIGRATE_URL=postgres://krikbuzz_migrate:migrate_local@localhost:5432/krikbuzz
+
+# ---- Redis ----
+REDIS_URL=redis://localhost:6379
+
+# ---- Auth (ARCHITECTURE.md §13) ----
+JWT_SECRET=
+JWT_SECRET_PREVIOUS=
+JWT_TTL_SECONDS=86400
+ADMIN_EMAILS=
+SIGNUP_RATE_LIMIT=30
+DEMO_FAN_EMAIL=fan@krikbuzz.demo
+DEMO_FAN_PASSWORD=
+
+# ---- Simulator ----
+BALL_INTERVAL_MS=2500
+OVERS_PER_INNINGS=20
+
+# ---- Claude (AGENTS.md §11) ----
+# Local: leave empty and run `ant auth login`. Production: set from the host's secret store.
+ANTHROPIC_API_KEY=
+AI_ENABLED=true
+AI_MODEL_COMMENTATOR=claude-opus-5-5
+AI_MODEL_MODERATOR=claude-opus-5-5
+AI_MODEL_ASK=claude-opus-5-5
+AI_MODEL_SUMMARY=claude-opus-5-5
+AI_BUDGET_COMMENTATOR=3000
+AI_BUDGET_MODERATOR=5000
+AI_BUDGET_ASK=2000
+AI_BUDGET_SUMMARY=400
+
+# ---- Push (optional) ----
+VAPID_PUBLIC_KEY=
+VAPID_PRIVATE_KEY=
+VAPID_SUBJECT=mailto:you@example.com
+
+# ---- Operations ----
+HEALTH_TOKEN=
+WS_MAX_PER_IP=2000
+```
+
+### 5.2 Create your `.env`
+
+```bash
+cp .env.example .env
+```
+
+Generate the secrets and paste each into `.env`:
+
+| Variable | Generate with |
+|---|---|
+| `JWT_SECRET` | `openssl rand -base64 48` |
+| `HEALTH_TOKEN` | `openssl rand -hex 24` |
+| `DEMO_FAN_PASSWORD` | `openssl rand -base64 18` |
+| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | `npx web-push generate-vapid-keys` |
+
+Put your own email in `ADMIN_EMAILS` to get the admin role when you sign up.
+
+### 5.3 Rules for secrets
+
+- `.env` is git-ignored; never commit it, paste it into chat, or put it in a screenshot.
+- Every new variable goes into `.env.example` (with an empty or safe value), ARCHITECTURE §15 and, for AI settings, AGENTS §11 in the same commit.
+- Production values live only in the host's secret store (§7) and GitHub Actions secrets (§8).
+
+---
+
+## 6. Run locally
+
+```bash
+pnpm db:migrate && pnpm seed
+```
+
+```bash
+pnpm dev
+```
+
+Then check:
+
+| Check | Expected |
+|---|---|
+| `curl -s localhost:3000/api/health` | `{"status":"ok"}` exactly |
+| Open <http://localhost:3000> | Match list with the `demo` match |
+| `npx wscat -c "ws://localhost:3000/ws?matchId=demo&since=0"` | A `ball` message every 2.5 s |
+| Sign up with the email in `ADMIN_EMAILS` | `/admin` opens; a fan account gets 403 there |
+
+**Production-like run** (2 instances behind nginx on port 8080):
+
+```bash
+docker compose --profile prod-like up --build
+```
+
+### Everyday commands
+
+| Task | Command |
+|---|---|
+| All tests | `pnpm test` |
+| One package's tests in watch mode | `pnpm --filter @krikbuzz/shared exec vitest` |
+| E2E + accessibility | `pnpm test:e2e` (first time: `pnpm --filter @krikbuzz/web exec playwright install --with-deps chromium`) |
+| New migration after editing `schema.ts` | `pnpm db:generate`, review the SQL, then `pnpm db:migrate` |
+| Load test (local) | `pnpm load:ws -- --url ws://localhost:3000/ws --clients 50 --minutes 1` |
+| AI evals (spends API credit) | `pnpm eval:ai` |
+| Format | `pnpm format` |
+
+---
+
+## 7. Production deployment
+
+Railway is the default host (ARCHITECTURE §3.2). The same steps map onto Fly.io (notes in §7.8).
+
+### 7.1 Create the project and data services
+
+1. `railway init` in the repo folder, name it `krikbuzz-live`.
+2. In the Railway dashboard: **New → Database → PostgreSQL**, then **New → Database → Redis**.
+3. Set both services' region to **Singapore** (or the closest Asia region offered). The app must be in the same region (ARCHITECTURE §3.2).
+4. Confirm the plan keeps services always on, and that Postgres storage is **≥ 2 GB** (DATABASE §10.1).
+
+### 7.2 Dockerfile
+
+`infra/Dockerfile`:
+
+```dockerfile
+FROM node:22-slim AS base
+ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH
+RUN corepack enable
+WORKDIR /app
+
+FROM base AS deps
+COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
+COPY apps/server/package.json apps/server/
+COPY apps/web/package.json apps/web/
+COPY packages/shared/package.json packages/shared/
+RUN pnpm install --frozen-lockfile
+
+FROM deps AS build
+COPY . .
+RUN pnpm build && pnpm prune --prod
+
+FROM base AS runtime
+ENV NODE_ENV=production PORT=3000
+COPY --from=build /app /app
+USER node
+EXPOSE 3000
+CMD ["pnpm", "start"]
+```
+
+Slim this further on Day 6 by copying only `dist`, `.next/standalone`, static assets and production
+dependencies (ARCHITECTURE §18.1).
+
+### 7.3 Database roles in production
+
+Connect with the admin connection string Railway shows for Postgres (use the **direct**, not
+pooled, URL):
+
+```bash
+psql "<railway-postgres-admin-url>"
+```
+
+Then run, with strong generated passwords (`openssl rand -base64 32` each):
+
+```sql
+CREATE ROLE krikbuzz_app   LOGIN PASSWORD '<app-password>';
+CREATE ROLE krikbuzz_ai_ro LOGIN PASSWORD '<ai-ro-password>';
+CREATE EXTENSION IF NOT EXISTS citext;
+ALTER ROLE krikbuzz_app   SET statement_timeout = '5s';
+ALTER ROLE krikbuzz_app   SET lock_timeout = '2s';
+ALTER ROLE krikbuzz_app   SET idle_in_transaction_session_timeout = '10s';
+ALTER ROLE krikbuzz_ai_ro SET statement_timeout = '2s';
+ALTER ROLE krikbuzz_ai_ro SET default_transaction_read_only = on;
+```
+
+The Railway admin user acts as `krikbuzz_migrate` (it owns the schema and runs migrations).
+Store the passwords only in Railway variables.
+
+### 7.4 App service
+
+1. **New → GitHub repo → krikbuzz-live**. Builder: Dockerfile at `infra/Dockerfile`.
+2. Region: the same as the databases.
+3. Add `railway.json` at the repo root so settings live in git:
+
+```json
+{
+  "$schema": "https://railway.com/railway.schema.json",
+  "build": { "builder": "DOCKERFILE", "dockerfilePath": "infra/Dockerfile" },
+  "deploy": {
+    "preDeployCommand": "pnpm db:migrate && pnpm seed",
+    "startCommand": "pnpm start",
+    "healthcheckPath": "/api/health",
+    "numReplicas": 1,
+    "restartPolicyType": "ALWAYS"
+  }
+}
+```
+
+Start with `numReplicas: 1`; switch to `2` in PLAN task 4.5 once the Redis bus is in.
+
+### 7.5 Production variables
+
+Set these on the app service (**Variables** tab). Reference Railway's own variables where it offers
+them instead of copying values.
+
+| Variable | Value |
+|---|---|
+| `NODE_ENV` | `production` |
+| `PUBLIC_ORIGIN` | `https://<your-domain>` |
+| `DATABASE_URL` | `postgres://krikbuzz_app:<app-password>@<host>:<port>/<db>` (pooled URL is fine) |
+| `DATABASE_AI_RO_URL` | Same host, `krikbuzz_ai_ro` user |
+| `DATABASE_LEADER_URL` | **Direct** (non-pooled) URL, `krikbuzz_app` user; session advisory locks need it (DATABASE §8.2) |
+| `DATABASE_MIGRATE_URL` | Railway's admin URL (used only by the pre-deploy command) |
+| `REDIS_URL` | Reference the Redis service's URL |
+| `JWT_SECRET`, `HEALTH_TOKEN`, `DEMO_FAN_PASSWORD` | New values from §5.2; never the local ones |
+| `ADMIN_EMAILS` | Your email |
+| `ANTHROPIC_API_KEY` | A key created in the Anthropic Console for this deployment |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | From §5.2 (generate a production pair) |
+| Everything else | Defaults from `.env.example` |
+
+### 7.6 Domain and TLS
+
+**Settings → Networking → Generate Domain** gives a `*.up.railway.app` URL with TLS. A custom domain
+is optional; if you add one, update `PUBLIC_ORIGIN`. This one URL is the submitted live link: pages,
+`/api/*` and `wss://…/ws` all come from it.
+
+### 7.7 Deploy and verify
+
+```bash
+git push
+```
+
+Railway builds, runs the pre-deploy migrations and seed, then starts the service. Check:
+
+```bash
+curl -s https://<your-domain>/api/health
+```
+
+```bash
+npx wscat -c "wss://<your-domain>/ws?matchId=demo&since=0"
+```
+
+```bash
+railway logs
+```
+
+### 7.8 Fly.io instead (optional)
+
+`fly launch --no-deploy` in the repo (region `sin` or `bom`), point `dockerfile` at
+`infra/Dockerfile`, set `[deploy] release_command = "pnpm db:migrate && pnpm seed"`,
+`min_machines_running = 2`, `auto_stop_machines = "off"`, and `[[services]]` on port 3000 with
+`/api/health` checks. Add secrets with `fly secrets set KEY=value`. Use managed Postgres and Redis
+(Upstash) in the same region.
+
+---
+
+## 8. CI/CD
+
+### 8.1 GitHub Actions secrets
+
+```bash
+gh secret set ANTHROPIC_API_KEY
+```
+
+```bash
+gh secret set LIVE_URL --body "https://<your-domain>"
+```
+
+```bash
+gh secret set HEALTH_TOKEN
+```
+
+`ANTHROPIC_API_KEY` here should be a separate Console key for CI so it can be revoked on its own.
+
+### 8.2 `.github/workflows/ci.yml` (every push and PR)
+
+```yaml
+name: CI
+on: [push, pull_request]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: postgres_local }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-retries 30
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 2s --health-retries 30
+    env:
+      NODE_ENV: test
+      JWT_SECRET: ci-only-secret-at-least-thirty-two-characters
+      DATABASE_URL: postgres://krikbuzz_app:app_local@localhost:5432/krikbuzz
+      DATABASE_AI_RO_URL: postgres://krikbuzz_ai_ro:ai_ro_local@localhost:5432/krikbuzz
+      DATABASE_LEADER_URL: postgres://krikbuzz_app:app_local@localhost:5432/krikbuzz
+      DATABASE_MIGRATE_URL: postgres://krikbuzz_migrate:migrate_local@localhost:5432/krikbuzz
+      REDIS_URL: redis://localhost:6379
+      AI_ENABLED: "false"
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: PGPASSWORD=postgres_local psql -h localhost -U postgres -f infra/postgres/init.sql
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm db:migrate
+      - run: pnpm test
+      - run: pnpm build
+      - uses: gitleaks/gitleaks-action@v2
+        env: { GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+      - run: pnpm audit --audit-level high
+```
+
+CI runs with `AI_ENABLED=false`, so tests use recorded Claude responses and cost nothing.
+
+### 8.3 `.github/workflows/nightly.yml`
+
+```yaml
+name: Nightly
+on:
+  schedule: [{ cron: "30 21 * * *" }]   # 03:00 IST
+  workflow_dispatch:
+
+jobs:
+  live-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm load:ws -- --url "${{ secrets.LIVE_URL }}" --clients 50 --minutes 2
+      - run: pnpm eval:ai
+        env: { ANTHROPIC_API_KEY: "${{ secrets.ANTHROPIC_API_KEY }}" }
+      - run: pnpm --filter @krikbuzz/web exec playwright install --with-deps chromium
+      - run: pnpm test:e2e
+        env: { BASE_URL: "${{ secrets.LIVE_URL }}" }
+```
+
+The nightly AI eval spends API credit every night; remove the schedule after 31 Jan, or run it
+manually (`workflow_dispatch`) if you want to keep cost down.
+
+### 8.4 Branch protection
+
+```bash
+gh api -X PUT "repos/{owner}/{repo}/branches/main/protection" --input - <<'EOF'
+{
+  "required_status_checks": { "strict": true, "contexts": ["test"] },
+  "enforce_admins": false,
+  "required_pull_request_reviews": null,
+  "restrictions": null
+}
+EOF
+```
+
+This requires the `test` job to pass before merging into `main`. Skip it if you commit straight to
+`main` during the build week.
+
+---
+
+## 9. Monitoring and spend limits
+
+| What | Where | Setting |
+|---|---|---|
+| Liveness | UptimeRobot / Better Stack | HTTP check on `https://<domain>/api/health` every 5 min, keyword `"status":"ok"`, email alert |
+| Match health | Same | HTTP check on `/api/health/details` with header `X-Health-Token: <HEALTH_TOKEN>`, alert on non-200 |
+| Host spend | Railway → Usage | Usage limit sized for ~6 weeks of 2 replicas + Postgres + Redis |
+| Claude spend | Anthropic Console → Limits | Monthly spend limit matching the AI budgets (AGENTS §10) |
+| Logs | `railway logs` | Structured pino JSON; filter by `"msg":"llm_call"` or `reqId` |
+
+---
+
+## 10. Verification checklist
+
+Matches PLAN Day 1 gate and grows as features land.
+
+- [ ] `node -v` → 22.x, `pnpm -v` → 9.x+, `docker compose ps` → postgres and redis healthy
+- [ ] `pnpm lint && pnpm typecheck && pnpm test` pass locally
+- [ ] `localhost:3000/api/health` and the live URL both return exactly `{"status":"ok"}`
+- [ ] Signup with a new email → 201; the same email again → 409; a fan calling `/api/matches/demo/simulate` → 403
+- [ ] CI badge green on `main`
+- [ ] Live URL, demo fan login and Progress updated in README
+- [ ] Uptime monitor shows the site up; spend limits set
+
+---
+
+## 11. Troubleshooting
+
+| Problem | Cause | Fix |
+|---|---|---|
+| `ECONNREFUSED 127.0.0.1:5432` | Docker not running or services stopped | Start Docker Desktop, then `docker compose up -d postgres redis` |
+| `role "krikbuzz_app" does not exist` | Volume created before `init.sql` existed | `docker compose down -v` then up again (deletes local data) |
+| `permission denied for table …` as `krikbuzz_app` | Migrations not run, or grants missing | `pnpm db:migrate`; check the grants migration |
+| `Invalid environment` at startup | Missing or malformed variable | The error names it; compare with `.env.example` |
+| WebSocket works locally but not in production | Proxy not upgrading connections | On nginx, use §4.3; on Railway/Fly upgrades work by default, so check the URL uses `wss://` and `/ws` |
+| Ball delivery stops after a deploy | Leader lock held by an old instance | Waits ≤ 10 s by design; if longer, check `/api/health/details` `leader` and the logs |
+| Every AI line is a template | No Claude credential, `AI_ENABLED=false`, breaker open or budget spent | Locally run `ant auth login` or set `ANTHROPIC_API_KEY`; check `/api/health/details` `llm` |
+| Claude 401 locally after it worked | `ant` sign-in expired | `ant auth login` again |
+| `credit balance is too low` | Console organization has no credit | Add credit under Billing in the Anthropic Console |
+| Pre-deploy migration fails on Railway | `DATABASE_MIGRATE_URL` missing or pooled | Set it to the direct admin URL |
+| `pnpm: command not found` | Corepack not enabled in this shell | `corepack enable` |
+
+More symptoms, diagnostic queries and incident runbooks: [DEBUGGING.md](DEBUGGING.md).

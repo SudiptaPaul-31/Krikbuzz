@@ -1,0 +1,506 @@
+# Krikbuzz Live — Implementation Plan
+
+A step-by-step build plan from an empty folder to a submitted, monitored production app. Every
+task points at the document section it implements, says exactly which files it creates, and ends
+with a **Done when** check that can be verified, not judged.
+
+Sources of truth: [PRD.md](PRD.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [DATABASE.md](DATABASE.md) ·
+[API.md](API.md) · [AGENTS.md](AGENTS.md) · [DESIGN.md](DESIGN.md). Commands and config files for
+P0 and the deploy tasks are in [SETUP.md](SETUP.md); how to build each feature, layer by layer, is
+in [FEATURES.md](FEATURES.md); how each is tested and QA'd is in [TESTING.md](TESTING.md). If this plan disagrees with them,
+they win and this plan is corrected.
+
+---
+
+## 1. How to use this plan
+
+- Work through tasks **in order of their IDs** unless §3 says two can run in parallel.
+- A task is finished only when its **Done when** line is true and its tests pass in CI.
+- One task ≈ one to three commits, using the commit message given (Conventional Commits).
+- At the end of each day: deploy, run the day's **gate** (§4), update the README Progress table and changelog, and tick the task boxes here.
+- If a day slips, apply the **cut lines** in §6 instead of working past midnight.
+
+**Status legend:** `[ ]` not started · `[~]` in progress · `[x]` done.
+
+### Priorities (PRD §1)
+
+When two things compete for time: **contract exactness → realtime correctness → prediction
+correctness → AI grounding → UX polish → bonus.** A feature that breaks a contract test costs more
+points than it earns.
+
+---
+
+## 2. Timeline at a glance
+
+| Day | Date | Phase | Outcome | Points at stake |
+|---|---|---|---|---|
+| 1 | Mon 21 Dec | P0 Foundation | Repo, CI, schema, auth, deployed health check | Auth 10, Engineering |
+| 2 | Tue 22 Dec | P1 Live core | Simulator, `/balls`, WebSocket replay, 50-client test passes | Live feed 12, Realtime 20 |
+| 3 | Wed 23 Dec | P2 Predictions + chat | Race-safe predictions, leaderboard, rate-limited chat | Predictions 15, Chat 10 |
+| 4 | Thu 24 Dec | P3 AI | Claude gateway, commentary, moderation, Ask, summary, evals | AI 18 |
+| 5 | Fri 25 Dec | P4 Product + scale-out | Full mobile UI, accessibility, 2 instances via Redis | Engineering 15, G1 |
+| 6 | Sat 26 Dec | P5 Bonus + hardening | PWA, push, voice, E2E, 1,000-client load test, security pass | Bonus +30 |
+| 7 | Sun 27 Dec | P6 Ship | Freeze 4 PM, docs and results, submit by 8 PM IST | All |
+| 8+ | 28 Dec – 31 Jan | P7 Operate | Live link stays green unattended | Uptime rule |
+
+---
+
+## 3. Dependency map
+
+```mermaid
+flowchart LR
+  P0a["0.1–0.4 scaffold"] --> P0b["0.5 schema"] --> P0c["0.6 auth"] --> P0d["0.8 deploy"]
+  P0a --> P0e["0.7 CI"]
+  P0b --> P1a["1.1 scoring engine"] --> P1b["1.3 ball writer"] --> P1c["1.4 simulator"]
+  P1c --> P1d["1.7 WS hub"] --> P1e["1.9 load test"]
+  P1b --> P2a["2.1 predictions"] --> P2b["2.3 leaderboard"]
+  P0c --> P2c["2.5 chat"]
+  P2c --> P3b["3.5 moderator"]
+  P3a["3.1 gateway + 3.2 verifier"] --> P3c["3.4 commentator"] & P3b & P3d["3.6 Ask"] & P3e["3.7 summary"]
+  P1d --> P4a["4.1 UI"]
+  P1d --> P4b["4.5 two instances"]
+  P4a --> P5a["5.x bonus"]
+```
+
+**Critical path:** 0.1 → 0.5 → 1.1 → 1.3 → 1.4 → 1.7 → 1.9. Everything that scores realtime
+points sits on it, so nothing else starts on Day 2 until 1.7 works.
+
+**Safe to run in parallel** (separate files, no shared state): 0.4 (web scaffold) with 0.5–0.6;
+1.10 (minimal UI) with 1.8 (realtime tests); 2.5 (chat) with 2.1–2.3; 3.6 (Ask) with 3.4/3.5;
+4.1 (UI) with 4.5 (scale-out); 5.1–5.3 (bonus features) with each other.
+
+---
+
+## 4. Daily gates
+
+Run at the end of each day against the **live URL**. A failed gate is fixed before new work starts.
+
+| Day | Gate |
+|---|---|
+| 1 | `curl /api/health` → exactly `{"status":"ok"}`; signup with a new email → 201; fan on an admin route → 403; CI green |
+| 2 | Match is bowling unattended; `wscat …/ws?matchId=demo&since=0` streams; `load-ws.ts` 50 clients × 5 min → missed 0, duplicates 0, p99 < 300 ms |
+| 3 | Predict-after-first-ball → 409; duplicate → 409; leaderboard updates after an over; 7 chats in 1 s → 5 × 201 + 2 × 429 |
+| 4 | Commentary appears without slowing balls (fan-out p99 unchanged with AI on vs off); `eval-ask` ≥ 19/20 with 0 invented numbers |
+| 5 | Two instances: a client on each receives identical seqs; killing the leader resumes the match within 10 s with no gaps; axe = 0 violations |
+| 6 | 1,000-client load test recorded; PWA offline scorecard works; push arrives on a forced wicket; E2E green |
+| 7 | Submission checklist (§11) fully ticked from a private window on mobile data |
+
+---
+
+## 5. Phases and tasks
+
+### P0 — Foundation (Day 1, Mon 21 Dec)
+
+**Goal:** a public URL that passes the auth contract, with CI and the full schema in place.
+
+#### [ ] 0.1 Repository and monorepo scaffold
+- **Implements:** ARCHITECTURE §4, §5.1; PRD §17 (repo created after 21 Dec).
+- **Steps:**
+  1. Create the **public** GitHub repo `krikbuzz-live`; `git init`; first commit is the docs folder as-is.
+  2. Add `pnpm-workspace.yaml` (`apps/*`, `packages/*`), root `package.json` scripts (`dev`, `build`, `lint`, `typecheck`, `test`, `test:e2e`, `db:migrate`, `seed`, `eval:ai`), `.nvmrc` (22), `tsconfig.base.json` (`strict`, ESM, `noUncheckedIndexedAccess`).
+  3. ESLint flat config with `typescript-eslint` and `eslint-plugin-boundaries` encoding ARCHITECTURE §5.3; Prettier.
+  4. `.gitignore` (`.env`, `node_modules`, `.next`, `dist`), `.env.example` with every variable from ARCHITECTURE §15 and AGENTS §11.
+- **Files:** root config files above.
+- **Done when:** `pnpm install && pnpm lint && pnpm typecheck` succeed on an empty workspace.
+- **Commit:** `chore: scaffold pnpm monorepo with strict TypeScript and lint boundaries`
+
+#### [ ] 0.2 Shared package skeleton
+- **Implements:** ARCHITECTURE §5.1 `packages/shared`; API §2.3, §6.
+- **Steps:**
+  1. `packages/shared` with tsup build to ESM + types.
+  2. `schemas/common.ts`: ids, `seq`, bucket enum, extra types, wicket kinds, the **error code enum** (all 19 codes from API §6) and the error envelope schema.
+  3. `constants.ts`: chat 280, ask 300, rate windows, bucket ranges.
+- **Done when:** both apps can import `@krikbuzz/shared` and a round-trip test parses the error envelope.
+- **Commit:** `feat(shared): add common schemas, error codes and constants`
+
+#### [ ] 0.3 Server skeleton with health
+- **Implements:** ARCHITECTURE §3.1, §5.2, §12.1; API §2, §4.1.
+- **Steps:**
+  1. `config/env.ts` (zod-parsed env; exit on invalid).
+  2. `observability/logger.ts` (pino with redaction of `authorization`, `password`, `token`).
+  3. `http/app.ts`: `helmet`, JSON limit 10 KB, 415 for non-JSON bodies, request id, `errors.ts` (`AppError`, final handler → envelope), `validate.ts`.
+  4. `modules/health/routes.ts`: `GET /api/health` → `res.type('application/json').send('{"status":"ok"}')`.
+  5. `main.ts`: one `http.Server`; Express for `/api/*`; Next handler for everything else; graceful `SIGTERM` stub.
+- **Tests:** contract test asserting the health body is byte-equal to `{"status":"ok"}`; unknown route → 404 envelope; bad JSON → 400 envelope.
+- **Done when:** `pnpm dev` serves `/api/health` and the Next page on the same port.
+- **Commit:** `feat(server): bootstrap express with error envelope and exact health route`
+
+#### [ ] 0.4 Web skeleton with design tokens
+- **Implements:** DESIGN.md tokens, typography, icons; ARCHITECTURE §14.3.
+- **Steps:**
+  1. Next.js App Router app in `apps/web`, Tailwind 4.
+  2. `styles/tokens.css`: every DESIGN.md token as CSS variables under `[data-theme="night"]` and `[data-theme="day"]`; Tailwind theme maps to them.
+  3. Archivo variable font via `next/font/local`; `tabular-nums` on `body`.
+  4. `components/ui/Icon.tsx` exporting only the 8 Phosphor icons; lint rule banning other icon imports.
+  5. Placeholder routes: `/`, `/match/[id]`, `/login`, `/signup`, `/admin`, `/offline`.
+- **Done when:** pages render in both themes with no raw hex values in components (`grep -r '#[0-9a-fA-F]\{6\}' apps/web/components` is empty).
+- **Commit:** `feat(web): add Next.js shell with DESIGN.md tokens, Archivo and icon set`
+
+#### [ ] 0.5 Database schema, migrations and seed
+- **Implements:** DATABASE §4 (all DDL), §8.1 (roles), §9.1–9.2; ARCHITECTURE §6.
+- **Steps:**
+  1. `docker-compose.yml` with `postgres:16` and `redis:7` services.
+  2. `db/schema.ts` in Drizzle mirroring DATABASE §4 exactly: tables, `CHECK`s, unique keys, partial and BRIN indexes, generated `total_runs`.
+  3. Custom migration for `citext`, `bucket_for` / `bucket_rank` / `bucket_points`, `touch_updated_at` triggers, `fillfactor` and autovacuum settings, the three roles and grants.
+  4. `db/client.ts` with the `app` and `ai` pools (and the dedicated `leader` client for later).
+  5. `db/seed.ts`: 2 teams, 22 fictional players (5 bowlers each), the `demo` match and its `match_state`, demo fan, `ADMIN_EMAILS` promotion. Idempotent.
+  6. `pnpm db:migrate`, `pnpm seed` scripts.
+- **Tests:** migrations from zero + `drizzle-kit check`; constraint suite (each invalid ball combination → `23514`); bucket parity (SQL vs TS, runs 0–36); `krikbuzz_ai_ro` gets `42501` on `users`.
+- **Done when:** a fresh database migrates and seeds twice in a row without error.
+- **Commit:** `feat(db): add schema, constraints, roles and idempotent seed`
+
+#### [ ] 0.6 Auth module
+- **Implements:** PRD M1, §13; API §2.4, §4.2; ARCHITECTURE §13.
+- **Steps:**
+  1. `redis/client.ts`, `redis/keys.ts`, `redis/scripts/rate-limit.lua`; `http/middleware/rate-limit.ts` (sliding window, `RateLimit-*` and `Retry-After` headers).
+  2. `auth/passwords.ts` (bcrypt cost 12, dummy-hash compare for unknown emails), `auth/tokens.ts` (HS256, 24 h, `sub`, `role`).
+  3. `require-auth.ts` (verify, reload user, 401) and `require-role.ts` (403).
+  4. Routes: `POST /signup` (body schema strips `role`, `SIGNUP_RATE_LIMIT`), `POST /login` (10/min/IP, identical 401), `GET /me`.
+- **Tests:** API §10 auth row: 201 shape, `role:"admin"` ignored, case-insensitive 409, identical 401 bodies, 401 without token, 403 for a fan on an admin-only test route, 429 + `Retry-After`.
+- **Done when:** all auth contract tests pass against Docker Postgres and Redis.
+- **Commit:** `feat(auth): add signup, login and role guards with Redis rate limits`
+
+#### [ ] 0.7 Continuous integration
+- **Implements:** ARCHITECTURE §18.2; PRD §14.
+- **Steps:** `.github/workflows/ci.yml`: install → lint → typecheck → unit → contract (Postgres + Redis service containers) → build → gitleaks → `pnpm audit --audit-level high`. Add the CI badge to README.
+- **Done when:** a push turns the badge green.
+- **Commit:** `ci: run lint, typecheck, tests, gitleaks and audit on every push`
+
+#### [ ] 0.8 First production deploy
+- **Implements:** ARCHITECTURE §3.2, §18.1, §18.3; PRD §15.
+- **Steps:**
+  1. `infra/Dockerfile` (multi-stage, non-root, `node:22-slim`).
+  2. Provision Postgres and Redis in Singapore or Mumbai on never-sleep plans (≥ 2 GB Postgres storage, DATABASE §10.1).
+  3. Create the app service (1 replica for now), set env from the host secret store, release command `pnpm db:migrate && pnpm seed`.
+  4. Put the URL in README; add the demo fan login.
+- **Done when:** Day 1 gate passes on the public URL.
+- **Commit:** `chore(deploy): add Dockerfile and first production deploy`
+
+---
+
+### P1 — Live core (Day 2, Tue 22 Dec)
+
+**Goal:** an always-live match that every client receives in order, with gap-free reconnect.
+
+#### [ ] 1.1 Scoring engine
+- **Implements:** PRD M2, §8 rules; ARCHITECTURE §8.1.
+- **Steps:** `packages/shared/src/scoring/{state.ts, apply-ball.ts, scorecard.ts}`: pure `applyBall(state, delivery) → { state, ball, events }`; overs display; run rate (2 dp, 0 before first legal ball); required rate; strike rotation; end-of-over swap; new batter at dismissed end; innings end on overs / 10 wickets / target passed mid-over; run out on a wide; events `over_end`, `innings_end`, `game_end`. `predictions/buckets.ts`: `bucketOf`, `pointsFor`.
+- **Tests (unit):** wide (+1, not legal, not faced), no-ball with bat runs (faced, not legal), byes/leg byes (legal, extras only), each wicket kind, odd-run strike swap, over rollover, all out mid-over, chase won mid-over, run out on a wide, run rate formatting, buckets for 0, 5, 6, 10, 11, 24.
+- **Done when:** 100% branch coverage on `scoring/` and `buckets.ts`.
+- **Commit:** `feat(shared): add pure scoring engine with cricket edge-case tests`
+
+#### [ ] 1.2 Roster and outcome model
+- **Implements:** PRD §8 outcome table; ARCHITECTURE §8.2.
+- **Steps:** `sim/roster.ts` (in-memory players, bowler rotation from 5, never consecutive overs); `sim/outcome-model.ts` (seeded PRNG persisted as `rng_state`; PRD weights; last-over and high-required-rate adjustments; wickets only on legal deliveries).
+- **Tests:** same seed → same 500 deliveries; outcome frequencies over 100k draws within ±1% of the weights; no bowler bowls consecutive overs.
+- **Commit:** `feat(sim): add seeded outcome model and bowler rotation`
+
+#### [ ] 1.3 Ball writer transaction
+- **Implements:** DATABASE §5.1, §6; ARCHITECTURE §3.3 (fence), §7.1.
+- **Steps:** `sim/ball-writer.ts`: one transaction — fenced `UPDATE matches … RETURNING last_seq`, `match_state FOR UPDATE`, `applyBall`, insert ball with `score` jsonb, update snapshot (`last_ball_over`), over scoring (6a), innings void (6b), game rollover (6c). Returns the ball, derived events and scored predictions. `balls/mapper.ts` maps rows to the API §3.4 Ball shape.
+- **Tests:** contiguous seqs over a full game; snapshot equals recomputation from balls; stale epoch → rollback and `NotLeader` error; game rollover keeps `seq` running.
+- **Done when:** a test bowls 3 full games through the writer with all assertions green.
+- **Commit:** `feat(sim): add fenced single-transaction ball writer`
+
+#### [ ] 1.4 Simulator, leader election, watchdog, admin control
+- **Implements:** ARCHITECTURE §3.3, §8.2–8.4; API §4.9.
+- **Steps:** `jobs/leader.ts` (Redis `SET NX PX`, Lua renew, Postgres epoch, advisory-lock fallback); `sim/simulator.ts` (drift-free `setTimeout` chain from the scheduled time, `BALL_INTERVAL_MS`); `sim/watchdog.ts`; `modules/admin/routes.ts` with `start|pause|resume|step|speed|reset|force`, 60 s auto-resume, forwarding via `sim:control` when not leader.
+- **Tests:** `step` produces exactly one ball; pause auto-resumes; fan → 403; interval drift over 200 ticks < 50 ms total; two electors → exactly one leader.
+- **Commit:** `feat(sim): add leader-elected simulator with watchdog and admin controls`
+
+#### [ ] 1.5 Bus
+- **Implements:** ARCHITECTURE §5.1 `realtime/bus.ts`, §7.1.
+- **Steps:** `Bus` interface (`publish(matchId, msg)`, `subscribe(handler)`); `InProcessBus` (EventEmitter) and `RedisBus` (separate subscriber connection, `match:*`). Writer publishes **after commit**.
+- **Commit:** `feat(realtime): add bus interface with in-process and Redis implementations`
+
+#### [ ] 1.6 Matches and balls REST
+- **Implements:** API §4.3; DATABASE §5.2.
+- **Steps:** `GET /api/matches`, `GET /api/matches/:id` (with `predictableOvers`), `GET /api/matches/:id/balls?since&limit` (`nextSince`, `truncatedBefore`), `Cache-Control: public, max-age=1`.
+- **Tests:** exact key sets; `since` default 0; `-1` / `abc` → 400; unknown match → 404; contiguous ascending balls; `since` beyond latest → `[]`.
+- **Commit:** `feat(api): add matches and ball replay endpoints`
+
+#### [ ] 1.7 WebSocket hub
+- **Implements:** PRD M3; ARCHITECTURE §7.2–7.5; API §5.
+- **Steps:** `realtime/upgrade.ts` (validate `matchId`, `since`, `types`, optional `token`; 4400 / 4404; no-Origin allowed; per-IP cap); `connection.ts` state machine (`replaying` with buffer → `live`); paged replay (500, backpressure); buffer flush of `seq > lastSent`; `snapshot` when no `since`; stringify once per message; 1 MB → 4008; `types=ball`; `ping`/`pong`; 25 s heartbeat; gap guard on bus messages; Postgres polling while the bus is down; graceful shutdown with 1001.
+- **Done when:** a manual `wscat` session replays from `since=0` and continues live without a gap.
+- **Commit:** `feat(ws): add hub with subscribe-then-replay and gap-free flush`
+
+#### [ ] 1.8 Realtime test suite
+- **Implements:** API §10 WebSocket row; PRD §14.
+- **Tests:** strictly increasing seq; `since=N` starts at N+1; disconnect 10 s + reconnect → continuous; **ball committed during replay delivered exactly once** (inject a commit between query and flush); `types=ball` sends only balls; bad params → 4400; unknown match → 4404; slow consumer → 4008.
+- **Commit:** `test(ws): cover replay ordering, reconnect race and close codes`
+
+#### [ ] 1.9 Load script and first live run
+- **Implements:** PRD §14 "Measuring latency honestly"; ARCHITECTURE §19.
+- **Steps:** `scripts/load-ws.ts`: N clients, clock offset via `ping`/`pong`, per-message `receivedAt − ts − offset`, missed/duplicate detection per client, forced reconnects, p50/p95/p99 report as Markdown.
+- **Done when:** Day 2 gate passes; the 50-client table in README Results is filled with the real numbers, machine and region.
+- **Commit:** `feat(scripts): add WebSocket load and gap test`
+
+#### [ ] 1.10 Minimal live UI
+- **Implements:** ARCHITECTURE §7.6, §14.2; DESIGN scoreboard header, delivery chip, feed row.
+- **Steps:** `lib/ws-client.ts` (backoff with jitter, `since=lastSeq`, dedupe, REST gap fill, `online` / `visibilitychange`); `stores/match-store.ts`; `ScoreHeader`, `OverStrip`, `DeliveryChip`, `FeedRow`, `ConnectionPill`.
+- **Done when:** the live URL shows the match updating on a phone; airplane mode on/off shows "Caught up N balls".
+- **Commit:** `feat(web): add live score header, over strip and ball feed`
+
+---
+
+### P2 — Predictions, leaderboard and chat (Day 3, Wed 23 Dec)
+
+#### [ ] 2.1 Prediction insert and reads
+- **Implements:** PRD M4; DATABASE §5.3; API §4.4.
+- **Steps:** service validates innings/over range (400) then runs the `FOR SHARE` insert; maps 0 rows → 409 `OVER_LOCKED`, `23505` → 409 `PREDICTION_EXISTS` (with the existing prediction); `GET /predictions/me` with derived `locked` status; 30/min/user limit.
+- **Commit:** `feat(predictions): add race-safe prediction insert and my predictions`
+
+#### [ ] 2.2 Prediction events
+- **Implements:** API §5.3 (`prediction_window`, `over_end`, `prediction_result`).
+- **Steps:** writer emits `locked` / `open` windows on an over's first delivery, `over_end` with runs and bucket; hub sends `prediction_result` to token-holding sockets of scored users.
+- **Commit:** `feat(predictions): broadcast windows, over ends and personal results`
+
+#### [ ] 2.3 Leaderboard
+- **Implements:** ARCHITECTURE §9; DATABASE §5.4, §7; API §4.5.
+- **Steps:** `lb-apply-over.lua` (idempotent via `applied` marker, `all` and `game:{n}` keys); rebuild on leader start or missing key; `GET /leaderboard?scope` with tie-breaking and optional `me`; Postgres fallback; `leaderboard` broadcast (top 20) after each scored over.
+- **Commit:** `feat(leaderboard): add Redis projection with Postgres fallback`
+
+#### [ ] 2.4 Concurrency tests
+- **Tests:** 50 concurrent predictions across the first-ball commit → every accepted row committed before the ball, every other rejected, never both; duplicate → 409; scoring for over totals 0, 5, 6, 10, 11, 24; void on all-out mid-over; leaderboard after N overs equals the SQL query; re-applying an over doesn't double points.
+- **Commit:** `test(predictions): cover lock race, duplicates, scoring and voids`
+
+#### [ ] 2.5 Chat pipeline (without the LLM)
+- **Implements:** PRD M5 gates 1–3, 5; API §4.6; DATABASE §4.6, §5.5.
+- **Steps:** validation and sanitising; Lua sliding-window limiter (5 / 10 s, blocked attempts count); `moderation/local-filter.ts` with normalisation (NFKC, leetspeak, repeats, separators), English/Hindi/Bengali word lists, links and phone numbers, cricket allow-list; persist with `author_name`; broadcast `chat`; `GET /chat?before&limit` keyset paging. The LLM step is a no-op until 3.5.
+- **Tests:** 7 messages in 1 s → 5 × 201 + 2 × 429 with `Retry-After`; local-filter fixtures; "filthy cover drive" passes; HTML in text returned as plain text.
+- **Commit:** `feat(chat): add rate-limited chat with local moderation and paging`
+
+---
+
+### P3 — AI on Claude (Day 4, Thu 24 Dec)
+
+#### [ ] 3.1 Claude gateway
+- **Implements:** AGENTS §3, §4, §11.
+- **Steps:** add `@anthropic-ai/sdk`; `ai/llm.ts` with kill switch, Redis budgets per agent, shared circuit breaker, per-agent model/effort/timeout/retries, `fallbacks: "default"` with the beta header, `cache_control` on system prompts, structured outputs via `client.beta.messages.parse()` + `zodOutputFormat`, `stop_reason` classification, typed error handling, `llm_call` log line. A fake client that replays recorded responses for tests. Lint rule: only `ai/llm.ts` imports the SDK.
+- **Tests:** each failure reason (`disabled`, `budget`, `breaker_open`, `timeout`, `refusal`, `max_tokens`, `invalid_output`, `api_error`) maps correctly; breaker opens after 5 failures and half-opens after 30 s.
+- **Commit:** `feat(ai): add Claude gateway with budgets, breaker and refusal fallbacks`
+
+#### [ ] 3.2 Verifier and templates
+- **Implements:** AGENTS §6; PRD §11a template variants.
+- **Steps:** `ai/verifier.ts`; `templates/{commentary,answers,summary,refusal}.ts` (40+ commentary variants by event).
+- **Tests:** verifier accepts `9.5` for `9.50` and parts of `141/4`; rejects an invented number, an unknown name, an ordinal without support; every template renders for every event type.
+- **Commit:** `feat(ai): add grounding verifier and template fallbacks`
+
+#### [ ] 3.3 Prompt files and schemas
+- **Steps:** `ai/prompts/{commentator,moderator,ask-planner,ask-answerer,summarizer}.v1.md` copied from AGENTS §5 with headers; `packages/shared/src/schemas/ai.ts` (`ModerationResult`, `AskAnswer`, `InningsSummary`).
+- **Commit:** `feat(ai): add versioned v1 prompts and output schemas`
+
+#### [ ] 3.4 Commentator
+- **Implements:** PRD M6a; AGENTS §5.1.
+- **Steps:** leader-only `p-queue` (concurrency 4), connected-fan gate, call → verify → template fallback, `UPDATE … WHERE commentary IS NULL`, `commentary` broadcast.
+- **Tests:** with the fake client hanging for 10 s, ball fan-out latency is unchanged (this is the M6a proof); invented number → template; budget spent → template.
+- **Commit:** `feat(ai): add off-path commentary with verification`
+
+#### [ ] 3.5 Moderator and re-checker
+- **Implements:** PRD M5 gate 4; AGENTS §5.2–5.3.
+- **Steps:** plug the moderator into the chat pipeline after the local filter (1.5 s); timeout → publish with `llm_async` and enqueue the re-checker; re-check block → `removed` + `chat_removed`.
+- **Tests:** abusive fixture → 422 with category; injection fixture blocked or classified without obeying; timeout path publishes then removes.
+- **Commit:** `feat(chat): add Claude moderation with async re-check`
+
+#### [ ] 3.6 Ask the match
+- **Implements:** PRD M6b; AGENTS §5.4; DATABASE §5.7; API §4.7.
+- **Steps:** `ask/tools.ts` (13 strict tools on the `ai` pool, `asOfSeq` snapshot, roster name matching); `planner.ts` (manual loop, ≤ 3 rounds, parallel tool execution, shared 4 s deadline, `cannot_answer`); `answerer.ts`; verifier → template; 10 s answer cache; 10/min/user limit.
+- **Commit:** `feat(ai): add Ask the match with SQL tools and grounded answers`
+
+#### [ ] 3.7 Innings summary
+- **Implements:** PRD G2; AGENTS §5.5; API §4.8.
+- **Steps:** facts pack SQL; summarizer → verify → template; idempotent insert; `innings_summary` broadcast; `GET /summary` with `SUMMARY_NOT_READY`.
+- **Commit:** `feat(ai): add innings summary with three highlights`
+
+#### [ ] 3.8 AI evals
+- **Implements:** AGENTS §9; PRD §11b eval table.
+- **Steps:** `pnpm seed:game` deterministic game; fixtures (20 Ask questions, 60 moderation lines, 200 commentary balls, 5 games of summaries); `scripts/eval-ai.ts` writing `reports/ai-eval.md`; recorded-response mode for PR CI; nightly live run.
+- **Done when:** Day 4 gate passes; README AI eval table filled from the live run. **The live run spends API credit: confirm before running.**
+- **Commit:** `test(ai): add grounding, moderation, commentary and summary evals`
+
+---
+
+### P4 — Product UI, accessibility and scale-out (Day 5, Fri 25 Dec)
+
+#### [ ] 4.1 Full match centre UI
+- **Implements:** PRD M7, §12; DESIGN components.
+- **Steps:** header collapse on scroll; tabs with arrow keys; Live (feed, over-end rows, summary cards, commentary fade-in); Scorecard (both innings via `scorecard.ts`); Predict (countdown bar, three buttons, selected/locked states, result toast); Leaderboard (pinned "you" row, scope toggle); Chat (composer, counter, inline 429 countdown and 422 message); Ask (suggestion pills, answer with "As of" tag); login, signup, admin pages; match list.
+- **Done when:** every panel matches the DESIGN.md spec at 390 px in both themes.
+- **Commit:** one per tab, e.g. `feat(web): add predict tab with lock countdown and results`
+
+#### [ ] 4.2 Loading, empty and error states
+- **Implements:** PRD §12 states table; DESIGN states table.
+- **Done when:** each of the 18 state cells can be forced in a Storybook-free dev toggle (`?state=empty` etc.) and renders the specified copy.
+- **Commit:** `feat(web): add loading, empty and error states for every panel`
+
+#### [ ] 4.3 Accessibility and motion
+- **Implements:** DESIGN Accessibility and Motion; ARCHITECTURE §14.3.
+- **Steps:** `lib/announcer.ts` (wickets, boundaries, over ends; "announce every ball" setting); landmarks; focus rings; `aria-describedby` errors; reduced-motion handling; `forced-colors` checks.
+- **Tests:** Playwright + axe on every route at 390 × 844 → 0 violations.
+- **Commit:** `feat(web): add live announcements and accessibility pass`
+
+#### [ ] 4.4 Performance
+- **Steps:** Lighthouse CI config; fix until mobile Performance ≥ 90 and Accessibility 100.
+- **Commit:** `perf(web): meet Lighthouse mobile targets`
+
+#### [ ] 4.5 Two instances
+- **Implements:** PRD G1; ARCHITECTURE §3.3, §7.3, §18.3.
+- **Steps:** switch prod to `RedisBus`; `infra/nginx.conf` and `docker compose up` with 2 instances; host replicas → 2; tests: client per instance gets identical seqs; kill the leader → takeover ≤ 10 s, no gaps; Redis stopped → match continues via advisory lock and polling.
+- **Done when:** Day 5 gate passes.
+- **Commit:** `feat(realtime): run two instances over Redis pub/sub with failover`
+
+---
+
+### P5 — Bonus and hardening (Day 6, Sat 26 Dec)
+
+#### [ ] 5.1 PWA offline scorecard
+- **Steps:** Serwist service worker; precache shell and `/offline`; `lib/offline-store.ts` saves snapshot and scorecard to IndexedDB at each over end; "Offline, as of …" label.
+- **Commit:** `feat(web): add PWA with offline scorecard`
+
+#### [ ] 5.2 Wicket push
+- **Implements:** API §4.10; ARCHITECTURE §14.4.
+- **Steps:** VAPID keys in secrets; `GET /push/public-key`, `POST` / `DELETE /push/subscribe`; leader `jobs/wicket-push.ts` (template text, 5 s timeout, delete on 404/410); toggle in the header menu.
+- **Commit:** `feat(push): notify subscribers on every wicket`
+
+#### [ ] 5.3 Voice Ask
+- **Steps:** `lib/voice.ts` (`SpeechRecognition` `en-IN`, `speechSynthesis`); mic button only where supported.
+- **Commit:** `feat(web): add voice input and spoken answers to Ask`
+
+#### [ ] 5.4 End-to-end tests
+- **Tests:** Playwright at 390 × 844: signup → predict → chat → ask; offline scorecard; admin force wicket.
+- **Commit:** `test(e2e): cover the fan journey, offline mode and admin controls`
+
+#### [ ] 5.5 Load at scale
+- **Steps:** run `load-ws.ts` with 500 and 1,000 clients for 5 minutes against production; profile and fix (stringify once, backpressure, socket caps) until targets hold.
+- **Done when:** README Results has all three rows from real runs.
+- **Commit:** `perf(ws): hold p99 under 1 s at 1,000 clients`
+
+#### [ ] 5.6 Security and operations pass
+- **Implements:** ARCHITECTURE §13, §16; API §8.
+- **Steps:** CSP and headers verified; CI check that the Next bundle contains no `ANTHROPIC_API_KEY` or `JWT_SECRET` value; `pnpm audit` clean; `GET /api/health/details` (admin or `X-Health-Token`); `GET /api/openapi.json` generated from zod schemas; retention job behind a flag; restore drill (DATABASE §9.4).
+- **Commit:** `chore(security): harden headers, add health details and OpenAPI`
+
+---
+
+#### [ ] 5.7 Account management
+- **Implements:** AUTHENTICATION.md §8; API §4.2 and §4.11 (1.1).
+- **Steps:** `token_version` check in `requireAuth`; `PATCH`/`DELETE /auth/me`, `/auth/password`, `/auth/logout-all`; `GET`/`DELETE /admin/users`; per-account login limit; `/account` page and admin user list.
+- **Tests:** AUTHENTICATION §15.2 management rows.
+- **Commit:** `feat(auth): add account self-service and admin user moderation`
+
+---
+
+### P6 — Freeze and submit (Day 7, Sun 27 Dec)
+
+#### [ ] 6.1 Code freeze at 4 PM IST
+Only documentation and bug-fix commits after this point.
+
+#### [ ] 6.2 Documentation complete
+- README: live link, demo login, every Progress row, Results tables, screenshots or a GIF, Known limits, Changelog.
+- ARCHITECTURE: diagrams match what shipped; trade-offs section reviewed.
+- Every doc cross-checked against the code (routes, env vars, tables).
+
+#### [ ] 6.3 Operations ready
+- Uptime monitor on `/api/health` and `/api/health/details` every 5 min with email alerts.
+- Spending limits on the host and the Anthropic Console; confirm plans cover 6 weeks.
+- Demo fan account works from a private window.
+
+#### [ ] 6.4 Submit by 8 PM IST
+Run the §11 checklist, then submit the repo, the live link and the 3-line description (PRD §18).
+
+#### [ ] 6.5 Walkthrough preparation
+Rehearse the three 60-second answers (PRD §18) with the file to open for each:
+reconnect replay → `realtime/hub.ts` + realtime tests + load report; invented stats →
+`ai/verifier.ts` + `agents/ask/` + eval report; 100k fans → ARCHITECTURE §21. Also: why `ws`,
+why one origin, the prediction lock SQL (DATABASE §5.3), what happens when Claude is down.
+
+---
+
+### P7 — Operate until 31 Jan 2027
+
+| Cadence | Task |
+|---|---|
+| Daily (2 min) | Check uptime alerts, `/api/health/details` (last ball age, leader, breaker, AI budget), Anthropic and host spend |
+| Weekly | Review error logs and `pg_stat_statements`; confirm database size vs plan (DATABASE §10.1) |
+| On alert | Follow the README/ARCHITECTURE runbook: stuck leader → delete lock key; AI failing → `AI_ENABLED=false`; DB near full → enable retention |
+| Before any deploy | CI green, `docker compose up` smoke test, deploy outside 7–11 PM IST when fans are most likely watching |
+
+---
+
+## 6. Cut lines (if behind schedule)
+
+Drop from the bottom first. Never drop anything above the line.
+
+| Order | Feature | Saves | Cost of dropping |
+|---|---|---|---|
+| 0 | Account management (5.7) | 3 h | Self-service and moderation extras (not graded) |
+| 1 | Voice Ask (5.3) | 1 h | ⅓ of the bonus |
+| 2 | Wicket push (5.2) | 2 h | ⅓ of the bonus |
+| 3 | PWA offline (5.1) | 2 h | ⅓ of the bonus |
+| 4 | Lighthouse tuning beyond 80 (4.4) | 2 h | Engineering polish |
+| 5 | Innings summary (3.7) | 2 h | G2 |
+| 6 | Async moderation re-check (part of 3.5) | 1 h | Moderation quality on timeouts |
+| — | **Line: never cut below** | | |
+| | Auth contract, scoring engine, ball writer, WS replay, load test, prediction lock, chat 429/422, AI verifier, health endpoint | | These carry most of the points |
+
+---
+
+## 7. Risk register
+
+| Risk | Likelihood | Impact | Mitigation | Owner task |
+|---|---|---|---|---|
+| Grader client fails our WebSocket handshake | Low | Critical | Plain `ws`, no Origin requirement, `types=ball`, tested with `wscat` and a raw client | 1.7 |
+| Reconnect test finds a gap or duplicate | Medium | Critical | Buffer-then-flush, committed-before-publish, injected-race test, client dedupe | 1.7, 1.8 |
+| Host free tier sleeps or expires before 31 Jan | Medium | Critical | Paid never-sleep plan chosen on Day 1; uptime monitor | 0.8, 6.3 |
+| Database fills before 31 Jan | Medium | High | ≥ 2 GB plan or 72 h retention flag | 0.8, 5.6 |
+| Claude latency above budgets at `low` effort | Medium | Medium | Templates absorb misses; measure in 3.8; feed never waits | 3.1, 3.8 |
+| Claude spend higher than expected | Medium | Medium | Per-agent budgets, connected-fan gate, Console spend limit | 3.1, 6.3 |
+| Split-brain simulator during failover | Low | High | Postgres epoch fence in every ball transaction | 1.3, 4.5 |
+| Contract drift between docs and code | Medium | High | zod schemas shared; contract tests from API §10; docs updated in the same commit | All |
+| Scope overrun | High | Medium | Daily gates, cut lines, submit at 8 PM not 11:59 PM | §4, §6 |
+
+---
+
+## 8. Definition of done (every task)
+
+- [ ] Behaviour matches the referenced doc sections; the doc is updated if anything changed.
+- [ ] Tests added or updated at the right layer; CI green.
+- [ ] No new lint-boundary violations, no raw hex in UI, no SDK import outside `ai/llm.ts`.
+- [ ] Inputs validated with shared zod schemas; errors use the API envelope and codes.
+- [ ] No secrets in code, logs or the client bundle.
+- [ ] README updated per its "Keeping this README current" table.
+- [ ] Deployed and checked on the live URL by the end of the day.
+
+---
+
+## 9. Working agreements
+
+- **Branching:** short-lived branches merged into `main`; `main` always deployable.
+- **Commits:** small, frequent, Conventional Commits; the history should show the build growing day by day (graders score commits).
+- **Reviews:** before merging, run `/code-review` on non-trivial changes.
+- **Spending:** live AI evals and load tests against production are run deliberately, not on every push.
+- **Docs:** the six design docs are living documents; any change to behaviour they describe updates them in the same commit.
+
+---
+
+## 10. Tracking
+
+| Where | What |
+|---|---|
+| This file | Task checkboxes (`[ ]` → `[~]` → `[x]`) |
+| README Progress | Day milestones and requirement status for readers and graders |
+| README Changelog | One line per shipped change |
+| Git history | The detailed record |
+
+---
+
+## 11. Submission checklist (PRD §18)
+
+- [ ] Repo public, created after 21 Dec, with README.md and ARCHITECTURE.md at the root
+- [ ] Live link is the single-origin URL; `/api/health`, `/ws?matchId=demo&since=0` and the UI work from a private window
+- [ ] Signup works for a brand-new email; demo fan login in the README
+- [ ] Match is live when checked from a phone on mobile data
+- [ ] CI green; load and AI eval results in the README
+- [ ] Host, database and Anthropic plans won't sleep, expire or hit limits before 31 Jan
+- [ ] Every file can be explained line by line

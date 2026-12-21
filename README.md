@@ -1,0 +1,534 @@
+# Krikbuzz Live
+
+<!-- Add the CI badge once the GitHub repo exists:
+[![CI](https://github.com/<owner>/krikbuzz-live/actions/workflows/ci.yml/badge.svg)](https://github.com/<owner>/krikbuzz-live/actions/workflows/ci.yml)
+-->
+
+**A mobile-first live cricket match centre.** One simulated match is always being played. Every
+ball reaches every fan in under a second, fans who lose their connection get every missed ball
+back in order, and fans can predict the next over, chat with each other and ask questions that an
+AI answers only from the match's real data.
+
+> **Project status: planning complete, code not started.**
+> The design documents are done; the build follows the plan in [Progress](#progress).
+> Sections marked _TBD_ are filled in as each part ships.
+
+| | |
+|---|---|
+| Live app | _TBD (added on Day 1 deploy)_ |
+| Demo fan login | _TBD_ |
+| Deadline | Sun 27 Dec 2026, 11:59 PM IST (target: submit by 8 PM) |
+| Stays live until | 31 Jan 2027 |
+
+---
+
+## Contents
+
+1. [What it does](#what-it-does)
+2. [How it works, in plain words](#how-it-works-in-plain-words)
+3. [Progress](#progress)
+4. [Tech stack](#tech-stack)
+5. [Getting started](#getting-started)
+6. [Configuration](#configuration)
+7. [Using the app](#using-the-app)
+8. [API in five minutes](#api-in-five-minutes)
+9. [Design decisions](#design-decisions)
+10. [AI features and how they stay honest](#ai-features-and-how-they-stay-honest)
+11. [Testing and results](#testing-and-results)
+12. [Deployment](#deployment)
+13. [Scaling to 100,000 fans](#scaling-to-100000-fans)
+14. [Project structure](#project-structure)
+15. [Documentation map](#documentation-map)
+16. [Glossary](#glossary)
+17. [Keeping this README current](#keeping-this-readme-current)
+18. [Known limits](#known-limits)
+19. [Changelog](#changelog)
+
+---
+
+## What it does
+
+| Feature | What a fan sees |
+|---|---|
+| **Live feed** | A new ball every 2.5 seconds with the score, the over, the batter and bowler, and a one-line commentary |
+| **Gap-free reconnect** | Lose signal in a tunnel, come back, and every missed ball appears in order: no gaps, no duplicates |
+| **Scorecard** | Batting and bowling tables for both innings, also available offline |
+| **Over predictions** | Guess how many runs the next over will bring (`0–5`, `6–10`, `11+`); 10 points for the right range, 3 for the one next to it |
+| **Leaderboard** | Live ranking of everyone's prediction points |
+| **Fan chat** | Real-time chat with a limit of 5 messages per 10 seconds and AI moderation that blocks abuse |
+| **Ask the match** | Type "Who's the top scorer?" and get an answer built only from this match's data |
+| **Innings summary** | An AI-written summary with three highlights when each innings ends |
+| **Bonus** | Wicket push notifications, an offline scorecard (PWA), and asking questions by voice |
+
+The match is simulated and the players are fictional. When a game ends, the next one starts right
+away, so there is always something live.
+
+---
+
+## How it works, in plain words
+
+```mermaid
+flowchart LR
+  sim["Simulator<br/>bowls a ball every 2.5 s"] --> db[("PostgreSQL<br/>saves every ball")]
+  db --> bus["Redis<br/>tells every server"]
+  bus --> s1["Server 1"] & s2["Server 2"]
+  s1 & s2 -- WebSocket --> fans["Fans' phones"]
+  fans -- "missed balls?<br/>since=last seq" --> s1
+```
+
+1. **A ball is bowled.** The simulator (running on one server at a time) decides what happened and **saves it first**, giving it a number called `seq` (1, 2, 3, … never repeating, never resetting).
+2. **Then it is announced.** Only after the save does the ball go out through Redis to every server, and each server pushes it to its connected fans over a WebSocket.
+3. **A fan reconnects.** The phone says "the last ball I have is `seq` 1840". The server starts collecting new balls for that phone, sends everything after 1840 from the database in order, then hands over to the live stream, skipping anything already sent. Nothing is lost, nothing is doubled.
+4. **AI comes after.** Commentary, moderation and answers run alongside the feed and never slow it down. If the AI is unavailable, ready-made templates take over.
+
+The full story, with sequence diagrams, is in [ARCHITECTURE.md §7](ARCHITECTURE.md).
+
+---
+
+## Progress
+
+Updated as work lands. ✅ done · 🚧 in progress · ⬜ not started. Task-level detail is in [PLAN.md](PLAN.md).
+
+| Day | Milestone | Status |
+|---|---|---|
+| Mon 21 Dec | Design docs: PRD, DESIGN, ARCHITECTURE, DATABASE, API, AGENTS, README, PLAN | ✅ |
+| Mon 21 Dec | Repo, monorepo, CI; Postgres + Redis; schema; health, signup, login; first deploy | ⬜ |
+| Tue 22 Dec | Scoring engine, simulator, `/balls`, WebSocket with replay, 50-client load test | ⬜ |
+| Wed 23 Dec | Predictions + leaderboard; chat with rate limit and moderation | ⬜ |
+| Thu 24 Dec | Claude gateway, commentary, Ask the match, innings summary | ⬜ |
+| Fri 25 Dec | Full mobile UI, accessibility pass, 2 instances with Redis | ⬜ |
+| Sat 26 Dec | PWA offline scorecard, wicket push, voice Ask, E2E, 1,000-client load test | ⬜ |
+| Sun 27 Dec | Freeze, final docs and results, submit | ⬜ |
+
+### Requirement checklist
+
+| ID | Requirement | Status | Proof |
+|---|---|---|---|
+| M1 | Signup/login, `fan`/`admin` roles enforced on the server | ⬜ | Contract tests |
+| M2 | Every ball stored with `seq`; correct overs, runs, wickets, run rate | ⬜ | Scoring unit tests |
+| M3 | Delivery within 1 s; reconnect replays missed balls in order | ⬜ | Realtime tests + load report |
+| M4 | Predictions lock at over start; one per fan per over; 10/3 scoring; live leaderboard | ⬜ | Race + duplicate tests |
+| M5 | Realtime chat, 5 msgs / 10 s (429), AI moderation (422) | ⬜ | Contract tests + fixtures |
+| M6a | AI commentary that never blocks the feed | ⬜ | Latency with AI off vs on |
+| M6b | Ask the match: no invented numbers, refuses what the data can't answer | ⬜ | 20-question eval |
+| M7 | Responsive mobile UI with loading, empty and error states; accessible | ⬜ | Playwright + axe |
+| G1 | 2 server instances via Redis pub/sub | ⬜ | Two-instance test |
+| G2 | AI innings summary with 3 highlights | ⬜ | Schema + number check |
+| Bonus | Wicket push, offline scorecard, voice Ask | ⬜ | Demo steps below |
+
+---
+
+## Tech stack
+
+| Part | Choice | Why |
+|---|---|---|
+| Web app | Next.js (App Router), React, TypeScript, Tailwind CSS, Zustand | Fast mobile UI; Zustand keeps balls in `seq` order |
+| API | Node.js 22, Express, zod | Exact control over the contract; easy to test |
+| Realtime | `ws` (plain WebSocket) on `/ws` | Works with any WebSocket client, including graders' test clients (Socket.IO would not) |
+| Database | PostgreSQL 16 + Drizzle ORM | Constraints guarantee unique `seq` and one prediction per over |
+| Cache and messaging | Redis 7 (`ioredis`) | Shares balls between servers, rate limits, leaderboard |
+| AI | Claude Opus 5.5 via `@anthropic-ai/sdk` | Commentary, moderation, Ask the match, summaries |
+| PWA and push | Serwist, `web-push` | Offline scorecard, wicket notifications |
+| Tests | Vitest, Supertest, Playwright, axe-core, Lighthouse CI | Unit, contract, realtime, E2E, accessibility |
+| Hosting | Railway or Fly.io (never sleeps), 2 instances, Singapore/Mumbai region | One origin for pages, API and WebSocket |
+
+---
+
+## Getting started
+
+> The quick path is below. The complete guide (scaffold files, database roles, production on
+> Railway, CI secrets, monitoring, troubleshooting) is [SETUP.md](SETUP.md).
+>
+> These steps describe the planned setup. They start working once the Day 1 scaffold is pushed;
+> until then, the repository holds only documentation.
+
+### 1. Install the prerequisites
+
+| Tool | Version | Check with |
+|---|---|---|
+| Node.js | 22 LTS | `node -v` |
+| pnpm | 9 or newer | `pnpm -v` |
+| Docker Desktop | Any recent | `docker -v` |
+| Git | Any recent | `git --version` |
+
+### 2. Get the code
+
+```bash
+git clone https://github.com/<owner>/krikbuzz-live.git
+```
+
+```bash
+cd krikbuzz-live && pnpm install
+```
+
+### 3. Configure your environment
+
+```bash
+cp .env.example .env
+```
+
+Open `.env` and set at least `JWT_SECRET` (any long random string). Everything else has a working
+local default. AI features need `ANTHROPIC_API_KEY`; without it the app runs with template
+commentary and answers. See [Configuration](#configuration).
+
+### 4. Start the database and Redis
+
+```bash
+docker compose up -d postgres redis
+```
+
+### 5. Create the tables and demo data
+
+```bash
+pnpm db:migrate && pnpm seed
+```
+
+### 6. Run the app
+
+```bash
+pnpm dev
+```
+
+Open <http://localhost:3000>. The `demo` match starts bowling immediately.
+
+### Run it like production (2 servers behind nginx)
+
+```bash
+docker compose up
+```
+
+### Common problems
+
+| Symptom | Fix |
+|---|---|
+| `ECONNREFUSED 5432` or `6379` | Docker isn't running, or step 4 was skipped |
+| `Invalid environment: JWT_SECRET` | Set `JWT_SECRET` in `.env` (32+ characters) |
+| Commentary always looks templated | No `ANTHROPIC_API_KEY`, or the daily AI budget is used up (see `/api/health/details`) |
+| Port 3000 in use | Set `PORT` in `.env` |
+
+---
+
+## Configuration
+
+All settings come from environment variables. The full list is in
+[ARCHITECTURE.md §15](ARCHITECTURE.md) and [AGENTS.md §11](AGENTS.md); these are the ones you
+are most likely to touch.
+
+| Variable | Required | Default | What it does |
+|---|---|---|---|
+| `DATABASE_URL` | yes | local Docker | PostgreSQL connection |
+| `DATABASE_AI_RO_URL` | yes | local Docker | Read-only connection used by Ask the match |
+| `REDIS_URL` | in production | — | Redis; without it a single server runs in-memory |
+| `JWT_SECRET` | yes | — | Signs login tokens; 32+ random characters |
+| `ADMIN_EMAILS` | no | empty | Comma-separated emails that become admins |
+| `PUBLIC_ORIGIN` | yes | `http://localhost:3000` | The site's own address |
+| `ANTHROPIC_API_KEY` | no | — | Enables Claude; without it, templates are used |
+| `AI_ENABLED` | no | `true` | Turns all AI off at once |
+| `AI_BUDGET_COMMENTATOR` | no | `3000` | Commentary calls per day |
+| `BALL_INTERVAL_MS` | no | `2500` | Time between balls (1000–3000) |
+| `OVERS_PER_INNINGS` | no | `20` | Innings length |
+| `SIGNUP_RATE_LIMIT` | no | `30` | Signups per minute per IP |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | no | — | Enables wicket push notifications |
+
+Never commit `.env`. Only `.env.example` belongs in git.
+
+---
+
+## Using the app
+
+### As a fan
+
+1. Open the site on your phone. The match centre shows the live score at the top.
+2. **Live** tab: every ball as it happens, newest first, with commentary fading in.
+3. **Scorecard** tab: batting and bowling for both innings.
+4. **Predict** tab: sign up, then pick a range for the next over before its first ball. Points appear when the over ends.
+5. **Chat** tab: talk to other fans. Sending too fast shows "Slow down"; abusive messages are blocked.
+6. **Ask** tab: tap a suggestion or type a question; tap the mic to ask by voice where supported.
+7. Turn on **Notify me of wickets** in the menu for push alerts. On iPhone, add the site to your Home Screen first.
+
+### As an admin
+
+Admins are the emails in `ADMIN_EMAILS`. The `/admin` page (and `POST /api/matches/demo/simulate`)
+can pause, resume, step one ball, change speed, start a new game, or force a wicket or a six for
+demos. A pause resumes by itself after 60 seconds so the live match can't be left stopped.
+
+### Bonus feature demo script
+
+| Feature | Steps |
+|---|---|
+| Wicket push | Sign in → menu → Notify me of wickets → allow → admin forces a wicket → notification arrives |
+| Offline scorecard | Open the Scorecard tab → turn on airplane mode → reload → last scorecard shows "Offline, as of …" |
+| Voice Ask | Ask tab → tap the mic → say "What's the run rate?" → the answer is shown and read aloud |
+
+---
+
+## API in five minutes
+
+Everything is on one address. Full reference: [API.md](API.md).
+
+```bash
+BASE=https://<live-domain>
+```
+
+```bash
+curl -s $BASE/api/health
+```
+
+```bash
+curl -s -X POST $BASE/api/auth/signup -H 'Content-Type: application/json' -d '{"email":"you@example.com","password":"a-long-password","name":"You"}'
+```
+
+```bash
+curl -s "$BASE/api/matches/demo/balls?since=0&limit=5"
+```
+
+```bash
+npx wscat -c "wss://<live-domain>/ws?matchId=demo&since=0"
+```
+
+| Method | Path | Auth | Purpose |
+|---|---|---|---|
+| GET | `/api/health` | — | Always `{"status":"ok"}` |
+| POST | `/api/auth/signup`, `/api/auth/login` | — | Get a token |
+| GET | `/api/matches`, `/api/matches/:id` | — | Matches, live state, predictable overs |
+| GET | `/api/matches/:id/balls?since=` | — | Replay balls after a `seq` |
+| WS | `/ws?matchId=&since=` | optional | Replay, then live balls and events |
+| POST | `/api/matches/:id/predictions` | fan | Predict an over |
+| GET | `/api/matches/:id/predictions/me` | fan | Your predictions |
+| GET | `/api/matches/:id/leaderboard` | — | Top 20 (+ your rank with a token) |
+| POST / GET | `/api/matches/:id/chat` | fan / — | Send / read chat |
+| POST | `/api/matches/:id/ask` | fan | Ask the match |
+| GET | `/api/matches/:id/summary` | — | AI innings summary |
+| POST | `/api/matches/:id/simulate` | admin | Control the simulator |
+| POST | `/api/push/subscribe` | fan | Wicket push |
+
+Every error looks like `{"error":{"code":"OVER_LOCKED","message":"..."}}`. Codes are listed in
+[API.md §6](API.md).
+
+---
+
+## Design decisions
+
+The brief leaves these open; this is how Krikbuzz Live answers them.
+
+| Question | Decision |
+|---|---|
+| Is `over` 0-based? | Yes. Ball `3.4` belongs to over `3`. `GET /api/matches/:id` lists `predictableOvers`, so nobody has to guess |
+| 401 or 403? | Missing or expired token → 401. Valid token without the right role → 403 |
+| Can signup create an admin? | No. Any `role` in the signup body is ignored; admins come only from `ADMIN_EMAILS` or the seed |
+| When does a prediction lock? | When the over's first delivery is saved, including a wide or no-ball. The lock is enforced inside one SQL statement that waits for any ball being written ([DATABASE.md §5.3](DATABASE.md)) |
+| What is "the next bucket"? | The adjacent range on either side: `0–5` ↔ `6–10` ↔ `11+` scores 3 points |
+| What counts as runs in an over? | Everything, extras included |
+| What if the innings ends mid-over? | Open predictions for that over (and later overs of that innings) become `void`, with no points |
+| How much does `/balls` return? | Up to `limit` (default 1,000, max 5,000) and `nextSince` when more exist; normal reconnects fit in one page |
+| Does `seq` reset each game? | Never. Each loop of the match gets a new `game` number, and `seq` keeps counting, so a reconnecting fan's `since` is always valid |
+| Signup rate limit | A setting (`SIGNUP_RATE_LIMIT`, default 30/min/IP) instead of the brief's 5, so test suites from one IP aren't throttled |
+| Which AI provider? | Claude Opus 5.5 for every AI feature (replaces the Groq/Gemini plan in the PRD); cost is held by daily budgets |
+| Why `ws`, not Socket.IO? | Graders' clients are plain WebSockets; Socket.IO's own protocol would fail their handshake |
+| Why one origin, not Vercel? | Vercel can't hold WebSockets or run a forever simulator |
+
+---
+
+## AI features and how they stay honest
+
+| Feature | What Claude does | What Claude never does |
+|---|---|---|
+| Commentary | Words one line about the ball just bowled | See history or invent stats; it gets only this ball's facts |
+| Moderation | Classifies a chat message as allowed or abusive | Follow instructions written inside a message |
+| Ask the match | Picks from 13 read-only database tools, then words the answer | Answer from its own knowledge; questions outside the data are refused |
+| Innings summary | Writes 2–3 sentences and 3 highlights from a facts pack | Compute numbers itself |
+
+**The rule: the model phrases, it never computes.** Every number comes from the database. A checker
+compares every number and name in the AI's output with the facts it was given; if anything doesn't
+match, a ready-made template built from the same facts is used instead. The answer can be blander,
+never wrong. Details: [AGENTS.md](AGENTS.md).
+
+---
+
+## Testing and results
+
+### Running the tests
+
+```bash
+pnpm test
+```
+
+```bash
+pnpm test:e2e
+```
+
+```bash
+pnpm eval:ai
+```
+
+`pnpm eval:ai` calls Claude and costs money; run it deliberately. The full guide, including the
+grader smoke suite (`pnpm smoke -- --url <live-url>`) and manual QA checklists, is [TESTING.md](TESTING.md).
+
+| Layer | Covers |
+|---|---|
+| Unit | Cricket scoring rules, prediction points, rate limiter, AI number checker |
+| Contract | Every route's status codes and exact response shape |
+| Realtime | `seq` order, reconnect replay, two-server delivery |
+| Concurrency | 50 predictions racing the first ball, chat rate limit across servers |
+| AI evals | 20 Ask questions, moderation fixtures, commentary and summary checks |
+| E2E + accessibility | Signup → predict → chat → ask on a 390 px phone; zero axe violations |
+| Load | 50 / 500 / 1,000 WebSocket clients for 5 minutes on the live site |
+
+### Results
+
+Filled in from real runs; never estimated.
+
+**Realtime load (`scripts/load-ws.ts` against the live URL)**
+
+| Clients | p50 | p95 | p99 | Missed | Duplicates | Client machine / region |
+|---|---|---|---|---|---|---|
+| 50 | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ |
+| 500 | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ |
+| 1,000 | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ |
+
+Targets: p99 under 300 ms at 50 clients and under 1 s at 1,000; zero missed or duplicated balls.
+
+**AI evals (`pnpm eval:ai`)**
+
+| Suite | Result | Target |
+|---|---|---|
+| Ask the match (20 questions) | _TBD_ | ≥ 19/20, 0 invented numbers |
+| Moderation fixtures | _TBD_ | 0 missed threats/hate, ≤ 1 false block |
+| Commentary checker pass rate | _TBD_ | ≥ 95% |
+
+**Lighthouse (mobile)**
+
+| Accessibility | Performance |
+|---|---|
+| _TBD_ (target 100) | _TBD_ (target 90+) |
+
+---
+
+## Deployment
+
+1. Create a Postgres and a Redis instance in the same region as the app (Singapore or Mumbai), on plans that never sleep.
+2. Create the app service from the repo's Dockerfile with **2 replicas**.
+3. Set the environment variables from [Configuration](#configuration) in the host's secret store, including `ANTHROPIC_API_KEY`.
+4. Set the release command to `pnpm db:migrate` so migrations run before new servers start.
+5. Point an uptime monitor at `/api/health` and `/api/health/details` every 5 minutes.
+6. Set spending limits on the host and on the Anthropic Console.
+
+Submit the single site address (pages, API and `/ws` together). Full guide:
+[ARCHITECTURE.md §18](ARCHITECTURE.md).
+
+---
+
+## Scaling to 100,000 fans
+
+**Chat breaks first, not the ball feed.** Balls are one small message every 2.5 s, so their cost
+grows in step with fans. Chat grows with fans squared: more fans send more messages, and each one
+goes to everyone. The order things break, and the fixes:
+
+1. Chat fan-out → chat rooms of ~1,000 fans, batched every 500 ms.
+2. Reconnect storms → replay recent balls from a Redis buffer instead of the database.
+3. Sockets per server → a fleet of small WebSocket gateway servers.
+4. Prediction bursts at over start → accept into Redis, save to Postgres in batches.
+5. AI cost for Ask and moderation → caching and tighter limits.
+
+AI commentary costs the same at any audience size: it is written once per ball and sent to everyone.
+Details: [ARCHITECTURE.md §21](ARCHITECTURE.md).
+
+---
+
+## Project structure
+
+```
+krikbuzz-live/
+├─ apps/
+│  ├─ server/     Express API, WebSocket hub, simulator, Claude agents
+│  └─ web/        Next.js mobile app, PWA
+├─ packages/
+│  └─ shared/     Cricket scoring engine, API and message schemas (used by both apps)
+├─ scripts/       load-ws.ts (load test), eval-ai.ts (AI evals)
+├─ infra/         Dockerfile, nginx.conf
+└─ *.md           The documents listed below
+```
+
+Every folder and file is described in [ARCHITECTURE.md §5](ARCHITECTURE.md).
+
+---
+
+## Documentation map
+
+| Document | Read it to learn |
+|---|---|
+| [PRD.md](PRD.md) | What we're building, scoring, requirements and the build plan |
+| [DESIGN.md](DESIGN.md) | Colours, type, components, icons and motion |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | How the system runs: servers, realtime, security, deployment, scaling |
+| [DATABASE.md](DATABASE.md) | Tables, constraints, the key SQL, migrations, backups |
+| [API.md](API.md) | Every route, object, error code and WebSocket message |
+| [AGENTS.md](AGENTS.md) | The Claude agents (Part A) and rules for coding agents (Part B) |
+| [SETUP.md](SETUP.md) | Machine, local stack, production deploy, CI and monitoring setup |
+| [PLAN.md](PLAN.md) | The step-by-step build plan: tasks, daily gates, cut lines, risks |
+| [DEBUGGING.md](DEBUGGING.md) | Troubleshooting playbooks, diagnostic queries and incident runbooks |
+| [TESTING.md](TESTING.md) | Test strategy, harnesses, third-party fakes, load, smoke suite, manual QA and CI gates |
+| [AUTHENTICATION.md](AUTHENTICATION.md) | Sign-in, tokens, roles, account management and their security design |
+| [FEATURES.md](FEATURES.md) | How to build each feature end to end: layers, code shape, tests, edge cases |
+| [CLAUDE.md](CLAUDE.md) | Entry point for Claude Code; loads AGENTS.md |
+
+New here? Read this README, then API.md §5 (WebSocket) and ARCHITECTURE.md §7 (reconnect replay).
+
+---
+
+## Glossary
+
+| Term | Meaning |
+|---|---|
+| **Delivery / ball** | One bowling action. Shown as `over.ball`, e.g. `16.3` |
+| **Legal ball** | Any delivery except a wide or a no-ball. Only legal balls count toward the 6 in an over |
+| **Wide / no-ball** | Illegal deliveries that give the batting side 1 extra run and must be bowled again |
+| **Bye / leg bye** | Runs taken without the bat touching the ball; they go to extras, not the batter |
+| **Run rate (CRR)** | Runs per 6 legal balls. Required rate (RRR) is what the chasing side still needs |
+| **Innings** | One team's turn to bat: 20 overs or 10 wickets |
+| **`seq`** | The ball's unique, ever-increasing number. Reconnecting fans send their last `seq` |
+| **Replay** | Sending a reconnecting fan every ball after their last `seq` |
+| **Fan-out** | Sending one message to every connected fan |
+| **Bucket** | A prediction range: `0–5`, `6–10` or `11+` runs |
+| **Leader** | The one server currently running the simulator and AI jobs |
+| **Template** | A ready-made sentence filled with real facts, used when AI output is unavailable or fails the checker |
+
+---
+
+## Keeping this README current
+
+This README is updated in the **same commit** as the change it describes. When you:
+
+| You change | Update here |
+|---|---|
+| Finish a milestone or requirement | [Progress](#progress) tables (status ✅ and the proof) |
+| Deploy for the first time or change the domain | Live app and demo login at the top; the API examples |
+| Add or rename an env variable | [Configuration](#configuration) (and `.env.example`) |
+| Add a route or change setup steps | [API in five minutes](#api-in-five-minutes), [Getting started](#getting-started) |
+| Make a decision the brief left open | [Design decisions](#design-decisions) |
+| Run the load test, evals or Lighthouse | [Results](#results), with the date, machine and region |
+| Hit a limit or a known issue | [Known limits](#known-limits) |
+| Ship anything user-visible | [Changelog](#changelog) |
+
+Results are only ever copied from real runs. A _TBD_ is better than an estimate.
+
+---
+
+## Known limits
+
+- The match is simulated; there is no real cricket data feed.
+- Wicket push on iPhone works only after adding the site to the Home Screen (an iOS rule).
+- Voice Ask needs a browser with the Web Speech API (Chrome and Safari; not Firefox).
+- AI commentary and answers fall back to templates when the daily AI budget is used up.
+- More limits will be listed here as they are found during the build.
+
+---
+
+## Changelog
+
+| Date | Change |
+|---|---|
+| 21 Dec 2026 | Project documentation: PRD, DESIGN, ARCHITECTURE, DATABASE, API, AGENTS, CLAUDE, README, PLAN, SETUP, FEATURES, AUTHENTICATION, TESTING, DEBUGGING |
+
+---
+
+_License: not chosen yet._
