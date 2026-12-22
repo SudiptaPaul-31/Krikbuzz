@@ -14,11 +14,15 @@ requireInCi('TEST_REDIS_URL', REDIS_URL);
 const ball = (matchId: string, seq: number) =>
   ({ type: 'ball', matchId, seq, ts: seq }) as BallMessage;
 
-/** Collects what a bus delivers, and resolves once `n` messages arrived. */
-function collector(bus: Bus) {
+/**
+ * Collects what a bus delivers, and resolves once `n` messages arrived. `accept` drops other
+ * matches: other test files share the Redis server and publish on their own channels.
+ */
+function collector(bus: Bus, accept: (matchId: string) => boolean = () => true) {
   const got: Array<[string, MatchMessage]> = [];
   let waiting: { n: number; resolve: () => void } | null = null;
   bus.subscribe((matchId, msg) => {
+    if (!accept(matchId)) return;
     got.push([matchId, msg]);
     if (waiting && got.length >= waiting.n) waiting.resolve();
   });
@@ -80,15 +84,19 @@ describe.skipIf(!REDIS_URL)('Redis bus', () => {
   const buses: Bus[] = [];
   // Channels aren't key-prefixed, so a per-run match id keeps parallel runs on one Redis apart.
   const matchId = `bus${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  const mine = (id: string) => id.startsWith(matchId);
 
   async function instance() {
     const publisher = createRedis({ url: REDIS_URL!, logger });
     expect(await waitForRedis(publisher)).toBe(true);
     connections.push(publisher);
-    const bus = createRedisBus({ logger, publisher, subscriber: publisher.duplicate() });
+    // Named, so a test can kill exactly this subscriber and nobody else's.
+    const name = `bustest-${matchId}-${buses.length}`;
+    const subscriber = publisher.duplicate({ connectionName: name });
+    const bus = createRedisBus({ logger, publisher, subscriber });
     await bus.start();
     buses.push(bus);
-    return bus;
+    return Object.assign(bus, { subscriberName: name });
   }
 
   afterAll(async () => {
@@ -100,8 +108,8 @@ describe.skipIf(!REDIS_URL)('Redis bus', () => {
     const a = await instance();
     const b = await instance();
     expect(a.up && b.up).toBe(true);
-    const onA = collector(a);
-    const onB = collector(b);
+    const onA = collector(a, mine);
+    const onB = collector(b, mine);
     const n = 1_000;
     for (let seq = 1; seq <= n; seq++) a.publish(matchId, ball(matchId, seq));
     await Promise.all([onA.until(n), onB.until(n)]);
@@ -112,7 +120,7 @@ describe.skipIf(!REDIS_URL)('Redis bus', () => {
 
   it('keeps matches apart by channel and passes event messages through unchanged', async () => {
     const a = await instance();
-    const c = collector(a);
+    const c = collector(a, mine);
     const other = `${matchId}x`;
     const event: MatchMessage = {
       type: 'prediction_window',
@@ -132,7 +140,7 @@ describe.skipIf(!REDIS_URL)('Redis bus', () => {
 
   it('ignores junk on the channel: not JSON, unknown type, or another match’s id', async () => {
     const a = await instance();
-    const c = collector(a);
+    const c = collector(a, mine);
     const raw = connections.at(-1)!;
     await raw.publish(channels.match(matchId), 'not json');
     await raw.publish(channels.match(matchId), JSON.stringify({ type: 'drop_tables', matchId }));
@@ -157,17 +165,17 @@ describe.skipIf(!REDIS_URL)('Redis bus', () => {
     const a = await instance();
     const seen: boolean[] = [];
     a.onStatus((up) => seen.push(up));
-    const c = collector(a);
-    // Kill this bus's subscriber connection from the server side; ioredis reconnects and
-    // re-subscribes by itself.
+    const c = collector(a, mine);
+    // Kill this bus's subscriber connection (only it: other files share this Redis) from the
+    // server side; ioredis reconnects and re-subscribes by itself.
     const admin = connections.at(-1)!;
-    const clients = (await admin.call('CLIENT', 'LIST', 'TYPE', 'pubsub')) as string;
+    const clients = (await admin.call('CLIENT', 'LIST')) as string;
     const ids = clients
       .split('\n')
-      .filter((l) => l.includes('psub=1'))
+      .filter((l) => l.includes(`name=${a.subscriberName} `))
       .map((l) => /id=(\d+)/.exec(l)?.[1])
       .filter(Boolean) as string[];
-    expect(ids.length).toBeGreaterThan(0);
+    expect(ids).toHaveLength(1);
     for (const id of ids) await admin.call('CLIENT', 'KILL', 'ID', id);
     await new Promise((r) => setTimeout(r, 1_000));
     expect(seen).toContain(false);
