@@ -1,9 +1,10 @@
 // The sticky scoreboard header (DESIGN.md Scoreboard header): team and connection, score and
-// rates, the batters and bowler, and the over strip. Collapsing on scroll comes with the full
-// match centre.
+// rates, the batters and bowler, and the over strip. After 80px of scroll it collapses to one
+// 56px row: score, overs, the last three chips and the pill.
 import type { BallMessage, MatchState, Score } from '@krikbuzz/shared';
 import type { ConnectionStatus } from '@/lib/ws-client';
 import { ConnectionPill } from './ConnectionPill';
+import { DeliveryChip } from './DeliveryChip';
 import { OverStrip } from './OverStrip';
 
 interface ScoreHeaderProps {
@@ -12,22 +13,56 @@ interface ScoreHeaderProps {
   over: BallMessage[];
   recent: BallMessage[];
   connection: { status: ConnectionStatus; caughtUp: number | null };
+  collapsed?: boolean;
 }
 
-export function ScoreHeader({ state, score, over, recent, connection }: ScoreHeaderProps) {
+export function ScoreHeader({
+  state,
+  score,
+  over,
+  recent,
+  connection,
+  collapsed = false,
+}: ScoreHeaderProps) {
+  const pill = (
+    <ConnectionPill
+      status={connection.status}
+      caughtUp={connection.caughtUp}
+      overs={score?.overs ?? null}
+    />
+  );
+  if (collapsed && state && score) {
+    return (
+      <header className="flex h-14 items-center gap-3 border-b border-hairline bg-surface px-4 sm:px-6">
+        <p
+          className="type-title flex items-baseline gap-1.5"
+          aria-label={`${state.battingTeam.name} ${score.runs} for ${score.wickets} after ${score.overs} overs`}
+        >
+          <span className="font-bold">
+            {score.runs}/{score.wickets}
+          </span>
+          <span className="type-small text-muted">· {score.overs} ov</span>
+        </p>
+        <ol className="flex flex-1 gap-1" aria-label="Last three deliveries">
+          {recent.slice(-3).map((b) => (
+            <li key={b.seq}>
+              <DeliveryChip ball={b} />
+            </li>
+          ))}
+        </ol>
+        {pill}
+      </header>
+    );
+  }
   return (
-    <header className="sticky top-0 z-10 flex flex-col gap-3 border-b border-hairline bg-surface px-4 pt-3 pb-4 sm:px-6">
+    <header className="flex flex-col gap-3 border-b border-hairline bg-surface px-4 pt-3 pb-4 sm:px-6">
       <div className="flex items-center justify-between gap-2">
         <span className="type-label text-muted">
           {state
             ? `${state.battingTeam.shortName} v ${state.bowlingTeam.shortName}`
             : 'Krikbuzz Live'}
         </span>
-        <ConnectionPill
-          status={connection.status}
-          caughtUp={connection.caughtUp}
-          overs={score?.overs ?? null}
-        />
+        {pill}
       </div>
 
       {state && score ? (
