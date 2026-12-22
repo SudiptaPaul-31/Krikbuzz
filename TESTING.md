@@ -401,6 +401,23 @@ Output `reports/ai-eval.md`: per case pass/fail, offending tokens, template rate
 estimated cost. Each live run can refresh `recordings/` with `--record`; review the diff before
 committing.
 
+As built (`apps/server/src/eval/`, entry point `scripts/eval-ai.ts`):
+
+| Command | Mode | Cost |
+|---|---|---|
+| `pnpm eval:ai` | Replays `test/ai/recordings/<suite>.json`; a case without a recording fails the run | Free |
+| `pnpm eval:ai -- --offline` | AI off: checks fixtures, harness and every fallback; bars not judged | Free |
+| `pnpm eval:ai -- --live --yes [--record]` | Calls Claude; `--record` refreshes the recordings | ~$2 for all suites |
+| `--suite <name>` (repeatable), `--concurrency <n>`, `--out <file>` | | |
+
+- **Inputs:** the seed games are played in memory (seed 42, `sim/seed-game.ts`), never in the database. Ask is asked as of seq 207 (game 1, 14.0 overs into the chase). The 200 commentary balls are taken round-robin across every kind of delivery in 5 games, and summaries cover both innings of those 5 games. `pnpm seed:game -- --games 5 --write-expectations` writes the innings totals to `test/ai/fixtures/seed-game.json`.
+- **Production paths:** each suite runs the same functions fans get: `askQuestion` (planner, answerer, verifier, fallbacks, 4 s deadline), the moderation pipeline (local filter, then Claude inline, then the re-check), `modelLine` and `writeCard`.
+- **Ask scoring:** a fixture lists the lookup and the fields the answer must state. The value must appear in the text *and* in a result of that lookup the answer was built from, so a number that merely coincides doesn't count. Refusals must be the exact refusal text.
+- **Commentary scoring:** the pass rate is over model replies; a timeout or API error is counted as a fallback, not a quality failure.
+- **Latency:** every live call is timed, and the report gives p50 and p95 per agent against the AGENTS §3 budgets (there is no separate `--latency` run).
+- **Exit code:** 0 when every judged bar is met, 1 otherwise, 2 for a usage or credential problem. A live run without `--yes` prints the last run's cost and exits 2.
+- **PR CI** will run the replay mode once the first live run has committed recordings.
+
 ### 6.8 End to end
 
 Playwright, viewport 390 × 844, both themes, run against `pnpm build && pnpm start` locally and

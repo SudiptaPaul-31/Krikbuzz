@@ -344,6 +344,7 @@ Run at the end of each day against the **live URL**. A failed gate is fixed befo
 - **Steps:** `pnpm seed:game` deterministic game; fixtures (20 Ask questions, 60 moderation lines, 200 commentary balls, 5 games of summaries); `scripts/eval-ai.ts` writing `reports/ai-eval.md`; recorded-response mode for PR CI; nightly live run.
 - **Done when:** Day 4 gate passes; README AI eval table filled from the live run. **The live run spends API credit: confirm before running.**
 - **Commit:** `test(ai): add grounding, moderation, commentary and summary evals`
+- **Progress 22 Dec:** suites, fixtures, seed games (in memory, seed 42), offline / replay / live modes and the report are built and tested at no cost. Still open: the paid live run (needs approval and a Claude credential), committing its recordings, the PR CI replay step and the README table.
 
 ---
 

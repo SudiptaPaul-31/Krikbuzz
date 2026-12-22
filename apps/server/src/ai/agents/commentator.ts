@@ -45,6 +45,39 @@ export function ballFacts(ball: WireBall): BallFacts {
 /** The user message: the facts as JSON inside <ball> tags, as in AGENTS §5.1. */
 export const ballMessage = (facts: BallFacts) => `<ball>\n${JSON.stringify(facts)}\n</ball>`;
 
+export type Line = { text: string; source: 'llm' | 'template'; why?: string; offending?: string[] };
+
+/**
+ * One ball's line from Claude, checked by the verifier, or the template on any failure. Shared by
+ * the queue worker and the eval, so the eval measures exactly what fans get.
+ */
+export async function modelLine(
+  deps: { gateway: Pick<Gateway, 'complete'>; prompt: Prompt },
+  ball: WireBall,
+  facts: BallFacts = ballFacts(ball),
+): Promise<Line> {
+  const template = () => commentaryTemplate(facts, ball.seq);
+  const res = await deps.gateway.complete<string>({
+    agent: 'commentator',
+    promptVersion: deps.prompt.version,
+    system: deps.prompt.text,
+    messages: [{ role: 'user', content: ballMessage(facts) }],
+    logFields: { seq: ball.seq },
+  });
+  if (!res.ok) return { text: template(), source: 'template', why: res.reason };
+  const text = res.value.trim().replace(/^["“]|["”]$/g, '');
+  const check = verify(text, facts, { maxWords: COMMENTATOR.MAX_WORDS, singleLine: true });
+  if (!check.ok || text.length === 0) {
+    return {
+      text: template(),
+      source: 'template',
+      why: 'verifier_fail',
+      offending: check.ok ? ['(empty)'] : check.offending,
+    };
+  }
+  return { text, source: 'llm' };
+}
+
 export interface Commentator {
   /** Queues a committed ball. Returns at once; never throws. */
   enqueue(ball: WireBall): void;
@@ -67,35 +100,13 @@ export function createCommentator(deps: {
   /** Template-only jobs run while the queue is backed up. */
   const outside = new Set<Promise<void>>();
 
-  async function line(
-    ball: WireBall,
-    facts: BallFacts,
-    useModel: boolean,
-  ): Promise<{ text: string; source: 'llm' | 'template'; why?: string; offending?: string[] }> {
+  async function line(ball: WireBall, facts: BallFacts, useModel: boolean): Promise<Line> {
     const template = () => commentaryTemplate(facts, ball.seq);
     if (!useModel) return { text: template(), source: 'template', why: 'queue_full' };
     if ((await deps.fansConnected().catch(() => 1)) === 0) {
       return { text: template(), source: 'template', why: 'no_fans' };
     }
-    const res = await deps.gateway.complete<string>({
-      agent: 'commentator',
-      promptVersion: deps.prompt.version,
-      system: deps.prompt.text,
-      messages: [{ role: 'user', content: ballMessage(facts) }],
-      logFields: { seq: ball.seq },
-    });
-    if (!res.ok) return { text: template(), source: 'template', why: res.reason };
-    const text = res.value.trim().replace(/^["“]|["”]$/g, '');
-    const check = verify(text, facts, { maxWords: COMMENTATOR.MAX_WORDS, singleLine: true });
-    if (!check.ok || text.length === 0) {
-      return {
-        text: template(),
-        source: 'template',
-        why: 'verifier_fail',
-        offending: check.ok ? ['(empty)'] : check.offending,
-      };
-    }
-    return { text, source: 'llm' };
+    return modelLine(deps, ball, facts);
   }
 
   async function job(ball: WireBall, useModel: boolean) {

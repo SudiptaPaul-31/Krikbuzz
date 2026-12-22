@@ -31,6 +31,42 @@ export function checkCard(
   return offending.length ? { ok: false, offending: [...new Set(offending)] } : { ok: true };
 }
 
+export type CardResult = {
+  card: Card;
+  source: 'llm' | 'template';
+  why?: string;
+  offending?: string[];
+};
+
+/** The card for one innings: Claude's if every line passes, else the template. */
+export async function writeCard(
+  deps: { gateway: Pick<Gateway, 'complete'>; prompt: Prompt },
+  facts: InningsFacts,
+  logFields: Record<string, string | number | boolean | null> = {},
+): Promise<CardResult> {
+  const res = await deps.gateway.complete({
+    agent: 'summarizer',
+    promptVersion: deps.prompt.version,
+    system: deps.prompt.text,
+    messages: [{ role: 'user', content: `<facts>\n${JSON.stringify(facts)}\n</facts>` }],
+    output: InningsSummary,
+    logFields,
+  });
+  if (!res.ok) return { card: summaryTemplate(facts), source: 'template', why: res.reason };
+  const candidate = {
+    summary: res.value.summary.trim(),
+    highlights: res.value.highlights.map((h) => h.trim()),
+  };
+  const check = checkCard(candidate, facts);
+  if (check.ok) return { card: candidate, source: 'llm' };
+  return {
+    card: summaryTemplate(facts),
+    source: 'template',
+    why: 'verifier_fail',
+    offending: check.offending,
+  };
+}
+
 export function createSummarizer(deps: {
   matchId: string;
   gateway: Pick<Gateway, 'complete'>;
@@ -50,36 +86,11 @@ export function createSummarizer(deps: {
     const facts = inningsFacts(input);
     const asOfSeq = input.balls.at(-1)!.seq;
 
-    let card: Card;
-    let source: 'llm' | 'template' = 'template';
-    let why: string | undefined;
-    let offending: string[] | undefined;
-    const res = await deps.gateway.complete({
-      agent: 'summarizer',
-      promptVersion: deps.prompt.version,
-      system: deps.prompt.text,
-      messages: [{ role: 'user', content: `<facts>\n${JSON.stringify(facts)}\n</facts>` }],
-      output: InningsSummary,
-      logFields: { game, innings, asOfSeq },
+    const { card, source, why, offending } = await writeCard(deps, facts, {
+      game,
+      innings,
+      asOfSeq,
     });
-    if (res.ok) {
-      const candidate = {
-        summary: res.value.summary.trim(),
-        highlights: res.value.highlights.map((h) => h.trim()),
-      };
-      const check = checkCard(candidate, facts);
-      if (check.ok) {
-        card = candidate;
-        source = 'llm';
-      } else {
-        card = summaryTemplate(facts);
-        why = 'verifier_fail';
-        offending = check.offending;
-      }
-    } else {
-      card = summaryTemplate(facts);
-      why = res.reason;
-    }
 
     const written = await deps.repo.insert(deps.matchId, {
       game,

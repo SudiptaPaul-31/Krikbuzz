@@ -1,0 +1,86 @@
+{
+  "seed": 42,
+  "games": 5,
+  "innings": [
+    {
+      "game": 1,
+      "innings": 1,
+      "battingTeam": "Kolkata Comets",
+      "score": "166/5",
+      "overs": "20.0",
+      "lastSeq": 121
+    },
+    {
+      "game": 1,
+      "innings": 2,
+      "battingTeam": "Mumbai Monsoons",
+      "score": "158/3",
+      "overs": "20.0",
+      "lastSeq": 243
+    },
+    {
+      "game": 2,
+      "innings": 1,
+      "battingTeam": "Mumbai Monsoons",
+      "score": "189/6",
+      "overs": "20.0",
+      "lastSeq": 368
+    },
+    {
+      "game": 2,
+      "innings": 2,
+      "battingTeam": "Kolkata Comets",
+      "score": "176/9",
+      "overs": "20.0",
+      "lastSeq": 494
+    },
+    {
+      "game": 3,
+      "innings": 1,
+      "battingTeam": "Kolkata Comets",
+      "score": "173/7",
+      "overs": "20.0",
+      "lastSeq": 620
+    },
+    {
+      "game": 3,
+      "innings": 2,
+      "battingTeam": "Mumbai Monsoons",
+      "score": "153/10",
+      "overs": "20.0",
+      "lastSeq": 745
+    },
+    {
+      "game": 4,
+      "innings": 1,
+      "battingTeam": "Mumbai Monsoons",
+      "score": "194/5",
+      "overs": "20.0",
+      "lastSeq": 870
+    },
+    {
+      "game": 4,
+      "innings": 2,
+      "battingTeam": "Kolkata Comets",
+      "score": "165/6",
+      "overs": "20.0",
+      "lastSeq": 999
+    },
+    {
+      "game": 5,
+      "innings": 1,
+      "battingTeam": "Kolkata Comets",
+      "score": "129/7",
+      "overs": "20.0",
+      "lastSeq": 1121
+    },
+    {
+      "game": 5,
+      "innings": 2,
+      "battingTeam": "Mumbai Monsoons",
+      "score": "130/9",
+      "overs": "19.5",
+      "lastSeq": 1248
+    }
+  ]
+}

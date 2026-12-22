@@ -357,10 +357,12 @@ pnpm test:e2e
 ```
 
 ```bash
-pnpm eval:ai
+pnpm eval:ai -- --offline
 ```
 
-`pnpm eval:ai` calls Claude and costs money; run it deliberately. The full guide, including the
+`pnpm eval:ai` replays recorded responses and `--offline` runs with AI off; both are free.
+`pnpm eval:ai -- --live --yes` calls Claude and costs money (about $2 for every suite); run it
+deliberately. The full guide, including the
 grader smoke suite (`pnpm smoke -- --url <live-url>`) and manual QA checklists, is [TESTING.md](TESTING.md).
 
 | Layer | Covers |
@@ -536,6 +538,7 @@ Results are only ever copied from real runs. A _TBD_ is better than an estimate.
 
 | Date | Change |
 |---|---|
+| 22 Dec 2026 | AI eval suites (`pnpm eval:ai`): 20 Ask questions, 60 moderation lines, 200 commentary balls and 10 innings summaries on deterministic seed games (`pnpm seed:game`), with offline, recorded and live modes and `reports/ai-eval.md`. Live results come after a paid run |
 | 22 Dec 2026 | Innings summary: after each innings the leader writes a summary and three highlights from the innings' facts (Claude when it passes the verifier, otherwise a template), stores it once, broadcasts `innings_summary`, and serves it at `GET /api/matches/:id/summary` |
 | 22 Dec 2026 | Ask the match: `POST /api/matches/:id/ask` plans with 13 read-only tools over one snapshot, words the answer from those facts only, and falls back to a template or a refusal |
 | 22 Dec 2026 | Claude moderation in chat after the local filter: a block is a 422 with its category; a slow verdict publishes now and a background re-check can remove the message later (`chat_removed`) |

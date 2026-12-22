@@ -468,6 +468,7 @@ commentator template rate exceeds 50% for 10 minutes or the breaker stays open f
 | Latency | 50 calls per agent | p95 within the §3 budget | Before launch and after model or effort changes |
 
 - **PR runs** use recorded responses (no API cost) to test parsing, the verifier and fallbacks.
+- **As built:** `pnpm eval:ai` (replay), `--offline` (AI off) and `--live --yes [--record]`; each suite runs the production function for its agent on in-memory seed games (TESTING §6.7). With AI off the fallbacks alone answer 11 of the 20 Ask questions correctly with 0 unsupported numbers: the bar is what Claude has to beat.
 - **Live runs** call Claude with `ANTHROPIC_API_KEY` from the CI secret store; results (pass rate, unsupported-number count, template rate, cost) are written to `reports/ai-eval.md` and the README table.
 - Eval questions and fixtures are committed in `apps/server/test/ai/fixtures/`; a failing case is added to the set before the fix.
 
