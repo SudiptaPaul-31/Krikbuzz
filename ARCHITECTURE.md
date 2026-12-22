@@ -378,7 +378,7 @@ sequenceDiagram
 5. If the ball completes an over: scores that over's predictions with one `UPDATE … SET points = CASE …, status = 'scored'`.
 6. If the ball ends the innings mid-over: sets that over's open predictions to `void`.
 
-Then, after commit, it publishes the ball and any derived events (`over_end`, `prediction_window`, `innings_end`, `game_start`) in order on the same channel. Because Redis delivers messages from one connection in order and only the leader publishes, every hub sees events in `seq` order.
+Then, after commit, it publishes the ball and any derived events (`over_end`, `prediction_window`, `innings_end`, `game_start`) in order on the same channel (`sim/events.ts` builds them; the simulator's `onBall` publishes them). Publishing never blocks or fails the tick: if Redis is down the message is dropped and logged, and hubs recover the ball from Postgres (§7.3). Because Redis delivers messages from one connection in order and only the leader publishes, every hub sees events in `seq` order.
 
 ### 7.2 Connect path: subscribe, then replay, then flush
 

@@ -9,7 +9,10 @@ import * as schema from '../../src/db/schema.js';
 import { SimulatorUnavailableError } from '../../src/modules/admin/port.js';
 import { createMemoryRateLimiter } from '../../src/redis/rate-limit.js';
 import { release } from '../../src/release.js';
+import { createInProcessBus } from '../../src/realtime/bus.js';
+import type { MatchMessage } from '../../src/realtime/messages.js';
 import { resetGame, writeBall } from '../../src/sim/ball-writer.js';
+import { ballMessages, resetMessages } from '../../src/sim/events.js';
 import { createSimControl } from '../../src/sim/control.js';
 import { createSimRepo } from '../../src/sim/repo.js';
 import { createSimulator, type Simulator } from '../../src/sim/simulator.js';
@@ -31,6 +34,8 @@ describe.skipIf(!hasTestDatabase)(`simulate route (${SKIP_REASON})`, () => {
   let admin = '';
   let fan = '';
   let ip = 0;
+  /** Bus traffic, with whether each ball was already committed when its message arrived. */
+  const published: Array<{ msg: MatchMessage; committed: Promise<boolean> | undefined }> = [];
 
   const one = async <T>(text: string): Promise<T> => (await t.migrate.query(text)).rows[0] as T;
   const simulate = (body: unknown, token = admin, match = 'demo') =>
@@ -45,6 +50,18 @@ describe.skipIf(!hasTestDatabase)(`simulate route (${SKIP_REASON})`, () => {
     const db = drizzle(t.app, { schema });
     const repo = createSimRepo(db);
     const roster = await repo.loadRoster('demo');
+    // Wired as in main.ts: publish after commit.
+    const bus = createInProcessBus({ logger });
+    bus.subscribe((_id, msg) => {
+      // Ask Postgres from another connection the moment the message arrives.
+      const committed =
+        msg.type === 'ball'
+          ? t.migrate
+              .query('SELECT 1 FROM balls WHERE seq = $1', [msg.seq])
+              .then((r) => r.rowCount === 1)
+          : undefined;
+      published.push({ msg, committed });
+    });
     simulator = createSimulator({
       matchId: 'demo',
       instanceId: 'app-test',
@@ -57,6 +74,12 @@ describe.skipIf(!hasTestDatabase)(`simulate route (${SKIP_REASON})`, () => {
         lastSeq: (await repo.head('demo'))?.lastSeq ?? 0,
         lastBallAt: null,
       }),
+      onBall: (r) => {
+        for (const m of ballMessages('demo', roster, r, Date.now())) bus.publish('demo', m);
+      },
+      onReset: (r) => {
+        for (const m of resetMessages('demo', roster, r)) bus.publish('demo', m);
+      },
     });
     await simulator.lead(await repo.takeEpoch('demo'));
     const control = createSimControl({
@@ -170,6 +193,28 @@ describe.skipIf(!hasTestDatabase)(`simulate route (${SKIP_REASON})`, () => {
     expect(await one('SELECT seq::int, game_no FROM balls ORDER BY seq DESC LIMIT 1')).toEqual({
       seq: before.seq + 1,
       game_no: 2,
+    });
+  });
+
+  it('every ball reached the bus after its commit, in seq order, and reset announced the game', async () => {
+    await new Promise((r) => setTimeout(r, 20)); // in-process delivery is asynchronous
+    const balls = published.filter((p) => p.msg.type === 'ball');
+    const { n } = await one<{ n: number }>('SELECT count(*)::int AS n FROM balls');
+    expect(balls).toHaveLength(n);
+    expect(await Promise.all(balls.map((b) => b.committed))).toEqual(balls.map(() => true));
+    const seqs = balls.map((b) => (b.msg as { seq: number }).seq);
+    expect(seqs).toEqual([...seqs].sort((a, b) => a - b));
+    // The first step of each game opened over 1; the reset announced game 2 after the last ball.
+    expect(published.map((p) => p.msg)).toContainEqual(
+      expect.objectContaining({ type: 'prediction_window', over: 1, status: 'open' }),
+    );
+    const at = published.findIndex((p) => p.msg.type === 'game_start');
+    const before = seqs.filter((_, i) => published.indexOf(balls[i]!) < at);
+    expect(published[at]!.msg).toMatchObject({
+      game: 2,
+      battingTeam: { id: 'MUM' },
+      bowlingTeam: { id: 'KOL' },
+      atSeq: Math.max(...before),
     });
   });
 

@@ -53,6 +53,7 @@ function make(overrides: Partial<SimulatorDeps> = {}) {
     bowlingTeam: 'KOL',
     voided: 3,
     next: state(),
+    atSeq: 100,
   }));
   const onNotLeader = vi.fn();
   const sim = createSimulator({

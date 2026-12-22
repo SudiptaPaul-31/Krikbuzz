@@ -10,6 +10,8 @@ import { createLogger } from './observability/logger.js';
 import { createRedis, waitForRedis } from './redis/client.js';
 import { createHttpServer } from './server.js';
 import { resetGame, writeBall } from './sim/ball-writer.js';
+import { createInProcessBus, createRedisBus } from './realtime/bus.js';
+import { ballMessages, resetMessages } from './sim/events.js';
 import { createSimControl } from './sim/control.js';
 import { createSimRepo } from './sim/repo.js';
 import { createSimulator } from './sim/simulator.js';
@@ -48,6 +50,17 @@ async function main(): Promise<void> {
   }
   await warmPasswords();
 
+  // The bus (ARCHITECTURE §7.1): Redis pub/sub across instances, or in-process without Redis.
+  const bus = redis
+    ? createRedisBus({ logger, publisher: redis, subscriber: redis.duplicate() })
+    : createInProcessBus({ logger });
+  await bus.start().catch((err: unknown) => logger.warn({ err }, 'bus not subscribed yet'));
+  // What this instance has received, for /api/health/details (the hub in a later task fans it out).
+  let busLastSeq: number | null = null;
+  bus.subscribe((_id, msg) => {
+    if (msg.type === 'ball') busLastSeq = msg.seq;
+  });
+
   // The simulator (ARCHITECTURE §3.3, §8): every instance runs an elector; only the leader bowls.
   const matchId = DEFAULT_MATCH_ID;
   const simRepo = createSimRepo(database.db);
@@ -64,9 +77,14 @@ async function main(): Promise<void> {
       const head = await simRepo.head(matchId);
       return { lastSeq: head?.lastSeq ?? 0, lastBallAt: head?.updatedAt.getTime() ?? null };
     },
-    // Task 1.5 publishes committed balls on the bus here.
-    onBall: (r) => logger.debug({ seq: r.ball.seq, events: r.events.map((e) => e.type) }, 'ball'),
-    onReset: (r) => logger.info({ game: r.game, voided: r.voided }, 'game reset by admin'),
+    // Called after the ball's transaction committed: persist, then publish (ARCHITECTURE §7.1).
+    onBall: (r) => {
+      for (const msg of ballMessages(matchId, roster, r, Date.now())) bus.publish(matchId, msg);
+    },
+    onReset: (r) => {
+      logger.info({ game: r.game, voided: r.voided }, 'game reset by admin');
+      for (const msg of resetMessages(matchId, roster, r)) bus.publish(matchId, msg);
+    },
     onNotLeader: () => void elector.relinquish('fenced out by a newer leader'),
   });
   const elector = createLeaderElector({
@@ -119,6 +137,7 @@ async function main(): Promise<void> {
     version: config.version,
     simulator: { port: control, matchId },
     leader: () => ({ isLeader: elector.isLeader, status: simulator.status }),
+    bus: () => ({ up: bus.up, lastSeq: busLastSeq }),
   });
   const web = await createWebHandlers({
     dev: config.env.NODE_ENV === 'development',
@@ -152,7 +171,7 @@ async function main(): Promise<void> {
     server.close((err) => {
       if (err) logger.error({ err }, 'error while closing server');
       void handover
-        .then(() => control.close())
+        .then(() => Promise.allSettled([control.close(), bus.close()]))
         .then(() => Promise.allSettled([database.close(), redis?.quit()]))
         .then(() => process.exit(err ? 1 : 0));
     });

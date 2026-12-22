@@ -33,6 +33,8 @@ export interface ApiDeps {
   simulator?: { port: SimulatorPort; matchId: string };
   /** Leader status for /api/health/details. */
   leader?: () => { isLeader: boolean; status: string };
+  /** This instance's bus: connected, and the last ball seq it received. */
+  bus?: () => { up: boolean; lastSeq: number | null };
   /** Tests inject a limiter (e.g. a fresh in-memory one); default is Redis with fallback. */
   limiter?: RateLimiter;
   /** Extra routers after the module routers (tests mount guarded probe routes here). */
@@ -61,6 +63,7 @@ export function composeApi(deps: ApiDeps) {
         auth,
         service: createHealthService({ repo: createHealthRepo(deps.db), redis: deps.redis }),
         leader: deps.leader,
+        bus: deps.bus,
         healthToken: deps.healthToken,
         instanceId: deps.instanceId ?? 'local',
         version: deps.version ?? 'dev',

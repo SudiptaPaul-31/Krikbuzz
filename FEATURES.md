@@ -343,7 +343,7 @@ ARCHITECTURE §3.3, §7.1, §8; DATABASE §5.1).
    from that over's balls) → `applyBall` → insert the ball → move the snapshot (to innings 2 or
    the next game when this ball ended one) → score the over (6a) → void the innings (6b) → bump
    `matches.game_no` (6c). `balls/mapper.ts` `toWireBall(row, player)` gives the API §3.4 shape.
-4. **Bus** (`realtime/bus.ts`): `publish(matchId, message)` / `subscribe(handler)`. `InProcessBus` for dev/tests, `RedisBus` with a dedicated subscriber connection in production.
+4. **Bus** (`realtime/bus.ts`): `publish(matchId, message)` (returns at once, never throws) / `subscribe(handler)` / `up` + `onStatus(listener)`. `createInProcessBus` for dev/tests, `createRedisBus` (publishes on `match:{id}`, a dedicated subscriber connection on `match:*`) in production. Message types are in `realtime/messages.ts`; `sim/events.ts` `ballMessages(matchId, roster, result, now)` and `resetMessages(...)` build them from a committed write.
 5. **Simulator** (`sim/simulator.ts`):
    ```ts
    function scheduleNext(n: number) {
@@ -351,8 +351,8 @@ ARCHITECTURE §3.3, §7.1, §8; DATABASE §5.1).
      timer = setTimeout(async () => {
        try {
          const { ball, events, scored } = await writeBall(db, 'demo', epoch, model.next());
-         bus.publish('demo', { ...ball, ts: clock.now() });   // after commit
-         for (const e of toWireEvents(events, ball)) bus.publish('demo', e);
+         // after commit: the ball (ts stamped now), then its window, over, innings, game events
+         for (const m of ballMessages('demo', roster, result, clock.now())) bus.publish('demo', m);
          afterCommit(ball, events, scored);            // leaderboard, commentary, push, summary (async)
        } catch (err) { if (err instanceof NotLeaderError) return stepDown(); log.error(err); }
        scheduleNext(n + 1);

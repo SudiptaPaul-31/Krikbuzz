@@ -91,7 +91,7 @@ Updated as work lands. ✅ done · 🚧 in progress · ⬜ not started. Task-lev
 |---|---|---|
 | Mon 21 Dec | Design docs: PRD, DESIGN, ARCHITECTURE, DATABASE, API, AGENTS, README, PLAN | ✅ |
 | Mon 21 Dec | Repo, monorepo, CI; Postgres + Redis; schema; health, signup, login; first deploy | ✅ live on Railway, Day 1 gate passed on the public URL |
-| Tue 22 Dec | Scoring engine, simulator, `/balls`, WebSocket with replay, 50-client load test | 🚧 the live match bowls itself: scoring engine, simulator, leader election, admin controls |
+| Tue 22 Dec | Scoring engine, simulator, `/balls`, WebSocket with replay, 50-client load test | 🚧 the live match bowls itself and every ball is published to all instances over Redis; next: `/balls` and the WebSocket hub |
 | Wed 23 Dec | Predictions + leaderboard; chat with rate limit and moderation | ⬜ |
 | Thu 24 Dec | Claude gateway, commentary, Ask the match, innings summary | ⬜ |
 | Fri 25 Dec | Full mobile UI, accessibility pass, 2 instances with Redis | ⬜ |
@@ -536,6 +536,7 @@ Results are only ever copied from real runs. A _TBD_ is better than an estimate.
 
 | Date | Change |
 |---|---|
+| 22 Dec 2026 | Bus: every committed ball and its match events (prediction window, over end, innings end, game start) are published over Redis pub/sub to every instance, in order, only after commit; in-process bus when Redis isn't configured; `/api/health/details` shows each instance's bus status and last ball received |
 | 22 Dec 2026 | Simulator live: leader election (Redis lock + Postgres epoch, advisory-lock fallback), drift-free 2.5 s tick loop, watchdog, and admin `POST /api/matches/:id/simulate` (pause with 60 s auto-resume, resume, step, speed, reset, force); `/api/health/details` reports the leader and how old the last ball is |
 | 22 Dec 2026 | Ball writer: one fenced transaction per delivery (seq, snapshot, ball, over scoring, innings voids, game rollover); a stale leader epoch writes nothing; tested over 3 full games against Postgres |
 | 22 Dec 2026 | Simulator roster and seeded outcome model (`apps/server/src/sim`): PRD weights with last-over and high-required-rate boosts, PRNG state that resumes exactly from `rng_state`, bowler rotation that never repeats an over |

@@ -215,10 +215,11 @@ Run at the end of each day against the **live URL**. A failed gate is fixed befo
 - **Notes:** election runs every 1 s, not 3 s, and a new leader schedules from the previous leader's last ball: with both, four graceful handovers at 2.5 s per ball left at most 2.84 s between balls (with 3 s rounds and a fresh schedule it measured 3.3 s at 1 s per ball, and could reach ~5.5 s at 2.5 s). The delivery for `force` is a bowled wicket or the given runs off the bat. `reset` is its own fenced transaction (`resetGame`). `/api/health/details` now fills `leader`, `match` and this instance's `simulator`. Found and fixed: the control channel's `redis.duplicate()` connection was used before it was ready, so forwarded admin commands would never have been answered.
 - **Commit:** `feat(sim): add leader-elected simulator with watchdog and admin controls`
 
-#### [ ] 1.5 Bus
+#### [x] 1.5 Bus
 - **Implements:** ARCHITECTURE §5.1 `realtime/bus.ts`, §7.1.
 - **Steps:** `Bus` interface (`publish(matchId, msg)`, `subscribe(handler)`); `InProcessBus` (EventEmitter) and `RedisBus` (separate subscriber connection, `match:*`). Writer publishes **after commit**.
 - **Commit:** `feat(realtime): add bus interface with in-process and Redis implementations`
+- **Notes:** `sim/events.ts` turns each committed ball into its API §5.3 messages, in order: the ball (with `ts` stamped at publish), the prediction window its first delivery moves (lock N, open N+1 unless N is the last over), `over_end` with the bucket, `innings_end`, and `game_start` when a game ends; an admin reset also sends `game_start` with the last ball's seq as `atSeq`. `publish` never throws: with Redis down a message is dropped and logged once per outage (the ball is already in Postgres; the hub's gap guard in 1.7 recovers it). Both buses deliver asynchronously, so no handler runs inside the simulator's tick. `/api/health/details` gains `bus: {up, lastSeq}`, the last ball this instance received. Checked with two local instances: the non-leader received every ball through Redis.
 
 #### [ ] 1.6 Matches and balls REST
 - **Implements:** API §4.3; DATABASE §5.2.

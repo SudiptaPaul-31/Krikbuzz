@@ -80,6 +80,7 @@ type StateRow = {
   last_over_bowler_id: string | null;
   next_batter_order: number;
   rng_state: string | number;
+  last_seq: string | number;
 };
 
 export async function writeBall(db: Db, input: WriteBallInput): Promise<WriteBallResult> {
@@ -297,6 +298,8 @@ export interface ResetGameResult {
   /** Open predictions of the abandoned game that were voided. */
   voided: number;
   next: InningsState;
+  /** The last ball bowled before the reset, which `game_start` follows (API §5.3). */
+  atSeq: number;
 }
 
 /**
@@ -363,6 +366,7 @@ export async function resetGame(
       bowlingTeam: next.bowlingTeam,
       voided: voidedRes.rowCount ?? 0,
       next,
+      atSeq: Number(row.last_seq),
     };
   });
 }

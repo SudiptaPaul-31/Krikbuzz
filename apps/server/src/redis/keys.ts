@@ -21,6 +21,8 @@ export const keys = {
 
 /** Pub/sub channels. Not keys: ioredis does not apply keyPrefix to channels. */
 export const channels = {
+  /** Balls and match events, published by the simulator leader after commit (ARCHITECTURE §7.1). */
+  match: (matchId: string) => `match:${matchId}`,
   /** Admin simulator commands, read by the leader (ARCHITECTURE §8.3). */
   simControl: (matchId: string) => `sim:control:${matchId}`,
   /** Replies to one instance's forwarded commands. */

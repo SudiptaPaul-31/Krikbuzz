@@ -23,6 +23,7 @@ export interface HealthDeps {
   startedAt?: number;
   /** This instance's simulator role; absent until the simulator is wired in. */
   leader?: (() => { isLeader: boolean; status: string }) | undefined;
+  bus?: (() => { up: boolean; lastSeq: number | null }) | undefined;
   /** The live match whose head is reported. */
   matchId?: string;
 }
@@ -74,6 +75,7 @@ export function healthRoutes(deps?: HealthDeps): Router {
           ? { id: matchId, lastSeq: head.lastSeq, lastBallAgeMs: head.lastBallAgeMs }
           : null,
         ...(self ? { simulator: self } : {}),
+        ...(deps.bus ? { bus: deps.bus() } : {}),
       });
   };
 
