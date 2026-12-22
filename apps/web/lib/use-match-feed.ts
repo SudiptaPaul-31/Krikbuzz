@@ -5,7 +5,8 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { createMatchStore, type MatchStore, type MatchView } from '@/stores/match-store';
 import { MatchFeed } from './ws-client';
 
-export function useMatchFeed(matchId: string): MatchStore {
+/** `token` signs the socket in, so the fan's own prediction results arrive; changing it reconnects. */
+export function useMatchFeed(matchId: string, token: string | null = null): MatchStore {
   const [store] = useState(() => createMatchStore());
 
   useEffect(() => {
@@ -15,6 +16,7 @@ export function useMatchFeed(matchId: string): MatchStore {
       wsUrl: `${protocol === 'https:' ? 'wss:' : 'ws:'}//${host}/ws`,
       apiOrigin: origin,
       handlers: store.handlers,
+      token,
       storage: window.localStorage,
     });
     const wake = () => feed.wake();
@@ -29,7 +31,7 @@ export function useMatchFeed(matchId: string): MatchStore {
       document.removeEventListener('visibilitychange', onVisible);
       feed.stop();
     };
-  }, [matchId, store]);
+  }, [matchId, store, token]);
 
   return store;
 }

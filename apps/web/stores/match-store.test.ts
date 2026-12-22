@@ -110,3 +110,74 @@ describe('match store', () => {
     expect(row?.commentary).toBe('Four!');
   });
 });
+
+describe('match store: predictions, leaderboard and chat', () => {
+  const chat = (id: string) => ({
+    type: 'chat' as const,
+    matchId: 'demo',
+    id,
+    user: { name: 'Asha' },
+    text: `hello ${id}`,
+    ts: 1,
+  });
+
+  it('keeps the newest window, results and leaderboard', () => {
+    const s = createMatchStore();
+    s.handlers.onSnapshot(snapshot(5));
+    const base = { matchId: 'demo', game: 1, innings: 1 as const, atSeq: 5 };
+    s.handlers.onEvent({ type: 'prediction_window', ...base, over: 2, status: 'open' });
+    s.handlers.onEvent({
+      type: 'prediction_result',
+      ...base,
+      over: 1,
+      bucket: '6-10',
+      status: 'scored',
+      points: 10,
+      actualRuns: 7,
+      actualBucket: '6-10',
+    });
+    s.handlers.onEvent({
+      type: 'leaderboard',
+      matchId: 'demo',
+      scope: 'all',
+      atSeq: 5,
+      leaderboard: [{ rank: 1, userId: 'u1', name: 'Asha', points: 10, exact: 1, near: 0 }],
+    });
+    const v = s.getSnapshot();
+    expect(v.window?.over).toBe(2);
+    expect(v.results.map((r) => r.points)).toEqual([10]);
+    expect(v.leaderboard?.[0]?.name).toBe('Asha');
+  });
+
+  it('adds chat once and collapses a removed message, even one removed before it arrived', () => {
+    const s = createMatchStore();
+    s.handlers.onChat!(chat('a'));
+    s.handlers.onChat!(chat('a'));
+    s.handlers.onChat!({ type: 'chat_removed', matchId: 'demo', id: 'b' });
+    s.handlers.onChat!(chat('b'));
+    s.handlers.onChat!({ type: 'chat_removed', matchId: 'demo', id: 'a' });
+    const v = s.getSnapshot();
+    expect(v.chat.map((c) => [c.id, c.removed])).toEqual([
+      ['a', true],
+      ['b', true],
+    ]);
+  });
+
+  it('summary cards join the feed in ball order', () => {
+    const s = createMatchStore();
+    s.handlers.onSnapshot(snapshot(5));
+    s.handlers.onEvent({
+      type: 'innings_summary',
+      matchId: 'demo',
+      game: 1,
+      innings: 1,
+      summary: 'A steady innings.',
+      highlights: ['a', 'b', 'c'],
+      atSeq: 5,
+    });
+    expect(feedItems(s.getSnapshot())[0]).toMatchObject({
+      kind: 'event',
+      event: { type: 'innings_summary' },
+    });
+  });
+});

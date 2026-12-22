@@ -48,6 +48,8 @@ export interface FeedOptions {
   /** Origin for REST gap fills, e.g. `https://krikbuzz.up.railway.app`. */
   apiOrigin: string;
   handlers: FeedHandlers;
+  /** The fan's JWT, for their own `prediction_result` messages (API §5.1). */
+  token?: string | null;
   createSocket?: (url: string) => SocketLike;
   fetch?: typeof fetch;
   storage?: Pick<Storage, 'getItem' | 'setItem'> | null;
@@ -76,8 +78,9 @@ export class MatchFeed {
   lastSeq = 0;
   status: ConnectionStatus = 'connecting';
 
-  private readonly o: Required<Omit<FeedOptions, 'storage'>> & {
+  private readonly o: Required<Omit<FeedOptions, 'storage' | 'token'>> & {
     storage: FeedOptions['storage'];
+    token: string | null;
   };
   private socket: SocketLike | null = null;
   private stopped = false;
@@ -101,6 +104,7 @@ export class MatchFeed {
       random: Math.random,
       ...options,
       storage: options.storage ?? null,
+      token: options.token ?? null,
     };
   }
 
@@ -131,6 +135,7 @@ export class MatchFeed {
 
   private connect(): void {
     const qs = new URLSearchParams({ matchId: this.o.matchId });
+    if (this.o.token) qs.set('token', this.o.token);
     // The first connection asks for a snapshot; every reconnect resumes from what we have.
     if (this.hasSnapshot) qs.set('since', String(this.lastSeq));
     const socket = this.o.createSocket(`${this.o.wsUrl}?${qs}`);
