@@ -687,46 +687,21 @@ invented numbers or names (AGENTS §3, §4, §6).
 
 ### Build steps
 
-1. **Gateway** (`ai/llm.ts`) — the only file that imports `@anthropic-ai/sdk`:
-   ```ts
-   const client = new Anthropic();               // ANTHROPIC_API_KEY or local `ant auth login`
-
-   export async function complete<T>(call: AgentCall<T>): Promise<AgentResult<T>> {
-     const cfg = AGENT_CONFIG[call.agent];       // model, effort, maxTokens, timeoutMs, maxRetries
-     if (!aiEnabled()) return fail('disabled');
-     if (!(await budget.take(call.agent))) return fail('budget');
-     if (await breaker.isOpen()) return fail('breaker_open');
-
-     const params = {
-       model: cfg.model,
-       max_tokens: cfg.maxTokens,
-       system: [{ type: 'text' as const, text: call.system, cache_control: { type: 'ephemeral' as const } }],
-       messages: call.messages,
-       output_config: { effort: cfg.effort, ...(call.output ? { format: zodOutputFormat(call.output) } : {}) },
-       ...(call.tools ? { tools: call.tools } : {}),
-       betas: ['server-side-fallback-2026-07-01'],
-       fallbacks: 'default' as const,
-     };
-     const opts = { timeout: cfg.timeoutMs, maxRetries: cfg.maxRetries, signal: call.signal };
-     const started = clock.now();
-     try {
-       const res = call.output
-         ? await client.beta.messages.parse(params, opts)
-         : await client.beta.messages.create(params, opts);
-       if (res.stop_reason === 'refusal') return record(fail('refusal'), res, started);
-       if (res.stop_reason === 'max_tokens') return record(fail('max_tokens'), res, started);
-       if (call.output && res.parsed_output == null) return record(fail('invalid_output'), res, started);
-       await breaker.success();
-       return record({ ok: true, value: (call.output ? res.parsed_output : res) as T, raw: res, usage: res.usage }, res, started);
-     } catch (err) {
-       await breaker.failure();
-       return record(fail(classify(err)), null, started);   // typed SDK errors, most specific first
-     }
-   }
-   ```
-   No `temperature`, no `thinking: disabled`, no prefill, no forced `tool_choice` (AGENTS §3). Confirm exact SDK names against the installed `@anthropic-ai/sdk` version when writing it.
-2. **Budget** (`INCR llm:budget:{agent}:{date}` with 48 h TTL; compare with `AI_BUDGET_*`) and **breaker** (Redis hash: consecutive failures, `openUntil`; half-open lets one probe through).
-3. **Fake client** for tests: replays recorded responses by agent and fixture id; supports hang, error, refusal and invalid-output modes.
+1. **Gateway** (`ai/llm.ts`) — the only file that imports `@anthropic-ai/sdk`. As built (task 3.1):
+   `createGateway({ client, enabled, models, budget, breaker, logger })` returns `complete(call)` and
+   `status()`. In order: kill switch → `budget.take()` → `breaker.admit()` (`closed` / `probe` /
+   `open`) → one `client.beta.messages.create()` with the agent's settings (`AGENT_SETTINGS`),
+   `system` as a text block with `cache_control`, `output_config: { effort, format? }` where
+   `format` is `betaZodOutputFormat(call.output)`, the fallback beta and `fallbacks: "default"` on
+   models that support it, and per-request `timeout` / `maxRetries` / `signal` → on a thrown error,
+   `breaker.failure()` and a typed classification → otherwise `breaker.success()`, then
+   `stop_reason` (`refusal`, `max_tokens`, anything but `end_turn`/`tool_use` → failure), then
+   `JSON.parse` + `call.output.safeParse` for structured calls → one `llm_call` log line.
+   `parse()` is not used: it throws on a refusal or cut-off before the stop reason can be read.
+   SDK types and error classes are re-exported from `llm.ts` (`MessageParam`, `Tool`,
+   `ClaudeMessage`, `SdkErrors`), so no other file imports the SDK.
+2. **Budget** (`ai/budget.ts`: `INCR llm:budget:{budget}:{IST date}` with 48 h TTL; compare with `AI_BUDGET_*`) and **breaker** (`ai/breaker.ts`: Redis hash of consecutive failures and `openedAt`; half-open lets one probe through via `SET NX`). Both fall back to per-instance state when Redis fails.
+3. **Fake client** for tests (`test/ai/fake-claude.ts`): replays scripted replies in order (`reply({ text, stopReason, model, fallbackServed, … })`), SDK errors and a `hang` that rejects when the request's signal aborts; records every request. Recorded live responses (3.8) use the same `reply` shape.
 4. **Verifier** (`ai/verifier.ts`):
    ```ts
    export function verify(output: string, facts: Facts): { ok: true } | { ok: false; offending: string[] } {

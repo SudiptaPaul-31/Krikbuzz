@@ -24,6 +24,8 @@ export interface HealthDeps {
   /** This instance's simulator role; absent until the simulator is wired in. */
   leader?: (() => { isLeader: boolean; status: string }) | undefined;
   bus?: (() => { up: boolean; lastSeq: number | null }) | undefined;
+  /** The Claude gateway's breaker and remaining daily budgets (AGENTS §8). */
+  llm?: (() => Promise<unknown>) | undefined;
   sockets?: (() => number) | undefined;
   /** The live match whose head is reported. */
   matchId?: string;
@@ -55,10 +57,11 @@ export function healthRoutes(deps?: HealthDeps): Router {
   const details: RequestHandler = async (_req, res) => {
     const matchId = deps.matchId ?? DEFAULT_MATCH_ID;
     const self = deps.leader?.();
-    const [dependencies, head, lockHolder] = await Promise.all([
+    const [dependencies, head, lockHolder, llm] = await Promise.all([
       deps.service.dependencies(),
       deps.service.match(matchId),
       self?.isLeader ? Promise.resolve(deps.instanceId) : deps.service.leaderInstance(matchId),
+      deps.llm?.(),
     ]);
     const healthy = dependencies.postgres === 'ok' && dependencies.redis !== 'down';
     res
@@ -78,6 +81,7 @@ export function healthRoutes(deps?: HealthDeps): Router {
         ...(self ? { simulator: self } : {}),
         ...(deps.sockets ? { sockets: { thisInstance: deps.sockets() } } : {}),
         ...(deps.bus ? { bus: deps.bus() } : {}),
+        ...(llm === undefined ? {} : { llm }),
       });
   };
 

@@ -1,6 +1,12 @@
 // Composition root: read config, build every dependency once, start the one http.Server.
 import { inspect } from 'node:util';
 import { DEFAULT_MATCH_ID } from '@krikbuzz/shared';
+import { existsSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { createBreaker } from './ai/breaker.js';
+import { createBudget } from './ai/budget.js';
+import { createClaudeClient, createGateway } from './ai/llm.js';
 import { composeApi } from './compose.js';
 import { ConfigError, loadConfig } from './config/env.js';
 import { createDatabase, createLeaderClient } from './db/client.js';
@@ -62,6 +68,45 @@ async function main(): Promise<void> {
   bus.subscribe((_id, msg) => {
     if (msg.type === 'ball') busLastSeq = msg.seq;
   });
+
+  // The Claude gateway (AGENTS §4). Off without AI_ENABLED or a credential: an API key, an
+  // ANTHROPIC_AUTH_TOKEN, or locally an `ant auth login` profile. Every agent then uses templates.
+  const env = config.env;
+  const hasCredential = Boolean(
+    env.ANTHROPIC_API_KEY ||
+    process.env.ANTHROPIC_AUTH_TOKEN ||
+    (!config.isProduction && existsSync(join(homedir(), '.config', 'anthropic'))),
+  );
+  const aiOn = env.AI_ENABLED && hasCredential;
+  const gateway = createGateway({
+    client: aiOn ? createClaudeClient() : undefined,
+    enabled: aiOn,
+    models: {
+      commentator: env.AI_MODEL_COMMENTATOR,
+      moderator: env.AI_MODEL_MODERATOR,
+      ask: env.AI_MODEL_ASK,
+      summary: env.AI_MODEL_SUMMARY,
+    },
+    budget: createBudget({
+      redis,
+      logger,
+      limits: {
+        commentator: env.AI_BUDGET_COMMENTATOR,
+        moderator: env.AI_BUDGET_MODERATOR,
+        ask: env.AI_BUDGET_ASK,
+        summary: env.AI_BUDGET_SUMMARY,
+      },
+    }),
+    breaker: createBreaker({ redis, logger }),
+    logger,
+  });
+  logger.info(
+    {
+      aiEnabled: aiOn,
+      reason: aiOn ? undefined : env.AI_ENABLED ? 'no credential' : 'AI_ENABLED=false',
+    },
+    'claude gateway ready',
+  );
 
   // The simulator (ARCHITECTURE §3.3, §8): every instance runs an elector; only the leader bowls.
   const matchId = DEFAULT_MATCH_ID;
@@ -151,6 +196,7 @@ async function main(): Promise<void> {
     db: database.db,
     redis,
     publishChat: (matchId, message) => bus.publish(matchId, message),
+    llm: () => gateway.status(),
     trustProxyHops: config.env.TRUST_PROXY_HOPS,
     jwt: {
       secret: config.env.JWT_SECRET,

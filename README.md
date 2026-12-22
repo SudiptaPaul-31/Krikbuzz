@@ -536,6 +536,7 @@ Results are only ever copied from real runs. A _TBD_ is better than an estimate.
 
 | Date | Change |
 |---|---|
+| 22 Dec 2026 | Claude gateway: one module for every model call, with per-agent settings, daily budgets and a circuit breaker shared across instances, server-side refusal fallbacks, typed error handling and an `llm_call` log line; status on `/api/health/details` |
 | 22 Dec 2026 | Day 3 gate passed on the live site with two test fans (`Gate Check 1` and `2`, example.com addresses) |
 | 22 Dec 2026 | Chat: `POST/GET /api/matches/:id/chat`, 5 messages per 10 s per fan across instances (blocked ones count), local filter for English, Hindi and Bengali abuse, disguised spellings, links, phone numbers and betting spam (422 with category), keyset paging, live `chat` messages over the WebSocket |
 | 22 Dec 2026 | Concurrency suite for predictions: 20 rounds of 50 inserts racing the first ball, parallel duplicates, scoring by over total, voids on an all-out, idempotent leaderboard projection under parallel applies |

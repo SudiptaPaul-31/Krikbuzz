@@ -326,7 +326,7 @@ Auth: admin token, or header `X-Health-Token: <HEALTH_TOKEN>` (for the uptime mo
   "sockets": { "thisInstance": 37 },
   "fanoutMs": { "p50": 3, "p95": 9, "p99": 21 },
   "dependencies": { "postgres": "ok", "redis": "ok" },
-  "llm": { "breaker": "closed", "budgetRemaining": { "commentator": 2140, "moderator": 4870, "ask": 1990, "summary": 396 } }
+  "llm": { "enabled": true, "breaker": "closed", "budgetRemaining": { "commentator": 2140, "moderator": 4870, "ask": 1990, "summary": 396 } }
 }
 ```
 

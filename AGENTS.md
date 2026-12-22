@@ -63,7 +63,7 @@ silently degrades quality):
 | Always set `output_config.effort` explicitly | Opus 5.5 defaults to `medium`; most agents here want `low` for latency |
 | Never prefill the assistant turn | Not supported on current models. Use structured outputs for JSON |
 | Never use `tool_choice: {type: "any"}` or `{type: "tool"}` | Rejected on Opus 5.5. Use `auto` + `strict: true` tools + a prompt instruction, or structured outputs |
-| Use `client.beta.messages.parse()` with `zodOutputFormat()` for JSON outputs | Schema-valid output, typed `parsed_output`; the same zod schemas live in `packages/shared` |
+| For JSON outputs, send the zod schema with `betaZodOutputFormat()` on `client.beta.messages.create()`, then check `stop_reason` and validate the text with the same schema | Schema-constrained output; the same zod schemas live in `packages/shared`. Not `parse()`: it throws on a refusal or a `max_tokens` cut-off (the text isn't JSON) before `stop_reason` can be read, so those would look like generic errors. `betaZodOutputFormat` is the beta-namespace twin of `zodOutputFormat` |
 | Opt in to server-side refusal fallbacks | `betas: ["server-side-fallback-2026-07-01"]`, `fallbacks: "default"`. A policy decline on a harmless cricket line is re-run on a fallback model inside the same call |
 | Check `stop_reason` before reading content | `refusal` → fallback path; `max_tokens` → treat as failure; only `end_turn` / `tool_use` are success |
 | Per-request `timeout` and `maxRetries` | Hot-path agents: `maxRetries: 0` (the circuit breaker and templates handle failure faster than a retry). Background agents: `maxRetries: 2` |
@@ -114,11 +114,11 @@ export function complete<T>(call: AgentCall<T>): Promise<AgentResult<T>>;
 Responsibilities, in order, for every call:
 
 1. **Kill switch:** `AI_ENABLED=false`, or no Claude credential (`ANTHROPIC_API_KEY`, or locally an `ant auth login` profile, which `new Anthropic()` picks up) → `{ ok: false, reason: 'disabled' }` without a network call.
-2. **Budget:** `INCR llm:budget:{agent}:{yyyy-mm-dd}` in Redis; over `AI_BUDGET_<AGENT>` → `'budget'`.
-3. **Circuit breaker:** shared in Redis (`llm:breaker:claude`): opens after 5 consecutive failures, half-opens after 30 s with one probe call.
+2. **Budget:** `INCR llm:budget:{budget}:{yyyy-mm-dd}` (IST date, 2-day expiry) in Redis; over `AI_BUDGET_<BUDGET>` → `'budget'`. Four budgets: `commentator`, `moderator` (the re-checker spends it too), `ask` (spent by the planner, once per question; the answerer rides on it) and `summary`. Without Redis each instance counts in memory.
+3. **Circuit breaker:** shared in Redis (`llm:breaker:claude`, two Lua scripts): opens after 5 consecutive failures, half-opens after 30 s, when exactly one instance wins `SET NX` on `llm:breaker:claude:probe` and sends a probe; its success closes the breaker, its failure re-opens it for 30 s. If Redis fails, each instance falls back to its own breaker.
 4. **Request:** settings from §3 for that agent, `fallbacks: "default"`, `cache_control` on the frozen system prompt, per-request `timeout` / `maxRetries` / `signal`.
 5. **Classify the response:** `stop_reason` → `refusal` / `max_tokens` / success; structured output `parsed_output === null` → `'invalid_output'`.
-6. **Errors:** typed SDK errors only, most specific first (`RateLimitError` → `APIError` with status → `APIConnectionError` / timeout). Never string-match messages.
+6. **Errors:** typed SDK errors only, most specific first (timeout / abort → `RateLimitError` → `APIError` with status → anything else). Never string-match messages. Only thrown errors (the provider failing) feed the breaker; a refusal, a cut-off or malformed JSON is the model's reply and doesn't.
 7. **Record:** one structured log line and metrics (§8), including `usage.input_tokens`, `output_tokens`, `cache_read_input_tokens`, whether a fallback model served the call, latency and outcome.
 
 The client is created once (`new Anthropic()` reading `ANTHROPIC_API_KEY` from the environment) in

@@ -294,11 +294,12 @@ Run at the end of each day against the **live URL**. A failed gate is fixed befo
 
 ### P3 — AI on Claude (Day 4, Thu 24 Dec)
 
-#### [ ] 3.1 Claude gateway
+#### [x] 3.1 Claude gateway
 - **Implements:** AGENTS §3, §4, §11.
 - **Steps:** add `@anthropic-ai/sdk`; `ai/llm.ts` with kill switch, Redis budgets per agent, shared circuit breaker, per-agent model/effort/timeout/retries, `fallbacks: "default"` with the beta header, `cache_control` on system prompts, structured outputs via `client.beta.messages.parse()` + `zodOutputFormat`, `stop_reason` classification, typed error handling, `llm_call` log line. A fake client that replays recorded responses for tests. Lint rule: only `ai/llm.ts` imports the SDK.
 - **Tests:** each failure reason (`disabled`, `budget`, `breaker_open`, `timeout`, `refusal`, `max_tokens`, `invalid_output`, `api_error`) maps correctly; breaker opens after 5 failures and half-opens after 30 s.
 - **Commit:** `feat(ai): add Claude gateway with budgets, breaker and refusal fallbacks`
+- **Notes:** `@anthropic-ai/sdk` 1.23.0. `ai/llm.ts` (settings per agent, request, classification, `llm_call` log, `status()`), `ai/budget.ts`, `ai/breaker.ts`; built in `main.ts` (on when `AI_ENABLED` and a credential exist; nothing calls it until 3.4) and shown under `llm` on `/api/health/details`. Structured outputs use `betaZodOutputFormat` on `create()` with our own validation after the stop reason, not `parse()`, which throws on a refusal or cut-off before `stop_reason` can be read (AGENTS §3 updated). Only thrown errors count toward the breaker; refusals and bad JSON don't. Fallbacks are sent only for models that support them (a Haiku model gets none). Tests: request policy for all six agents (settings, cache_control, fallbacks, nothing forbidden), each failure reason, signal deadline, budgets (shared groups, IST midnight), the breaker's open → half-open probe → re-open / close cycle on a fake clock, the same in Redis across two instances (one probe wins), Redis-down fallbacks, and an SDK contract test. No live call yet: the first real requests come with the evals in 3.8.
 
 #### [ ] 3.2 Verifier and templates
 - **Implements:** AGENTS §6; PRD §11a template variants.

@@ -23,6 +23,12 @@ export const keys = {
   /** STRING, EX 7 days: this over's scores are already in the ZSETs (idempotent apply). */
   leaderboardApplied: (matchId: string, game: number, innings: number, over: number) =>
     `lb:${matchId}:applied:${game}:${innings}:${over}`,
+  /** STRING counter, EX 2 days: Claude calls today (IST) for one budget (AGENTS §4). */
+  llmBudget: (budget: string, istDate: string) => `llm:budget:${budget}:${istDate}`,
+  /** HASH {failures, openedAt}: the Claude circuit breaker shared by every instance. */
+  llmBreaker: () => 'llm:breaker:claude',
+  /** STRING, PX 30 s: held by the one instance sending the half-open probe. */
+  llmBreakerProbe: () => 'llm:breaker:claude:probe',
 } as const;
 
 /** Pub/sub channels. Not keys: ioredis does not apply keyPrefix to channels. */

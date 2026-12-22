@@ -56,6 +56,8 @@ export interface ApiDeps {
   bus?: () => { up: boolean; lastSeq: number | null };
   /** Open WebSockets on this instance. */
   sockets?: () => number;
+  /** The Claude gateway's status for /health/details. */
+  llm?: () => Promise<unknown>;
   /** Publishes chat events on the bus (main.ts); tests without sockets leave it out. */
   publishChat?: (matchId: string, message: ChatEventMessage) => void;
   /** How long a ranked leaderboard is reused (default 2 s); tests use 0. */
@@ -113,6 +115,7 @@ export function composeApi(deps: ApiDeps) {
         service: createHealthService({ repo: createHealthRepo(deps.db), redis: deps.redis }),
         leader: deps.leader,
         bus: deps.bus,
+        llm: deps.llm,
         sockets: deps.sockets,
         healthToken: deps.healthToken,
         instanceId: deps.instanceId ?? 'local',

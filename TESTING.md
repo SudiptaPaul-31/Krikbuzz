@@ -450,7 +450,7 @@ live separately.
 
 ### 7.1 Claude in detail
 
-- **Contract with the SDK:** a test pins the SDK version range and asserts the methods `llm.ts` calls exist (`client.beta.messages.parse`, `client.beta.messages.create`) and the error classes it catches. Bumping the SDK fails this test first, prompting a read of the changelog.
+- **Contract with the SDK:** a test (`test/ai/sdk-contract.test.ts`) pins the SDK version range and asserts the method `llm.ts` calls exists (`client.beta.messages.create`) and the error classes it catches keep their hierarchy. Bumping the SDK fails this test first, prompting a read of the changelog.
 - **Recording policy:** recordings include `stop_reason`, `usage`, content blocks and model id; they never include our API key or request headers. They are refreshed only from a live eval run.
 - **Live smoke:** after each deploy that touches `ai/`, one `Ask` question on production (`smoke --ai`) confirms credentials and model access; it costs one Ask call.
 - **Cost guard in tests:** the live eval script refuses to run without `--yes` and prints the estimated cost from the previous report first.
