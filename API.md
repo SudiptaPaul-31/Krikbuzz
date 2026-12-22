@@ -582,8 +582,9 @@ Processing order (cheapest first): auth → validate → rate limit → local fi
 | 422 | `MESSAGE_BLOCKED` | Moderation rejected it. `details.category`: `abuse` \| `hate` \| `sexual` \| `threat` \| `spam` \| `pii` \| `link` |
 | 429 | `RATE_LIMITED` | 6th message inside 10 s. `Retry-After` = seconds until the oldest counted message leaves the window |
 
-If the AI moderator times out, the message is published (the local filter already passed) and
-re-checked in the background; a later rejection removes it and broadcasts `chat_removed`.
+If the AI moderator times out or errors, the message is published (the local filter already
+passed) and re-checked in the background; a later rejection removes it and broadcasts
+`chat_removed`. With AI off or its daily budget spent, the local filter alone decides.
 
 #### `GET /api/matches/:id/chat?before=<messageId>&limit=<n>`
 

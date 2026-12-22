@@ -19,7 +19,8 @@ import { createAuthService } from './modules/auth/service.js';
 import { createTokens } from './modules/auth/tokens.js';
 import { createChatRepo } from './modules/chat/repo.js';
 import { chatRoutes } from './modules/chat/routes.js';
-import { createChatService } from './modules/chat/service.js';
+import { createRecheckQueue } from './modules/chat/recheck.js';
+import { createChatService, type Moderator } from './modules/chat/service.js';
 import { createPredictionsRepo } from './modules/predictions/repo.js';
 import { predictionsRoutes } from './modules/predictions/routes.js';
 import { createPredictionsService } from './modules/predictions/service.js';
@@ -58,6 +59,8 @@ export interface ApiDeps {
   sockets?: () => number;
   /** The Claude gateway's status for /health/details. */
   llm?: () => Promise<unknown>;
+  /** Claude's chat moderator (AGENTS §5.2); without it chat uses the local filter only. */
+  moderator?: Moderator;
   /** Publishes chat events on the bus (main.ts); tests without sockets leave it out. */
   publishChat?: (matchId: string, message: ChatEventMessage) => void;
   /** How long a ranked leaderboard is reused (default 2 s); tests use 0. */
@@ -99,11 +102,22 @@ export function composeApi(deps: ApiDeps) {
     matches,
   });
 
+  const chatRepo = createChatRepo(deps.db);
+  const recheck = deps.moderator
+    ? createRecheckQueue({
+        moderator: deps.moderator,
+        repo: chatRepo,
+        publish: deps.publishChat,
+        logger: deps.logger,
+      })
+    : undefined;
   const chat = createChatService({
-    repo: createChatRepo(deps.db),
+    repo: chatRepo,
     matches,
     logger: deps.logger,
     publish: deps.publishChat,
+    moderator: deps.moderator,
+    recheck,
   });
 
   const app = createApiApp({
@@ -145,5 +159,5 @@ export function composeApi(deps: ApiDeps) {
       ...(deps.extraRouters?.(auth) ?? []),
     ],
   });
-  return { app, auth, tokens, matches, balls: ballsService, leaderboard };
+  return { app, auth, tokens, matches, balls: ballsService, leaderboard, recheck };
 }

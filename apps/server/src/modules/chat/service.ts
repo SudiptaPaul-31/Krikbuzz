@@ -6,22 +6,12 @@ import { uuidv7 } from 'uuidv7';
 import { AppError } from '../../http/errors.js';
 import type { Logger } from '../../observability/logger.js';
 import type { MatchesService } from '../matches/service.js';
+import type { Moderator } from '../../ai/agents/moderator.js';
 import { localFilter } from './moderation/local-filter.js';
+import type { RecheckQueue } from './recheck.js';
 import type { ChatRepo, ChatRow, ModerationSource } from './repo.js';
 
-/**
- * The AI gate. Until the Claude moderator exists (task 3.5) there is none and messages that pass
- * the local filter are published with `moderation_source = 'local'`.
- */
-export interface Moderator {
-  classify(
-    text: string,
-  ): Promise<
-    | { ok: true; allowed: true }
-    | { ok: true; allowed: false; category: BlockCategory }
-    | { ok: false }
-  >;
-}
+export type { Moderator } from '../../ai/agents/moderator.js';
 
 const notFound = () => new AppError('MATCH_NOT_FOUND', 'No such match.');
 
@@ -38,7 +28,10 @@ export function createChatService(deps: {
   logger: Logger;
   /** Sends a chat event to every instance's hub; absent in tests that don't need it. */
   publish?: ((matchId: string, message: ChatEventMessage) => void) | undefined;
+  /** The Claude gate (AGENTS §5.2); without it, messages that pass the local filter are 'local'. */
   moderator?: Moderator | undefined;
+  /** Where messages the moderator couldn't judge in time go for a second look (AGENTS §5.3). */
+  recheck?: Pick<RecheckQueue, 'add'> | undefined;
   newId?: () => string;
 }) {
   const log = deps.logger.child({ component: 'chat' });
@@ -73,11 +66,14 @@ export function createChatService(deps: {
       const local = localFilter(text);
       if (!local.allowed) return block(user, matchId, text, local.category, 'local');
 
+      // Claude's verdict, or none: AI off or out of budget leaves the local filter's pass
+      // ('local'); a timeout, error or open breaker publishes now and re-checks later.
       let source: ModerationSource = 'local';
       if (deps.moderator) {
         const ai = await deps.moderator.classify(text);
         if (ai.ok && !ai.allowed) return block(user, matchId, text, ai.category, 'llm');
-        source = ai.ok ? 'llm' : 'llm_async';
+        if (ai.ok) source = 'llm';
+        else if (ai.retry && deps.recheck) source = 'llm_async';
       }
 
       const row = await deps.repo.insert({
@@ -92,6 +88,7 @@ export function createChatService(deps: {
       });
       const message = toChatMessage(row);
       deps.publish?.(matchId, { type: 'chat', matchId, ...message });
+      if (source === 'llm_async') deps.recheck?.add({ id: row.id, matchId, text });
       return message;
     },
 

@@ -93,7 +93,7 @@ Updated as work lands. ✅ done · 🚧 in progress · ⬜ not started. Task-lev
 | Mon 21 Dec | Repo, monorepo, CI; Postgres + Redis; schema; health, signup, login; first deploy | ✅ live on Railway, Day 1 gate passed on the public URL |
 | Tue 22 Dec | Scoring engine, simulator, `/balls`, WebSocket with replay, 50-client load test | ✅ the live match bowls itself and streams over `/ws` with gap-free replay; REST `/api/matches` and `/balls`; realtime suite (ordering, reconnects, replay race ×20, two instances); 50 clients × 5 min on the live site: 0 missed, 0 duplicates, p99 278 ms; the match page shows the live score, batters, bowler, over strip and ball feed, and catches up after a dropped connection |
 | Wed 23 Dec | Predictions + leaderboard; chat with rate limit and moderation | ✅ built ahead of schedule on 22 Dec; Day 3 gate passed on the live site: prediction for an over in progress → 409 `OVER_LOCKED`, duplicate → 409 `PREDICTION_EXISTS`, own result and leaderboard broadcast after the over (10 and 3 points), 7 chats → 5 × 201 + 2 × 429, abusive message → 422 `abuse`. Claude moderation follows on Day 4 |
-| Thu 24 Dec | Claude gateway, commentary, Ask the match, innings summary | 🚧 started 22 Dec: gateway, verifier and templates, prompts, commentary |
+| Thu 24 Dec | Claude gateway, commentary, Ask the match, innings summary | 🚧 started 22 Dec: gateway, verifier and templates, prompts, commentary, chat moderation |
 | Fri 25 Dec | Full mobile UI, accessibility pass, 2 instances with Redis | ⬜ |
 | Sat 26 Dec | PWA offline scorecard, wicket push, voice Ask, E2E, 1,000-client load test | ⬜ |
 | Sun 27 Dec | Freeze, final docs and results, submit | ⬜ |
@@ -106,7 +106,7 @@ Updated as work lands. ✅ done · 🚧 in progress · ⬜ not started. Task-lev
 | M2 | Every ball stored with `seq`; correct overs, runs, wickets, run rate | ✅ | Scoring engine at 100% coverage (`packages/shared/test/scoring/`); ball writer and `/balls` replay tests (`apps/server/test/sim/ball-writer.test.ts`, `test/contract/matches.test.ts`) |
 | M3 | Delivery within 1 s; reconnect replays missed balls in order | ⬜ | Realtime tests + load report |
 | M4 | Predictions lock at over start; one per fan per over; 10/3 scoring; live leaderboard | ⬜ | Concurrency suite: 20 × 50-way lock race, parallel duplicates, scoring for 0/5/6/10/11/24, all-out voids (`apps/server/test/concurrency/predictions.test.ts`); leaderboard equals the ledger (`test/contract/leaderboard.test.ts`); UI to come |
-| M5 | Realtime chat, 5 msgs / 10 s (429), AI moderation (422) | ⬜ | Chat with 429 and local-filter 422 (`apps/server/test/contract/chat.test.ts`, 66 filter fixtures in `test/modules/local-filter.test.ts`); Claude moderation to come |
+| M5 | Realtime chat, 5 msgs / 10 s (429), AI moderation (422) | 🚧 | Chat with 429 and local-filter 422 (`apps/server/test/contract/chat.test.ts`, 66 filter fixtures); Claude moderation with 422, timeout → publish then re-check removal (`test/contract/chat-moderation.test.ts`); live Claude verdicts once a key is set, measured by `eval-moderation` (3.8) |
 | M6a | AI commentary that never blocks the feed | 🚧 | Feed isolation: 200 balls with Claude hanging all arrive, p99 fan-out within 5 ms of AI off (`apps/server/test/ai/commentator.test.ts`); verified line or template for every ball, live on the site with templates; Claude lines once a key is set, measured by the evals (3.8) |
 | M6b | Ask the match: no invented numbers, refuses what the data can't answer | ⬜ | 20-question eval |
 | M7 | Responsive mobile UI with loading, empty and error states; accessible | ⬜ | Playwright + axe |
@@ -536,6 +536,7 @@ Results are only ever copied from real runs. A _TBD_ is better than an estimate.
 
 | Date | Change |
 |---|---|
+| 22 Dec 2026 | Claude moderation in chat after the local filter: a block is a 422 with its category; a slow verdict publishes now and a background re-check can remove the message later (`chat_removed`) |
 | 22 Dec 2026 | Commentary for every ball, written off the ball's path: Claude while fans are watching and the budget allows, checked by the verifier, otherwise a template; sent as `commentary` messages and shown in the feed |
 | 22 Dec 2026 | Versioned v1 prompts for all five agents, loaded at boot, and the shared output schemas for moderation, Ask answers and innings summaries |
 | 22 Dec 2026 | Grounding verifier (every number and name in AI output must come from the facts) and template fallbacks for commentary, Ask answers, summaries and refusals |

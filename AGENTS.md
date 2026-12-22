@@ -243,6 +243,15 @@ effort and retries. A block flips the row to `removed` and broadcasts `chat_remo
 queue is bounded (1,000 items); overflow is logged and the message stays visible, because the
 local filter has already passed it.
 
+As built (`ai/agents/moderator.ts`, `modules/chat/recheck.ts`): the user's text is wrapped as
+`<chat_message>\n…\n</chat_message>`, and any tag look-alike inside it is defused first so a
+message cannot close the data block itself. A contradictory verdict (`allowed: false` with
+`ok`, or `allowed: true` with a block category) counts as a block and is logged. Only a timeout,
+API error, open breaker, refusal or off-schema reply sends a message to the re-check
+(`llm_async`); with AI off or the moderator budget spent the local filter alone decides
+(`local`), since a re-check would fail the same way. The re-check queue runs two jobs at once and
+removes a message only while it is still visible.
+
 ### 5.4 Ask the match (PRD M6b)
 
 Two stages, matching PRD §11b: a **planner** that may only gather facts through tools, and an

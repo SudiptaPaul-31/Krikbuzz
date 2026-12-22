@@ -49,6 +49,19 @@ export function createChatRepo(db: Db) {
       return row!;
     },
 
+    /**
+     * The re-checker's block (AGENTS §5.3): a visible message becomes `removed`. Only a visible
+     * row changes, so a repeat is harmless. True if this call removed it.
+     */
+    async remove(id: string, category: string): Promise<boolean> {
+      const rows = await db
+        .update(chatMessages)
+        .set({ status: 'removed', moderationCategory: category })
+        .where(and(eq(chatMessages.id, id), eq(chatMessages.status, 'visible')))
+        .returning({ id: chatMessages.id });
+      return rows.length === 1;
+    },
+
     /** Visible messages, newest first, older than `before` (DATABASE §5.5): one index range scan. */
     async page(matchId: string, before: string | null, limit: number): Promise<ChatRow[]> {
       return db

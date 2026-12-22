@@ -10,6 +10,7 @@ import { createClaudeClient, createGateway } from './ai/llm.js';
 import { loadPrompts } from './ai/prompts.js';
 import { createAiRepo } from './ai/repo.js';
 import { createCommentator } from './ai/agents/commentator.js';
+import { createModerator } from './ai/agents/moderator.js';
 import { createPresence } from './redis/presence.js';
 import { composeApi } from './compose.js';
 import { ConfigError, loadConfig } from './config/env.js';
@@ -223,6 +224,7 @@ async function main(): Promise<void> {
     redis,
     publishChat: (matchId, message) => bus.publish(matchId, message),
     llm: () => gateway.status(),
+    moderator: createModerator({ gateway, prompt: prompts.moderator, logger }),
     trustProxyHops: config.env.TRUST_PROXY_HOPS,
     jwt: {
       secret: config.env.JWT_SECRET,

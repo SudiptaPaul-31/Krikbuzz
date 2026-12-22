@@ -320,11 +320,12 @@ Run at the end of each day against the **live URL**. A failed gate is fixed befo
 - **Commit:** `feat(ai): add off-path commentary with verification`
 - **Notes:** `ai/agents/commentator.ts` (p-queue, concurrency 4; past 16 waiting, templates are written outside the queue), `ai/repo.ts` (`UPDATE … WHERE commentary IS NULL … RETURNING`), `redis/presence.ts` (socket counts per instance in `ws:sockets`, summed by the leader). `CommentaryMessage` added to the shared wire types and the bus. The web feed orders it by its ball's `seq` and the store fills that row's commentary once; the skeleton-and-crossfade row comes with the match UI in 4.1. Tests: grounded line → `llm`; invented number, invented name, > 20 words, two lines → template; budget spent, AI off, no fans → template with no request; refusal and API error → template; first writer wins; the concurrency cap and the backlog bypass; the M6a proof (200 balls through the bus with Claude hanging: all arrive, `inFlight` stays 4, p99 within 5 ms of AI-off); a database test writes back through the app role and a replay carries the line. Locally with two instances, a socket on the follower got every ball's commentary 1–3 ms after the ball, and the leader's skip reason switched from `no_fans` to `disabled` once that socket connected.
 
-#### [ ] 3.5 Moderator and re-checker
+#### [x] 3.5 Moderator and re-checker
 - **Implements:** PRD M5 gate 4; AGENTS §5.2–5.3.
 - **Steps:** plug the moderator into the chat pipeline after the local filter (1.5 s); timeout → publish with `llm_async` and enqueue the re-checker; re-check block → `removed` + `chat_removed`.
 - **Tests:** abusive fixture → 422 with category; injection fixture blocked or classified without obeying; timeout path publishes then removes.
 - **Commit:** `feat(chat): add Claude moderation with async re-check`
+- **Notes:** `ai/agents/moderator.ts` (the `Moderator` interface now lives here; chat imports it) and `modules/chat/recheck.ts` (p-queue, 2 at once, 1,000 max). `ChatRepo.remove` flips `visible` → `removed` only. Contract tests on a real database with a scripted Claude: allowed → 201 `llm`; abuse the local filter misses → 422 with Claude's category, stored `blocked`, never published; an injection attempt reaches Claude only inside one pair of data tags (its block is a 422); a link never reaches Claude; timeout → 201 `llm_async`, then the re-check removes it, broadcasts `chat_removed` and the page no longer lists it; timeout then allow → stays visible; AI off → `local`, no call. Whether Claude itself resists the injection fixtures is measured by `eval-moderation` with live calls (task 3.8).
 
 #### [ ] 3.6 Ask the match
 - **Implements:** PRD M6b; AGENTS §5.4; DATABASE §5.7; API §4.7.

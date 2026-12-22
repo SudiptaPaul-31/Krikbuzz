@@ -665,7 +665,7 @@ A scored over moves the board on every connected phone within a second.
 
 As built (task 2.5): the filter is `modules/chat/moderation/{local-filter.ts, word-lists.ts}`;
 messages that pass it are stored with `moderation_source = 'local'` until the Claude moderator is
-plugged in (task 3.5), through the `Moderator` interface in `chat/service.ts`. Validation runs
+plugged in (task 3.5, done: `ai/agents/moderator.ts` and `chat/recheck.ts`, see AGENTS §5.3), through the `Moderator` interface. Validation runs
 before the limiter, as API §4.6 orders it. The browser's `MatchFeed` gains an `onChat` handler:
 chat has no `atSeq`, so it is never held behind a ball.
 
