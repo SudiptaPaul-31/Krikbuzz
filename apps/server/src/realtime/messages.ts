@@ -39,6 +39,7 @@ const TYPES: ReadonlySet<string> = new Set<MatchMessageType>([
   'innings_end',
   'game_start',
   'state',
+  'leaderboard',
   'prediction_results',
 ]);
 

@@ -36,5 +36,12 @@ export const Prediction = z.strictObject({
 });
 export type Prediction = z.infer<typeof Prediction>;
 
+/** `GET /api/matches/:id/leaderboard?scope=all|game` (default `all`). */
+export const LeaderboardQuery = MyPredictionsQuery;
+export type LeaderboardQuery = MyPredictionsQuery;
+
+/** Rows in the leaderboard response and broadcast. */
+export const LEADERBOARD_SIZE = 20;
+
 /** Most rows `GET …/predictions/me` returns, newest first. */
 export const MY_PREDICTIONS_LIMIT = 100;

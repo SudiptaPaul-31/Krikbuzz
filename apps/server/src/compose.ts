@@ -20,6 +20,10 @@ import { createTokens } from './modules/auth/tokens.js';
 import { createPredictionsRepo } from './modules/predictions/repo.js';
 import { predictionsRoutes } from './modules/predictions/routes.js';
 import { createPredictionsService } from './modules/predictions/service.js';
+import { createLeaderboardRepo } from './modules/leaderboard/repo.js';
+import { leaderboardRoutes } from './modules/leaderboard/routes.js';
+import { createLeaderboardService } from './modules/leaderboard/service.js';
+import { createLeaderboardStore } from './redis/leaderboard.js';
 import { createHealthRepo } from './modules/health/repo.js';
 import { healthRoutes } from './modules/health/routes.js';
 import { createHealthService } from './modules/health/service.js';
@@ -49,6 +53,8 @@ export interface ApiDeps {
   bus?: () => { up: boolean; lastSeq: number | null };
   /** Open WebSockets on this instance. */
   sockets?: () => number;
+  /** How long a ranked leaderboard is reused (default 2 s); tests use 0. */
+  leaderboardCacheMs?: number;
   /** Tests inject a limiter (e.g. a fresh in-memory one); default is Redis with fallback. */
   limiter?: RateLimiter;
   /** Extra routers after the module routers (tests mount guarded probe routes here). */
@@ -74,6 +80,13 @@ export function composeApi(deps: ApiDeps) {
     ballIntervalMs: deps.ballIntervalMs ?? SIMULATOR.DEFAULT_BALL_INTERVAL_MS,
   });
   const ballsService = createBallsService({ repo: createBallsRepo(deps.db), matches });
+  const leaderboard = createLeaderboardService({
+    repo: createLeaderboardRepo(deps.db),
+    store: deps.redis ? createLeaderboardStore(deps.redis) : undefined,
+    matches,
+    logger: deps.logger,
+    cacheMs: deps.leaderboardCacheMs,
+  });
   const predictions = createPredictionsService({
     repo: createPredictionsRepo(deps.db),
     matches,
@@ -102,6 +115,7 @@ export function composeApi(deps: ApiDeps) {
       matchesRoutes({ service: matches, limiter }),
       ballsRoutes({ service: ballsService, limiter }),
       predictionsRoutes({ service: predictions, auth, limiter }),
+      leaderboardRoutes({ service: leaderboard, auth, limiter }),
       ...(deps.simulator
         ? [
             adminRoutes({
@@ -115,5 +129,5 @@ export function composeApi(deps: ApiDeps) {
       ...(deps.extraRouters?.(auth) ?? []),
     ],
   });
-  return { app, auth, tokens, matches, balls: ballsService };
+  return { app, auth, tokens, matches, balls: ballsService, leaderboard };
 }

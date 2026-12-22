@@ -9,7 +9,7 @@ import { warmPasswords } from './modules/auth/passwords.js';
 import { createLogger } from './observability/logger.js';
 import { createRedis, waitForRedis } from './redis/client.js';
 import { createHttpServer } from './server.js';
-import { resetGame, writeBall } from './sim/ball-writer.js';
+import { resetGame, writeBall, type WriteBallResult } from './sim/ball-writer.js';
 import { createInProcessBus, createRedisBus } from './realtime/bus.js';
 import { createHub, type Hub } from './realtime/hub.js';
 import { createWsUpgrade } from './realtime/upgrade.js';
@@ -70,6 +70,8 @@ async function main(): Promise<void> {
   // After each ball the leader also publishes the live state (batter and bowler figures) for the
   // scoreboard header; the matches service is built further down, so it is reached by a ref.
   const stateRef: { publish?: () => void } = {};
+  // The leader's leaderboard projection, also built further down (ARCHITECTURE §9).
+  const lbRef: { scored?: (r: WriteBallResult) => void; rebuild?: () => void } = {};
   const simulator = createSimulator({
     matchId,
     instanceId: config.instanceId,
@@ -86,6 +88,7 @@ async function main(): Promise<void> {
     onBall: (r) => {
       for (const msg of ballMessages(matchId, roster, r, Date.now())) bus.publish(matchId, msg);
       stateRef.publish?.();
+      if (r.scored.length > 0) lbRef.scored?.(r);
     },
     onReset: (r) => {
       logger.info({ game: r.game, voided: r.voided.length }, 'game reset by admin');
@@ -107,7 +110,10 @@ async function main(): Promise<void> {
     advisoryClient: () =>
       createLeaderClient(config.env.DATABASE_LEADER_URL, `krikbuzz-leader:${config.instanceId}`),
     takeEpoch: () => simRepo.takeEpoch(matchId),
-    onElected: (epoch) => simulator.lead(epoch),
+    onElected: (epoch) => {
+      lbRef.rebuild?.();
+      return simulator.lead(epoch);
+    },
     onDemoted: () => simulator.halt(),
   });
   const watchdog = createWatchdog({
@@ -139,6 +145,7 @@ async function main(): Promise<void> {
     auth,
     matches,
     balls,
+    leaderboard,
   } = composeApi({
     logger,
     db: database.db,
@@ -175,6 +182,28 @@ async function main(): Promise<void> {
       })
       .catch((err: unknown) => logger.warn({ err }, 'could not publish match state'));
   };
+
+  // Leader only, one step at a time so a rebuild and an over's increments never interleave. After
+  // each scored over: add it to the Redis boards, then broadcast the top 20.
+  let lbChain = Promise.resolve();
+  const lbStep = (what: string, step: () => Promise<void>) => {
+    lbChain = lbChain
+      .then(step)
+      .catch((err: unknown) => logger.warn({ err }, `leaderboard ${what} failed`));
+  };
+  lbRef.rebuild = () => lbStep('rebuild', () => leaderboard.rebuild(matchId));
+  lbRef.scored = (r) =>
+    lbStep('update', async () => {
+      const over = { game: r.ball.gameNo, innings: r.ball.innings, over: r.ball.over };
+      await leaderboard.projectOver(matchId, over, r.scored);
+      bus.publish(matchId, {
+        type: 'leaderboard',
+        matchId,
+        scope: 'all',
+        leaderboard: await leaderboard.topAll(matchId),
+        atSeq: r.ball.seq,
+      });
+    });
 
   // The WebSocket hub (ARCHITECTURE §7): subscribe, then replay, then flush.
   const hub = createHub({

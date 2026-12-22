@@ -105,7 +105,7 @@ Updated as work lands. ✅ done · 🚧 in progress · ⬜ not started. Task-lev
 | M1 | Signup/login, `fan`/`admin` roles enforced on the server | ✅ | 26 auth contract tests (`apps/server/test/contract/auth.test.ts`) |
 | M2 | Every ball stored with `seq`; correct overs, runs, wickets, run rate | ✅ | Scoring engine at 100% coverage (`packages/shared/test/scoring/`); ball writer and `/balls` replay tests (`apps/server/test/sim/ball-writer.test.ts`, `test/contract/matches.test.ts`) |
 | M3 | Delivery within 1 s; reconnect replays missed balls in order | ⬜ | Realtime tests + load report |
-| M4 | Predictions lock at over start; one per fan per over; 10/3 scoring; live leaderboard | ⬜ | Lock, race and duplicate tests (`apps/server/test/contract/predictions.test.ts`); scoring events and leaderboard to come |
+| M4 | Predictions lock at over start; one per fan per over; 10/3 scoring; live leaderboard | ⬜ | Lock, race and duplicate tests (`apps/server/test/contract/predictions.test.ts`); scored results and leaderboard (`test/contract/leaderboard.test.ts`); concurrency suite and UI to come |
 | M5 | Realtime chat, 5 msgs / 10 s (429), AI moderation (422) | ⬜ | Contract tests + fixtures |
 | M6a | AI commentary that never blocks the feed | ⬜ | Latency with AI off vs on |
 | M6b | Ask the match: no invented numbers, refuses what the data can't answer | ⬜ | 20-question eval |
@@ -536,6 +536,7 @@ Results are only ever copied from real runs. A _TBD_ is better than an estimate.
 
 | Date | Change |
 |---|---|
+| 22 Dec 2026 | Leaderboard: `GET /api/matches/:id/leaderboard?scope=all|game` with `me`, Redis projection updated by the leader after each scored over (idempotent, rebuilt from Postgres when lost), Postgres fallback, `leaderboard` broadcast of the top 20 |
 | 22 Dec 2026 | Personal `prediction_result` over the WebSocket (scored at the over end, void when the innings ends first or the game is reset), only to that fan's signed-in sockets |
 | 22 Dec 2026 | Predictions: `POST /api/matches/:id/predictions` (over lock with `FOR SHARE`, 409 `OVER_LOCKED` / `PREDICTION_EXISTS`, 30/min per fan) and `GET …/predictions/me` with derived `locked` status |
 | 22 Dec 2026 | Live match page: scoreboard header (score, rates, batters, bowler, over strip), ball-by-ball feed with over-end rows, connection pill (Live / Reconnecting / Caught up N balls / Offline); browser feed client with backoff, `since` replay, dedupe and REST gap fill; leader publishes a `state` message after each ball |

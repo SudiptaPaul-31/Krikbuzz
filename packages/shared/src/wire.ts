@@ -101,6 +101,25 @@ export interface GameStartMessage {
   atSeq: number;
 }
 
+/** One leaderboard row (API §3.7). Ties in points, exact hits and first prediction share a rank. */
+export interface LeaderboardEntry {
+  rank: number;
+  userId: string;
+  name: string;
+  points: number;
+  exact: number;
+  near: number;
+}
+
+/** Top 20 of `all`, after each over that scored predictions. */
+export interface LeaderboardMessage {
+  type: 'leaderboard';
+  matchId: string;
+  scope: 'all';
+  leaderboard: LeaderboardEntry[];
+  atSeq: number;
+}
+
 /** The live state after a ball: batter and bowler figures for the scoreboard header. */
 export interface StateMessage {
   type: 'state';
@@ -147,7 +166,8 @@ export type MatchMessage =
   | PredictionWindowMessage
   | InningsEndMessage
   | GameStartMessage
-  | StateMessage;
+  | StateMessage
+  | LeaderboardMessage;
 
 /** Everything a fan's socket can receive so far. Later tasks add commentary, chat and more. */
 export type ServerMessage = MatchMessage | PredictionResultMessage | SnapshotMessage | PongMessage;

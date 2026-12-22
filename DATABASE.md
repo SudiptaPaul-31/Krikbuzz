@@ -532,7 +532,7 @@ SELECT p.user_id,
        sum(p.points)::int                         AS points,
        count(*) FILTER (WHERE p.points = 10)::int AS exact,
        count(*) FILTER (WHERE p.points = 3)::int  AS near,
-       min(p.created_at)                          AS first_at
+       date_trunc('milliseconds', min(p.created_at)) AS first_at   -- JS Date precision
   FROM predictions p
   JOIN users u ON u.id = p.user_id
  WHERE p.match_id = $match
@@ -543,8 +543,10 @@ SELECT p.user_id,
  LIMIT 20;
 ```
 
-`predictions_scored_idx` covers the scan. `me` uses the same query filtered to one user plus a
-`count(*)` of users with more points for the rank.
+`predictions_scored_idx` covers the scan. Ranks come from `rank() OVER (ORDER BY points DESC,
+exact DESC, first_at ASC)`, so a full tie shares a rank; `me` filters that ranked set to one user.
+`first_at` is cut to milliseconds so Postgres and the service (which ranks Redis candidates in
+JavaScript) agree on ties.
 
 ### 5.5 Chat page
 

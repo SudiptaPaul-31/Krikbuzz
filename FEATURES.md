@@ -601,6 +601,10 @@ PLAN Day 3 gate rows for predictions pass on the live URL.
 5. **Route:** `GET /api/matches/:id/leaderboard?scope=all|game` with `optionalAuth`; anonymous responses `public, max-age=2`.
 6. **Web:** `Leaderboard` (48 px rows, tabular numbers, rank 1 in ink, others muted), pinned "you" row with accent left rule, scope segmented control, empty "No predictions yet. Be first.", row move animation on rank change.
 
+As built: readers never rebuild (only the leader writes, serially); a missing board is read from
+Postgres until the leader's next scored over rebuilds it. `first_at` is cut to milliseconds so the
+Redis path and the Postgres path rank ties identically.
+
 ### Tests
 Projection after N overs equals the SQL; re-applying an over is a no-op; `FLUSHALL` then GET →
 rebuilt and identical; ties ordered by exact then first prediction; `me` absent for anonymous or no

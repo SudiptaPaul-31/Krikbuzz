@@ -17,6 +17,12 @@ export const keys = {
   rateLimit: (scope: RateLimitScope, id: string) => `rl:${scope}:${id}`,
   /** STRING owner instance id, PX 10 s: the simulator leader lock (ARCHITECTURE §3.3). */
   simLeader: (matchId: string) => `sim:leader:${matchId}`,
+  /** ZSET userId → points: `lb:demo:all`, or one game's `lb:demo:game:37` (ARCHITECTURE §9). */
+  leaderboard: (matchId: string, scope: 'all' | { game: number }) =>
+    scope === 'all' ? `lb:${matchId}:all` : `lb:${matchId}:game:${scope.game}`,
+  /** STRING, EX 7 days: this over's scores are already in the ZSETs (idempotent apply). */
+  leaderboardApplied: (matchId: string, game: number, innings: number, over: number) =>
+    `lb:${matchId}:applied:${game}:${innings}:${over}`,
 } as const;
 
 /** Pub/sub channels. Not keys: ioredis does not apply keyPrefix to channels. */
