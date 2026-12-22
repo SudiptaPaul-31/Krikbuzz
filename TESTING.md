@@ -254,6 +254,9 @@ no `temperature`/`top_p`/`top_k`, no `thinking: {type:'disabled'}`, no assistant
 
 ### 4.5 WebSocket test client
 
+Implemented in `apps/server/test/realtime/harness.ts` (`realtimeHarness()` → `serve()`, `connect()`,
+`head()`, `write()`); the sketch below shows the shape.
+
 ```ts
 const c = await wsClient(app, { matchId: 'demo', since: 0, token });
 await c.waitFor((m) => m.type === 'ball' && m.seq === 10);

@@ -91,7 +91,7 @@ Updated as work lands. ✅ done · 🚧 in progress · ⬜ not started. Task-lev
 |---|---|---|
 | Mon 21 Dec | Design docs: PRD, DESIGN, ARCHITECTURE, DATABASE, API, AGENTS, README, PLAN | ✅ |
 | Mon 21 Dec | Repo, monorepo, CI; Postgres + Redis; schema; health, signup, login; first deploy | ✅ live on Railway, Day 1 gate passed on the public URL |
-| Tue 22 Dec | Scoring engine, simulator, `/balls`, WebSocket with replay, 50-client load test | 🚧 the live match bowls itself and streams over the WebSocket at `/ws` with gap-free replay; REST `/api/matches` and `/balls`; next: the realtime test suite and 50-client load test |
+| Tue 22 Dec | Scoring engine, simulator, `/balls`, WebSocket with replay, 50-client load test | 🚧 the live match bowls itself and streams over the WebSocket at `/ws` with gap-free replay; REST `/api/matches` and `/balls`; realtime suite covers ordering, reconnects, the replay race (×20) and two instances; next: the 50-client load test |
 | Wed 23 Dec | Predictions + leaderboard; chat with rate limit and moderation | ⬜ |
 | Thu 24 Dec | Claude gateway, commentary, Ask the match, innings summary | ⬜ |
 | Fri 25 Dec | Full mobile UI, accessibility pass, 2 instances with Redis | ⬜ |
@@ -536,6 +536,7 @@ Results are only ever copied from real runs. A _TBD_ is better than an estimate.
 
 | Date | Change |
 |---|---|
+| 22 Dec 2026 | Realtime test suite: replay across page boundaries, reconnects with missed balls, the commit-during-replay race repeated 20 times, slow consumer 4008 on a real socket, and two instances over Redis with a fan moving between them |
 | 22 Dec 2026 | WebSocket hub at `/ws`: subscribe, then replay from `since` (or a snapshot), then flush only balls not yet sent; `types=ball`; ping/pong; 25 s heartbeat; 4400 / 4404 / 4008 / 1009 / 1001 close codes; per-IP cap and Origin check; bus gaps filled from Postgres, and Postgres polling while Redis is down |
 | 22 Dec 2026 | Matches and ball replay: `GET /api/matches`, `GET /api/matches/:id` (live state with batter and bowler figures, predictable overs) and `GET /api/matches/:id/balls?since&limit` (paged, contiguous, `nextSince`, `truncatedBefore`); pause and resume are now stored so every instance reports the same status |
 | 22 Dec 2026 | Bus: every committed ball and its match events (prediction window, over end, innings end, game start) are published over Redis pub/sub to every instance, in order, only after commit; in-process bus when Redis isn't configured; `/api/health/details` shows each instance's bus status and last ball received |
