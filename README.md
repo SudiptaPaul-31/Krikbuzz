@@ -92,7 +92,7 @@ Updated as work lands. ✅ done · 🚧 in progress · ⬜ not started. Task-lev
 | Mon 21 Dec | Design docs: PRD, DESIGN, ARCHITECTURE, DATABASE, API, AGENTS, README, PLAN | ✅ |
 | Mon 21 Dec | Repo, monorepo, CI; Postgres + Redis; schema; health, signup, login; first deploy | ✅ live on Railway, Day 1 gate passed on the public URL |
 | Tue 22 Dec | Scoring engine, simulator, `/balls`, WebSocket with replay, 50-client load test | ✅ the live match bowls itself and streams over `/ws` with gap-free replay; REST `/api/matches` and `/balls`; realtime suite (ordering, reconnects, replay race ×20, two instances); 50 clients × 5 min on the live site: 0 missed, 0 duplicates, p99 278 ms; the match page shows the live score, batters, bowler, over strip and ball feed, and catches up after a dropped connection |
-| Wed 23 Dec | Predictions + leaderboard; chat with rate limit and moderation | ⬜ |
+| Wed 23 Dec | Predictions + leaderboard; chat with rate limit and moderation | ✅ built ahead of schedule on 22 Dec; Day 3 gate passed on the live site: prediction for an over in progress → 409 `OVER_LOCKED`, duplicate → 409 `PREDICTION_EXISTS`, own result and leaderboard broadcast after the over (10 and 3 points), 7 chats → 5 × 201 + 2 × 429, abusive message → 422 `abuse`. Claude moderation follows on Day 4 |
 | Thu 24 Dec | Claude gateway, commentary, Ask the match, innings summary | ⬜ |
 | Fri 25 Dec | Full mobile UI, accessibility pass, 2 instances with Redis | ⬜ |
 | Sat 26 Dec | PWA offline scorecard, wicket push, voice Ask, E2E, 1,000-client load test | ⬜ |
@@ -536,6 +536,7 @@ Results are only ever copied from real runs. A _TBD_ is better than an estimate.
 
 | Date | Change |
 |---|---|
+| 22 Dec 2026 | Day 3 gate passed on the live site with two test fans (`Gate Check 1` and `2`, example.com addresses) |
 | 22 Dec 2026 | Chat: `POST/GET /api/matches/:id/chat`, 5 messages per 10 s per fan across instances (blocked ones count), local filter for English, Hindi and Bengali abuse, disguised spellings, links, phone numbers and betting spam (422 with category), keyset paging, live `chat` messages over the WebSocket |
 | 22 Dec 2026 | Concurrency suite for predictions: 20 rounds of 50 inserts racing the first ball, parallel duplicates, scoring by over total, voids on an all-out, idempotent leaderboard projection under parallel applies |
 | 22 Dec 2026 | Leaderboard: `GET /api/matches/:id/leaderboard?scope=all|game` with `me`, Redis projection updated by the leader after each scored over (idempotent, rebuilt from Postgres when lost), Postgres fallback, `leaderboard` broadcast of the top 20 |
