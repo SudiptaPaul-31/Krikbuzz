@@ -564,6 +564,7 @@ over ends (PRD M4, §9; DATABASE §5.1 step 6, §5.3; API §4.4, §5.3).
 - **Race:** 50 concurrent inserts while the first ball commits → accepted ⇔ `created_at` before the ball's commit.
 - Scoring for totals 0, 5, 6, 10, 11, 24; adjacent = 3; void on all-out mid-over; next-innings over 0 accepted during innings 1.
 - `GET /me` shows `locked` for open rows whose over has started.
+- As built: `created_at` is the transaction start, so the race is checked through lock order instead (DATABASE §5.3).
 
 ### Edge cases
 - Predicting over 0 of innings 2 while innings 1 ends: the unique key and the `FOR SHARE` lock keep it correct.

@@ -259,10 +259,11 @@ Run at the end of each day against the **live URL**. A failed gate is fixed befo
 
 ### P2 — Predictions, leaderboard and chat (Day 3, Wed 23 Dec)
 
-#### [ ] 2.1 Prediction insert and reads
+#### [x] 2.1 Prediction insert and reads
 - **Implements:** PRD M4; DATABASE §5.3; API §4.4.
 - **Steps:** service validates innings/over range (400) then runs the `FOR SHARE` insert; maps 0 rows → 409 `OVER_LOCKED`, `23505` → 409 `PREDICTION_EXISTS` (with the existing prediction); `GET /predictions/me` with derived `locked` status; 30/min/user limit.
 - **Commit:** `feat(predictions): add race-safe prediction insert and my predictions`
+- **Notes:** `modules/predictions` (repo → service → routes); body and query schemas in `packages/shared/src/schemas/predictions.ts`. The over limit comes from the match (400 with `fields.over`); unknown match → 404 before the insert. `locked` is derived from `match_state`: an open row whose over has a delivery, or whose innings or game is already over. DATABASE §5.3's test description assumed `created_at` marks the commit; it marks the transaction start, so the tests check the lock order directly: inserts blocked behind a held `FOR UPDATE` all fail once it commits, a ball waits behind a held `FOR SHARE`, and 3 rounds of 50 inserts racing a real first ball each return 201 or `OVER_LOCKED` with exactly the 201s stored. Removing `FOR SHARE` makes the blocking test fail. EXPLAIN test: `/me` uses `predictions_one_per_over_key` with 50,000 rows loaded.
 
 #### [ ] 2.2 Prediction events
 - **Implements:** API §5.3 (`prediction_window`, `over_end`, `prediction_result`).

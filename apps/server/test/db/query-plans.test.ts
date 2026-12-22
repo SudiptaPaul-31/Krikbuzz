@@ -2,9 +2,9 @@
 // analysed, none of them may scan the whole table. The SQL is taken from the repos themselves.
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { and, asc, eq, gt } from 'drizzle-orm';
+import { and, asc, desc, eq, gt } from 'drizzle-orm';
 import * as schema from '../../src/db/schema.js';
-import { balls } from '../../src/db/schema.js';
+import { balls, predictions } from '../../src/db/schema.js';
 import { release } from '../../src/release.js';
 import { createTestDatabase, hasTestDatabase, SKIP_REASON, type TestDatabase } from './harness.js';
 
@@ -48,6 +48,20 @@ describe.skipIf(!hasTestDatabase)(`query plans on balls (${SKIP_REASON})`, () =>
       [N],
     );
     await t.migrate.query('ANALYZE balls');
+    // 2,000 fans × 25 predictions each.
+    await t.migrate.query(
+      `INSERT INTO users (id, email, password_hash, name)
+       SELECT ('00000000-0000-7000-8000-' || lpad(to_hex(u), 12, '0'))::uuid,
+              'fan' || u || '@example.com', '$2b$12$' || repeat('a', 53), 'Fan ' || u
+         FROM generate_series(1, 2000) AS u`,
+    );
+    await t.migrate.query(
+      `INSERT INTO predictions (id, user_id, match_id, game_no, innings, over, bucket)
+       SELECT gen_random_uuid(), ('00000000-0000-7000-8000-' || lpad(to_hex(u), 12, '0'))::uuid,
+              'demo', g, 1, 0, '6-10'
+         FROM generate_series(1, 2000) AS u, generate_series(1, 25) AS g`,
+    );
+    await t.migrate.query('ANALYZE users, predictions');
   }, 120_000);
 
   afterAll(async () => {
@@ -85,5 +99,23 @@ describe.skipIf(!hasTestDatabase)(`query plans on balls (${SKIP_REASON})`, () =>
       .orderBy(asc(balls.seq));
     const n = await plan(q);
     expect(seqScansOnBalls(n)).toEqual([]);
+  });
+
+  it('my predictions (/predictions/me): the unique key, not the whole table', async () => {
+    // The same builder as predictions/repo.ts `findMine` (scope=all).
+    const q = db
+      .select()
+      .from(predictions)
+      .where(
+        and(
+          eq(predictions.userId, '00000000-0000-7000-8000-0000000003e8'),
+          eq(predictions.matchId, 'demo'),
+        ),
+      )
+      .orderBy(desc(predictions.createdAt), desc(predictions.id))
+      .limit(100);
+    const n = await plan(q);
+    expect(n.filter((x) => x['Node Type'] === 'Seq Scan')).toEqual([]);
+    expect(n.some((x) => x['Index Name'] === 'predictions_one_per_over_key')).toBe(true);
   });
 });

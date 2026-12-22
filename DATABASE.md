@@ -518,8 +518,11 @@ exists, or it is rejected; there is no third case. Shared locks do not block eac
 burst of predictions runs in parallel and only queues behind the ball for its few milliseconds.
 
 The service validates `$over < overs_per_innings` and `$innings ∈ {1, 2}` before running it, so
-bad input is a 400, not a 409. The concurrency test fires 50 inserts across the lock instant and
-asserts every accepted row has `created_at` before the first ball's commit.
+bad input is a 400, not a 409. `created_at` is the transaction's start time, not its commit, so
+the tests check the lock order directly instead (`apps/server/test/contract/predictions.test.ts`):
+inserts that arrive while a transaction holds the row `FOR UPDATE` and moves `last_ball_over`
+block, then all fail with `OVER_LOCKED`; a ball waits while an insert holds `FOR SHARE`; and 50
+inserts racing the over's first ball each get 201 or `OVER_LOCKED`, with exactly the 201s stored.
 
 ### 5.4 Leaderboard (Postgres fallback and Redis rebuild)
 

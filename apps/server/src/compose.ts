@@ -17,6 +17,9 @@ import { createAuthRepo } from './modules/auth/repo.js';
 import { authRoutes } from './modules/auth/routes.js';
 import { createAuthService } from './modules/auth/service.js';
 import { createTokens } from './modules/auth/tokens.js';
+import { createPredictionsRepo } from './modules/predictions/repo.js';
+import { predictionsRoutes } from './modules/predictions/routes.js';
+import { createPredictionsService } from './modules/predictions/service.js';
 import { createHealthRepo } from './modules/health/repo.js';
 import { healthRoutes } from './modules/health/routes.js';
 import { createHealthService } from './modules/health/service.js';
@@ -71,6 +74,10 @@ export function composeApi(deps: ApiDeps) {
     ballIntervalMs: deps.ballIntervalMs ?? SIMULATOR.DEFAULT_BALL_INTERVAL_MS,
   });
   const ballsService = createBallsService({ repo: createBallsRepo(deps.db), matches });
+  const predictions = createPredictionsService({
+    repo: createPredictionsRepo(deps.db),
+    matches,
+  });
 
   const app = createApiApp({
     logger: deps.logger,
@@ -94,6 +101,7 @@ export function composeApi(deps: ApiDeps) {
       }),
       matchesRoutes({ service: matches, limiter }),
       ballsRoutes({ service: ballsService, limiter }),
+      predictionsRoutes({ service: predictions, auth, limiter }),
       ...(deps.simulator
         ? [
             adminRoutes({
