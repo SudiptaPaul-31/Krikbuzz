@@ -4,6 +4,7 @@ import type { Score, TeamRef } from '@krikbuzz/shared';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
+import { useForcedState } from '@/lib/forced-state';
 import { signOut, useSession } from '@/lib/session';
 import { Icon } from '../ui/Icon';
 
@@ -27,6 +28,7 @@ export function MatchList() {
   const [matches, setMatches] = useState<MatchSummary[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const forced = useForcedState();
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -41,7 +43,7 @@ export function MatchList() {
 
   return (
     <div className="flex flex-col gap-6">
-      {failed ? (
+      {forced === 'error' || (failed && !forced) ? (
         <div className="flex flex-col gap-2">
           <p>Can&apos;t load matches right now.</p>
           <button
@@ -52,12 +54,13 @@ export function MatchList() {
             <Icon name="retry" /> Retry
           </button>
         </div>
-      ) : matches === null ? (
+      ) : forced === 'loading' || (matches === null && !forced) ? (
         <span
+          role="status"
           className="h-24 rounded-card bg-surface-2 animate-skeleton"
           aria-label="Loading matches"
         />
-      ) : matches.length === 0 ? (
+      ) : forced === 'empty' || !matches || matches.length === 0 ? (
         <p>No matches right now.</p>
       ) : (
         <ul className="flex flex-col gap-3">

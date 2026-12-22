@@ -5,7 +5,15 @@ import { expectNoAxeViolations, isLocal, signInFan } from './helpers';
 
 const TABS = ['Live', 'Scorecard', 'Predict', 'Chat', 'Ask'];
 
-for (const path of ['/', '/login', '/signup', '/admin']) {
+for (const path of [
+  '/',
+  '/?state=loading',
+  '/?state=empty',
+  '/?state=error',
+  '/login',
+  '/signup',
+  '/admin',
+]) {
   test(`axe: ${path}`, async ({ page }) => {
     await page.goto(path);
     await expect(page.getByRole('main')).toBeVisible();
