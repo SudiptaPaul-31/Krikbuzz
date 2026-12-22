@@ -104,9 +104,9 @@ Only one instance may bowl balls. Leadership is a Redis lock **plus a fencing to
    Zero rows means a newer leader has bumped the epoch: the transaction rolls back and this instance stops its workers immediately.
 5. On losing the lock (renew fails), the instance stops all leader workers before doing anything else.
 6. A new leader resumes from `match_state` and `matches.last_seq` in Postgres; there is no in-memory state to hand over. It schedules its first ball one interval after the previous leader's last ball (or at once if that has passed, never as a catch-up burst).
-7. **Redis outage fallback:** if Redis is unreachable for more than 10 s, instances elect through a Postgres session advisory lock (`pg_try_advisory_lock(hashtext('sim:demo'))` on a dedicated connection) instead, and take a new epoch exactly as in step 2. The match keeps bowling without Redis, and the epoch fence still guarantees one writer when Redis returns and the electors switch back.
+7. **Redis outage fallback:** if Redis is unreachable for more than 8 s (the lock's TTL), instances elect through a Postgres session advisory lock (`pg_try_advisory_lock(hashtext('sim:demo'))` on a dedicated connection) instead, and take a new epoch exactly as in step 2. The match keeps bowling without Redis, and the epoch fence still guarantees one writer when Redis returns and the electors switch back.
 
-Takeover completes within ~10 s; the simulator watchdog (§8.4) covers the case where the leader is alive but stuck.
+Takeover after a crash completes within 10 s (the 8 s lock expires, then one election round and one ball interval; `pnpm test:failover` measures it); the simulator watchdog (§8.4) covers the case where the leader is alive but stuck.
 
 ---
 
@@ -326,7 +326,7 @@ All keys are built in `redis/keys.ts`. Redis holds nothing that cannot be rebuil
 | Key | Type | TTL | Purpose |
 |---|---|---|---|
 | `match:{id}` | pub/sub channel | — | Ball and event fan-out between instances |
-| `sim:leader:{id}` | string | 10 s | Leader lock (value = instanceId) |
+| `sim:leader:{id}` | string | 8 s | Leader lock (value = instanceId) |
 | `lb:{id}:all`, `lb:{id}:game:{n}` | ZSET | game key 7 d | Leaderboard scores |
 | `lb:{id}:applied:{game}:{inn}:{over}` | string | 7 d | Idempotency marker for applying an over's points |
 | `rl:chat:{userId}` | ZSET | 10 s | Sliding window, 5 / 10 s |
@@ -426,7 +426,7 @@ An invalid or expired `token` never closes the socket: the connection is treated
 
 ### 7.5 Graceful shutdown
 
-On `SIGTERM`: stop accepting new HTTP and WS connections, release the leader lock if held (so takeover is immediate, not 10 s), finish the in-flight ball transaction, close sockets with 1001, drain the commentary queue for up to 5 s, close pools, exit. Clients reconnect to the other instance with `since` and miss nothing.
+On `SIGTERM`: stop accepting new HTTP and WS connections, release the leader lock if held (so takeover is immediate, not 8–10 s), finish the in-flight ball transaction, close sockets with 1001, drain the commentary queue for up to 5 s, close pools, exit. Clients reconnect to the other instance with `since` and miss nothing.
 
 ### 7.6 Client realtime (apps/web/lib/ws-client.ts)
 

@@ -114,6 +114,11 @@ jobs:
       - name: Install Playwright Chromium
         run: pnpm --filter @krikbuzz/web exec playwright install --with-deps chromium
 
+      # The Day 5 checks on two real instances of this build (scripts/failover.ts): same balls on
+      # both, a crashed leader replaced within 10 s, a graceful handover, and Redis cut off.
+      - name: Two-instance failover
+        run: pnpm test:failover
+
       - name: Start the built app
         env:
           PORT: '3000'
@@ -143,3 +148,49 @@ jobs:
 
       - name: Dependency audit
         run: pnpm audit --audit-level high
+
+  # The prod-like setup from docker-compose.yml: the production image, the release step, two
+  # instances behind nginx. Checks it through nginx, then with one instance stopped.
+  compose:
+    name: Two instances behind nginx (docker compose)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Build and start
+        run: |
+          docker compose --profile prod-like up -d --build
+          for i in $(seq 1 120); do
+            curl -sf http://localhost:8080/api/health && exit 0
+            sleep 2
+          done
+          exit 1
+
+      - name: Through nginx - health, a page and live balls
+        run: |
+          curl -sf http://localhost:8080/api/health
+          curl -sf -o /dev/null http://localhost:8080/match/demo
+          node scripts/ws-balls.mjs ws://localhost:8080/ws 3 30
+
+      - name: One instance stopped - the other serves and bowls
+        run: |
+          docker compose --profile prod-like stop app1
+          curl -sf http://localhost:8080/api/health
+          node scripts/ws-balls.mjs ws://localhost:8080/ws 3 30
+          docker compose --profile prod-like start app1
+          for i in $(seq 1 60); do
+            [ "$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose --profile prod-like ps -q app1)")" = healthy ] && break
+            sleep 2
+          done
+          docker compose --profile prod-like stop app2
+          curl -sf http://localhost:8080/api/health
+          node scripts/ws-balls.mjs ws://localhost:8080/ws 3 30
+
+      - name: Logs on failure
+        if: failure()
+        run: docker compose --profile prod-like logs --tail 150

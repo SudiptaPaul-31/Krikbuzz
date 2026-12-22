@@ -1,5 +1,49 @@
 # Local services (SETUP.md §4). `docker compose up -d postgres redis` for day-to-day work.
-# The two-instance prod-like profile (app1, app2, nginx) is added with the Dockerfile.
+#
+# `docker compose --profile prod-like up --build` adds the prod-like setup (ARCHITECTURE §18.2): the release step
+# (migrations + seed) once, then two app instances sharing Postgres and Redis, behind nginx on
+# http://localhost:8080. One instance bowls (Redis leader lock); both serve pages, /api and /ws,
+# and fan every ball out over Redis pub/sub. `docker compose stop app1` shows a takeover.
+# Values here are for local Docker only.
+
+x-app: &app
+  profiles: ['prod-like']
+  build:
+    context: .
+    dockerfile: infra/Dockerfile
+  image: krikbuzz-app:local
+  environment: &app-env
+    NODE_ENV: production
+    PORT: '3000'
+    PUBLIC_ORIGIN: http://localhost:8080
+    TRUST_PROXY_HOPS: '1'
+    LOG_LEVEL: info
+    DATABASE_URL: postgres://krikbuzz_app:app_local@postgres:5432/krikbuzz
+    DATABASE_LEADER_URL: postgres://krikbuzz_app:app_local@postgres:5432/krikbuzz
+    DATABASE_AI_RO_URL: postgres://krikbuzz_ai_ro:ai_ro_local@postgres:5432/krikbuzz
+    DATABASE_MIGRATE_URL: postgres://krikbuzz_migrate:migrate_local@postgres:5432/krikbuzz
+    REDIS_URL: redis://redis:6379
+    JWT_SECRET: local-docker-only-secret-at-least-thirty-two-chars
+    BALL_INTERVAL_MS: '2500'
+    AI_ENABLED: 'false'
+
+x-app-instance: &app-instance
+  <<: *app
+  depends_on:
+    release:
+      condition: service_completed_successfully
+  healthcheck:
+    # node:22-slim has no curl.
+    test:
+      - CMD
+      - node
+      - -e
+      - "fetch('http://127.0.0.1:3000/api/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+    interval: 2s
+    timeout: 2s
+    retries: 30
+    start_period: 5s
+
 services:
   postgres:
     image: postgres:16
@@ -22,6 +66,40 @@ services:
       test: ['CMD', 'redis-cli', 'ping']
       interval: 2s
       retries: 30
+
+  # Roles come from init.sql; this runs migrations and the seed, as Railway's pre-deploy step does.
+  release:
+    <<: *app
+    command: ['node', 'apps/server/dist/release.js']
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  app1:
+    <<: *app-instance
+    environment:
+      <<: *app-env
+      INSTANCE_ID: app1
+
+  app2:
+    <<: *app-instance
+    environment:
+      <<: *app-env
+      INSTANCE_ID: app2
+
+  nginx:
+    image: nginx:1.27-alpine
+    profiles: ['prod-like']
+    ports: ['8080:80']
+    volumes:
+      - ./infra/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      app1:
+        condition: service_healthy
+      app2:
+        condition: service_healthy
 
 volumes:
   pgdata:

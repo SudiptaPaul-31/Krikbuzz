@@ -395,92 +395,20 @@ These local passwords are for Docker only; never reuse them anywhere else.
 
 ### 4.2 `docker-compose.yml`
 
-```yaml
-services:
-  postgres:
-    image: postgres:16
-    environment:
-      POSTGRES_PASSWORD: postgres_local
-    command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements"]
-    ports: ["5432:5432"]
-    volumes:
-      - pgdata:/var/lib/postgresql/data
-      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
-      interval: 2s
-      retries: 30
+The repo's [docker-compose.yml](docker-compose.yml) has two parts:
 
-  redis:
-    image: redis:7
-    ports: ["6379:6379"]
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 2s
-      retries: 30
-
-  app1: &app
-    build: { context: ., dockerfile: infra/Dockerfile }
-    env_file: .env
-    environment:
-      INSTANCE_ID: app-1
-      DATABASE_URL: postgres://krikbuzz_app:app_local@postgres:5432/krikbuzz
-      DATABASE_AI_RO_URL: postgres://krikbuzz_ai_ro:ai_ro_local@postgres:5432/krikbuzz
-      DATABASE_LEADER_URL: postgres://krikbuzz_app:app_local@postgres:5432/krikbuzz
-      REDIS_URL: redis://redis:6379
-    depends_on:
-      postgres: { condition: service_healthy }
-      redis: { condition: service_healthy }
-    profiles: ["prod-like"]
-
-  app2:
-    <<: *app
-    environment:
-      INSTANCE_ID: app-2
-      DATABASE_URL: postgres://krikbuzz_app:app_local@postgres:5432/krikbuzz
-      DATABASE_AI_RO_URL: postgres://krikbuzz_ai_ro:ai_ro_local@postgres:5432/krikbuzz
-      DATABASE_LEADER_URL: postgres://krikbuzz_app:app_local@postgres:5432/krikbuzz
-      REDIS_URL: redis://redis:6379
-
-  nginx:
-    image: nginx:1.27
-    ports: ["8080:80"]
-    volumes: ["./infra/nginx.conf:/etc/nginx/conf.d/default.conf:ro"]
-    depends_on: [app1, app2]
-    profiles: ["prod-like"]
-
-volumes:
-  pgdata:
-```
+- `postgres` (16, with `infra/postgres/init.sql` creating the three roles and the database on first
+  start) and `redis` (7): the day-to-day services, started on their own in §4.4.
+- The `prod-like` profile: `release` (migrations and seed, once, like Railway's pre-deploy step),
+  `app1` and `app2` (the production image from `infra/Dockerfile`, sharing Postgres and Redis) and
+  `nginx` on port 8080. Values in it are for local Docker only.
 
 ### 4.3 `infra/nginx.conf` (two instances, WebSocket upgrade)
 
-```nginx
-upstream krikbuzz {
-  server app1:3000;
-  server app2:3000;
-}
-
-map $http_upgrade $connection_upgrade {
-  default upgrade;
-  ''      close;
-}
-
-server {
-  listen 80;
-  location / {
-    proxy_pass http://krikbuzz;
-    proxy_http_version 1.1;
-    proxy_set_header Upgrade $http_upgrade;
-    proxy_set_header Connection $connection_upgrade;
-    proxy_set_header Host $host;
-    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto $scheme;
-    proxy_read_timeout 1h;
-    proxy_send_timeout 1h;
-  }
-}
-```
+[infra/nginx.conf](infra/nginx.conf) stands in for Railway's edge: round-robin over `app1` and
+`app2`, WebSocket upgrade headers, `proxy_read_timeout 1h` for live sockets, a retry on the other
+instance when one is stopped, and Docker's DNS re-read every 5 s, so a restarted container is found
+on its new address.
 
 ### 4.4 Start the services
 
@@ -499,9 +427,6 @@ docker compose down -v && docker compose up -d postgres redis
 ```
 
 `down -v` deletes the local database volume; only use it for local data you don't need.
-
-The repo's `docker-compose.yml` currently has only `postgres` and `redis`; the `prod-like` services
-in §4.2 (`app1`, `app2`, `nginx`) are added with the Dockerfile.
 
 **Port 5432 already taken?** A Postgres installed with Homebrew (`brew services list`) usually
 listens there. Either stop it while you work (`brew services stop postgresql@18`), or change the

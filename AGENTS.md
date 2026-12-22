@@ -594,7 +594,8 @@ pnpm lint && pnpm typecheck  # must pass before every commit
 pnpm test                    # unit + contract + realtime + concurrency
 pnpm test:e2e                # Playwright + axe (390 × 844)
 pnpm eval:ai                 # live Claude evals (spends API credit; ask before running)
-docker compose up            # 2 instances behind nginx, prod-like
+docker compose --profile prod-like up --build   # 2 instances behind nginx on :8080
+pnpm test:failover           # two built instances: same balls, crash takeover, Redis outage
 ```
 
 ## B4. How to work

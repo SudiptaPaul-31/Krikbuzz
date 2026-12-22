@@ -57,7 +57,9 @@ export interface LeaderElector {
 
 export function createLeaderElector(deps: LeaderElectorDeps): LeaderElector {
   const intervalMs = deps.intervalMs ?? 1_000;
-  const ttlMs = deps.ttlMs ?? 10_000;
+  // 8 s: renewed every second, so a lapse needs 8 missed renewals; and a crashed leader's lock
+  // expires early enough for the next ball to come within 10 s (PLAN Day 5 gate).
+  const ttlMs = deps.ttlMs ?? 8_000;
   const now = deps.now ?? Date.now;
   const lockKey = keys.simLeader(deps.matchId);
   const advisoryKey = `sim:${deps.matchId}`;

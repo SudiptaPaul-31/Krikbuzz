@@ -23,6 +23,7 @@
     "seed:game": "pnpm --filter @krikbuzz/server seed:game",
     "eval:ai": "tsx scripts/eval-ai.ts",
     "load:ws": "tsx scripts/load-ws.ts",
+    "test:failover": "tsx scripts/failover.ts",
     "smoke": "tsx scripts/smoke.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

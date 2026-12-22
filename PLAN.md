@@ -375,11 +375,13 @@ Run at the end of each day against the **live URL**. A failed gate is fixed befo
 - **Commit:** `perf(web): meet Lighthouse mobile targets`
 - **Done 22 Dec:** `lighthouserc.cjs` + `pnpm lighthouse` (mobile, 3 runs, median; Performance ≥ 90, Accessibility 100, LCP ≤ 2.5 s on `/match/demo`, `/` and `/login`), and `nightly.yml` running it and the browser specs against the live site. Fixes: zod left the browser bundle (the shared package now builds one file per module and `chatLength` moved to a zod-free `text.ts`; match page first load 157 → 128 kB), the header's loading placeholder matches the loaded header's height, the font is no longer preloaded, and the home page renders the match list on the server. Local build: match page Performance 94–99, LCP 2.26 s; home 100, LCP 0.6 s; sign-in 100.
 
-#### [ ] 4.5 Two instances
+#### [x] 4.5 Two instances
 - **Implements:** PRD G1; ARCHITECTURE §3.3, §7.3, §18.3.
 - **Steps:** switch prod to `RedisBus`; `infra/nginx.conf` and `docker compose up` with 2 instances; host replicas → 2; tests: client per instance gets identical seqs; kill the leader → takeover ≤ 10 s, no gaps; Redis stopped → match continues via advisory lock and polling.
 - **Done when:** Day 5 gate passes.
 - **Commit:** `feat(realtime): run two instances over Redis pub/sub with failover`
+- **Done 22 Dec:** production already used `RedisBus` whenever `REDIS_URL` is set, so no code switch was needed. `scripts/failover.ts` (`pnpm test:failover`, also a CI step) starts two built instances and runs the Day 5 checks. The instances reach Redis through a TCP proxy the script owns, so "Redis down" never touches the real Redis. The leader lock went from 10 s to 8 s: with 10 s the next ball after a crash came at 11.0 s; it now comes at 8.9–9.0 s. `docker-compose.yml` gained the `prod-like` profile (release step, `app1`, `app2`, `nginx` on :8080) and `infra/nginx.conf`; neither Docker nor nginx runs on the dev Mac, so a CI job (`compose`) builds the image, checks health, a page and live balls through nginx, then stops each instance in turn.
+- **Day 5 gate (local, 22 Dec, two runs):** both instances delivered the same 6 balls; leader killed with SIGKILL → the other bowled the next ball after 9.0 s and 8.9 s, no gap, and a client of the dead instance resumed with `since`; SIGTERM handover 1.0 s; Redis cut → Postgres advisory lock, both instances delivered 13–15 balls by polling, longest pause 1.6 s; Redis back → lock on Redis, feed continuous. axe 0 (task 4.3). **Not yet on the live site:** Railway still runs 1 replica, because a second one costs more compute; `.railway/railway.ts` stays at 1 until the owner approves.
 
 ---
 

@@ -110,7 +110,7 @@ Updated as work lands. ✅ done · 🚧 in progress · ⬜ not started. Task-lev
 | M6a | AI commentary that never blocks the feed | 🚧 | Feed isolation: 200 balls with Claude hanging all arrive, p99 fan-out within 5 ms of AI off (`apps/server/test/ai/commentator.test.ts`); verified line or template for every ball, live on the site with templates; Claude lines once a key is set, measured by the evals (3.8) |
 | M6b | Ask the match: no invented numbers, refuses what the data can't answer | 🚧 built; eval pending | 20-question eval |
 | M7 | Responsive mobile UI with loading, empty and error states; accessible | ✅ | 32 Playwright + axe specs, 0 violations on every route and panel state in both themes (`apps/web/e2e/`); Lighthouse mobile below |
-| G1 | 2 server instances via Redis pub/sub | ⬜ | Two-instance test |
+| G1 | 2 server instances via Redis pub/sub | 🚧 built and tested; the live site still runs one replica | `pnpm test:failover` (two built instances: same balls, crash takeover in ~9 s, Redis outage) and the `docker compose` job in CI |
 | G2 | AI innings summary with 3 highlights | 🚧 built; eval pending | Schema + number check |
 | Bonus | Wicket push, offline scorecard, voice Ask | ⬜ | Demo steps below |
 
@@ -360,6 +360,19 @@ pnpm test:e2e
 The browser tests need the built app running (`pnpm build && pnpm start`, port 3000) or `BASE_URL` pointing at one, and Chromium installed once with `pnpm --filter @krikbuzz/web exec playwright install --with-deps chromium`. Against a non-local `BASE_URL` they skip the signed-in checks, so they never create accounts on the live site.
 
 ```bash
+pnpm test:failover
+```
+
+Starts two instances of the built server (`pnpm build` first) on your Postgres and Redis and checks:
+
+- both deliver the same balls;
+- killing the leader with SIGKILL hands the match to the other within 10 s, with no gap;
+- a graceful stop hands over at once;
+- with Redis cut off (through a proxy the script owns), the match carries on.
+
+For two instances behind nginx on <http://localhost:8080>, run `docker compose --profile prod-like up --build`.
+
+```bash
 pnpm lighthouse
 ```
 
@@ -431,7 +444,8 @@ Production runs on **Railway** in Singapore: one app service built from
    has no public address.
 3. Railway starts the server once `/api/health` answers; a failed release or health check keeps the
    previous version serving.
-4. One replica for now; two from the Redis-bus task (PLAN 4.5).
+4. One replica for now. The app is ready for two (`pnpm test:failover`); switching costs a second
+   instance's compute on Railway, so it waits for the owner's go-ahead.
 5. Point an uptime monitor at `/api/health` and `/api/health/details` (header `X-Health-Token`)
    every 5 minutes, and set spending limits on Railway and the Anthropic Console.
 
@@ -549,6 +563,7 @@ Results are only ever copied from real runs. A _TBD_ is better than an estimate.
 
 | Date | Change |
 |---|---|
+| 22 Dec 2026 | Two instances: `pnpm test:failover` (same balls on both, crash takeover 8.9–9.0 s, graceful handover 1.0 s, Redis outage covered by the Postgres lock and polling), `docker compose --profile prod-like` with nginx, leader lock 10 → 8 s |
 | 22 Dec 2026 | Performance: Lighthouse CI (`pnpm lighthouse`, nightly against the live site), zod out of the browser bundle (match page 157 → 128 kB), server-rendered match list, steadier header while loading |
 | 22 Dec 2026 | Accessibility pass: screen-reader announcements with an "Announce every ball" setting, wicket and boundary moments in the header, forced-colours support, and 32 Playwright + axe browser tests in CI (0 violations) |
 | 22 Dec 2026 | Loading, empty and error states for every panel, forced with `?state=loading`, `?state=empty` or `?state=error` on the match page; Retry on the feed's error state |
