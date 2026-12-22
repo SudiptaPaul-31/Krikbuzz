@@ -802,7 +802,9 @@ railway domain --service app --port 3000
 
 That generates a `*.up.railway.app` domain with TLS; `railway domain update <domain> --service app
 --domain krikbuzz` renamed it to **https://krikbuzz.up.railway.app**, which is declared in
-`.railway/railway.ts` so an apply never removes it. `PUBLIC_ORIGIN` follows it automatically. This
+`.railway/railway.ts` so an apply never removes it. `PUBLIC_ORIGIN` is spelled out as this domain in
+the same file: `${{RAILWAY_PUBLIC_DOMAIN}}` resolves to the generated domain, and browsers on the
+renamed one then get their WebSocket refused by the Origin check (HTTP 403). This
 one URL is the submitted live link: pages, `/api/*` and `wss://…/ws` all come from it.
 
 ### 7.7 Deploy and verify

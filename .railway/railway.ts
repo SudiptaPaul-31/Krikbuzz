@@ -18,7 +18,8 @@ export default defineRailway(() => {
     `postgres://${user}:\${{${passwordVar}}}@\${{postgres.PGHOST}}:\${{postgres.PGPORT}}/\${{postgres.PGDATABASE}}`;
 
   const app = service('app', {
-    source: github('SudiptaPaul-31/Krikbuzz', { branch: 'main' }),
+    // Deploy a push only after its CI checks pass.
+    source: github('SudiptaPaul-31/Krikbuzz', { branch: 'main', checkSuites: true }),
     build: {
       builder: 'DOCKERFILE',
       dockerfilePath: 'infra/Dockerfile',
@@ -52,7 +53,9 @@ export default defineRailway(() => {
       NODE_ENV: 'production',
       // Railway would assign 8080; pin the port the image EXPOSEs and the domain targets.
       PORT: '3000',
-      PUBLIC_ORIGIN: 'https://${{RAILWAY_PUBLIC_DOMAIN}}',
+      // The domain above, spelled out: RAILWAY_PUBLIC_DOMAIN resolves to Railway's generated
+      // domain, so browsers on krikbuzz.up.railway.app had their WebSocket refused (Origin check).
+      PUBLIC_ORIGIN: 'https://krikbuzz.up.railway.app',
       TRUST_PROXY_HOPS: '1',
       LOG_LEVEL: 'info',
 
