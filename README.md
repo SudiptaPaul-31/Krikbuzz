@@ -323,6 +323,7 @@ The brief leaves these open; this is how Krikbuzz Live answers them.
 | Does `seq` reset each game? | Never. Each loop of the match gets a new `game` number, and `seq` keeps counting, so a reconnecting fan's `since` is always valid |
 | Signup rate limit | A setting (`SIGNUP_RATE_LIMIT`, default 30/min/IP) instead of the brief's 5, so test suites from one IP aren't throttled |
 | Which AI provider? | Claude Opus 5.5 for every AI feature (replaces the Groq/Gemini plan in the PRD); cost is held by daily budgets |
+| Is AI on in production? | No. There is no API budget, so the live site runs with `AI_ENABLED=false`: commentary, Ask answers and innings summaries come from the deterministic templates, and chat uses the local filter. Turning AI on needs only `ANTHROPIC_API_KEY` and `AI_ENABLED=true` |
 | Why `ws`, not Socket.IO? | Graders' clients are plain WebSockets; Socket.IO's own protocol would fail their handshake |
 | Why one origin, not Vercel? | Vercel can't hold WebSockets or run a forever simulator |
 
@@ -393,9 +394,11 @@ Targets: p99 under 300 ms at 50 clients and under 1 s at 1,000; zero missed or d
 
 | Suite | Result | Target |
 |---|---|---|
-| Ask the match (20 questions) | _TBD_ | ≥ 19/20, 0 invented numbers |
-| Moderation fixtures | _TBD_ | 0 missed threats/hate, ≤ 1 false block |
-| Commentary checker pass rate | _TBD_ | ≥ 95% |
+| Ask the match (20 questions) | Not run live (no API budget). Templates alone: 11/20, 0 invented numbers | ≥ 19/20, 0 invented numbers |
+| Moderation fixtures | Not run live (no API budget). Local filter alone: 0 false blocks on 20 harmless lines; misses 13 threat/hate lines | 0 missed threats/hate, ≤ 1 false block |
+| Commentary checker pass rate | Not run live (no API budget). Templates: 200/200 lines within 20 words | ≥ 95% |
+
+Results above are from `pnpm eval:ai -- --offline` (AI off, free).
 
 **Lighthouse (mobile)**
 
