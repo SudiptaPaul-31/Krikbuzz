@@ -904,7 +904,7 @@ PLAN Day 5 gate passes.
 
 ### Build steps
 
-1. **Serwist:** wrap `next.config.ts` with `withSerwist({ swSrc: 'app/sw.ts', swDest: 'public/sw.js' })`; in `app/sw.ts` create a `Serwist` instance with the precache manifest and a navigation fallback to `/offline`; call `addEventListeners()`. Confirm option names against the installed Serwist version.
+1. **Serwist:** wrap `next.config.mjs` with `withSerwist({ swSrc: 'app/sw.ts', swDest: 'public/sw.js' })`; in `app/sw.ts` create a `Serwist` instance with the precache manifest and a navigation fallback to `/offline`; call `addEventListeners()`. Confirm option names against the installed Serwist version.
 2. **Manifest** (`app/manifest.ts`): name, short name, theme colours from tokens, icons.
 3. **Offline store** (`lib/offline-store.ts`): on every `over_end` and `innings_end`, write `{ snapshot, scorecard, asOf: overs }` to IndexedDB (`idb-keyval` or a 30-line wrapper).
 4. **UI:** when `navigator.onLine` is false or the socket is `offline`, Scorecard renders the stored card with "Offline, as of 16.3 ov"; connection pill shows Offline.

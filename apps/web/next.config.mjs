@@ -1,8 +1,8 @@
-import type { NextConfig } from 'next';
+// Plain JavaScript on purpose: the server loads this file at start-up in production, and the
+// production image has no TypeScript to compile a next.config.ts (SETUP.md §7.2).
 
-const config: NextConfig = {
-  // Self-contained build for the Docker image (ARCHITECTURE §18.1).
-  output: 'standalone',
+/** @type {import('next').NextConfig} */
+const config = {
   reactStrictMode: true,
   poweredByHeader: false,
   // The workspace package ships built ESM; let Next compile it with the app.

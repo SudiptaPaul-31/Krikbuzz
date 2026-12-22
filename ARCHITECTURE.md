@@ -674,6 +674,8 @@ All configuration comes from environment variables, parsed once by `config/env.t
 | `TEST_DATABASE_ADMIN_URL` | tests only | — | Superuser URL for database tests; each test file creates and drops its own database (TESTING §3.4). Never set in production |
 | `TEST_REDIS_URL` | tests only | — | Real Redis for auth contract tests and the two-instance rate-limit test; without it they use an in-memory limiter |
 | `HEALTH_TOKEN` | no | — | Access to `/api/health/details` for the uptime monitor |
+| `APP_DB_PASSWORD`, `AI_RO_DB_PASSWORD` | production | — | Passwords the release step (`dist/db/roles.js`) gives `krikbuzz_app` and `krikbuzz_ai_ro`; unset locally, where `infra/postgres/init.sql` creates the roles |
+| `RAILWAY_GIT_COMMIT_SHA` | no | — | Set by Railway on each deploy; its first 7 characters are `version` on `/api/health/details` (`dev` when unset) |
 | `SIGNUP_RATE_LIMIT` | no | 30 | Signups per minute per IP, 1–1000 |
 
 ---
@@ -709,8 +711,8 @@ Tests use a deterministic clock and PRNG seed and run the simulator with `step` 
 
 ### 18.1 Build
 
-- `packages/shared` builds first (tsup → ESM + types), then `apps/web` (`next build`, standalone output), then `apps/server` (tsup bundle).
-- `infra/Dockerfile` is multi-stage: install with `pnpm fetch` → build → copy only `dist`, `.next/standalone`, static assets and production deps into a `node:22-slim` image running as a non-root user.
+- `packages/shared` builds first (tsup → ESM + types), then `apps/web` (`next build`; the custom server loads `.next` directly, so no standalone output), then `apps/server` (tsup bundle).
+- `infra/Dockerfile` is multi-stage: install with `pnpm fetch` → build → copy only the built packages, the `.next` build and production deps into a `node:22-slim` image running as a non-root user. `next.config.mjs` is plain JS because production has no TypeScript.
 
 ### 18.2 CI (`.github/workflows/ci.yml`, every push)
 
@@ -720,8 +722,9 @@ Nightly (`nightly.yml`): Lighthouse CI, `eval-ask.ts`, Playwright + axe against 
 
 ### 18.3 Deploy
 
-- Push to `main` → host builds the Docker image → release command runs migrations → rolling restart of 2 replicas (one at a time; graceful shutdown hands over the leader lock and clients reconnect with `since`).
+- Push to `main` → host builds the Docker image → release step (create/update DB roles, migrations, seed) → rolling restart of 2 replicas (one at a time; graceful shutdown hands over the leader lock and clients reconnect with `since`).
 - Postgres and Redis in the same region as the app (Singapore or Mumbai).
+- The Railway project (services, region, build and deploy settings, variables) is declared in `.railway/railway.ts` and applied with `railway config apply`; it holds no secrets (SETUP §7).
 - `docker-compose.yml` reproduces production locally: nginx (WS upgrade, `proxy_read_timeout 1h`), 2 app instances, Postgres, Redis.
 
 ### 18.4 Git workflow

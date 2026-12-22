@@ -75,6 +75,8 @@ const EnvSchema = z
     ),
 
     HEALTH_TOKEN: optional(z.string().min(16)),
+    /** Set by Railway on every deploy; shown as `version` on /api/health/details. */
+    RAILWAY_GIT_COMMIT_SHA: optional(z.string().regex(/^[0-9a-f]{7,40}$/)),
     WS_MAX_PER_IP: int(1, 100_000).default(WS_MAX_PER_IP_DEFAULT),
   })
   .superRefine((env, ctx) => {
@@ -95,6 +97,8 @@ export type Env = z.output<typeof EnvSchema>;
 export interface Config {
   env: Env;
   instanceId: string;
+  /** Short commit of this build, or `dev`. */
+  version: string;
   isProduction: boolean;
   /** Both VAPID keys are set, so wicket push can be offered. */
   pushEnabled: boolean;
@@ -118,6 +122,7 @@ export function loadConfig(source: Record<string, string | undefined>): Config {
   return {
     env,
     instanceId: env.INSTANCE_ID ?? hostname(),
+    version: env.RAILWAY_GIT_COMMIT_SHA?.slice(0, 7) ?? 'dev',
     isProduction: env.NODE_ENV === 'production',
     pushEnabled: Boolean(env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY),
   };
@@ -159,4 +164,41 @@ export function loadDbScriptConfig(source: Record<string, string | undefined>): 
     );
   }
   return parsed.data;
+}
+
+// ---------------------------------------------------------------------------
+// Production role setup (`node dist/db/roles.js`, SETUP.md §7.3). Both passwords or neither.
+// ---------------------------------------------------------------------------
+
+const rolePassword = z
+  .string()
+  .min(24, 'Must be at least 24 characters (openssl rand -hex 24).')
+  .max(200);
+
+const RolesSchema = z.object({
+  DATABASE_MIGRATE_URL: postgresUrl,
+  APP_DB_PASSWORD: optional(rolePassword),
+  AI_RO_DB_PASSWORD: optional(rolePassword),
+});
+
+export interface RolesConfig {
+  DATABASE_MIGRATE_URL: string;
+  APP_DB_PASSWORD: string;
+  AI_RO_DB_PASSWORD: string;
+}
+
+/** null when neither password is set (local: infra/postgres/init.sql made the roles). */
+export function loadRolesConfig(source: Record<string, string | undefined>): RolesConfig | null {
+  const parsed = RolesSchema.safeParse(source);
+  if (!parsed.success) {
+    throw new ConfigError(
+      parsed.error.issues.map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`),
+    );
+  }
+  const { DATABASE_MIGRATE_URL, APP_DB_PASSWORD, AI_RO_DB_PASSWORD } = parsed.data;
+  if (!APP_DB_PASSWORD && !AI_RO_DB_PASSWORD) return null;
+  if (!APP_DB_PASSWORD || !AI_RO_DB_PASSWORD) {
+    throw new ConfigError(['APP_DB_PASSWORD, AI_RO_DB_PASSWORD: set both or neither.']);
+  }
+  return { DATABASE_MIGRATE_URL, APP_DB_PASSWORD, AI_RO_DB_PASSWORD };
 }

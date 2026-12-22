@@ -1,0 +1,16 @@
+# Keep the build context small and free of secrets (infra/Dockerfile).
+**/node_modules
+**/dist
+**/.next
+**/*.tsbuildinfo
+**/coverage
+.git
+.github
+.env
+.env.*
+.pgdata
+reports
+playwright-report
+test-results
+*.log
+.DS_Store

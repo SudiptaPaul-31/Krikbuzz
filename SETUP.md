@@ -333,7 +333,7 @@ of its own: `apps/server` hosts it on the same port through Next's request handl
 | Piece | Files |
 |---|---|
 | Scripts | `build` (`next build`), `typecheck`, `dev:standalone` (`next dev -p 3001`, UI-only work without the API) |
-| Config | `next.config.ts` (`output: 'standalone'`, `transpilePackages: ['@krikbuzz/shared']`, lint left to the repo root), `postcss.config.mjs`, `tsconfig.json`, `global.d.ts` (CSS imports for TypeScript 6) |
+| Config | `next.config.mjs` (plain JS so production needs no TypeScript; `transpilePackages: ['@krikbuzz/shared']`, lint left to the repo root), `postcss.config.mjs`, `tsconfig.json`, `global.d.ts` (CSS imports for TypeScript 6) |
 | Tokens | `styles/tokens.css`: every DESIGN.md colour per theme, the only file with hex values. `styles/globals.css`: maps them into Tailwind (`bg-canvas`, `text-ink`, `rounded-card` …), removes Tailwind's default palette, defines the `type-score` … `type-label` utilities |
 | Font | Archivo variable (weight and width axes) from `@fontsource-variable/archivo`, self-hosted through `next/font/local` in `app/layout.tsx`; no request to Google |
 | Icons | `components/ui/Icon.tsx`: the 8 DESIGN.md icons, imported one by one from `@phosphor-icons/react/dist/ssr/*`. ESLint rejects icon imports anywhere else |
@@ -677,115 +677,131 @@ Railway is the default host (ARCHITECTURE §3.2). The same steps map onto Fly.io
 
 ### 7.1 Create the project and data services
 
-1. `railway init` in the repo folder, name it `krikbuzz`.
-2. In the Railway dashboard: **New → Database → PostgreSQL**, then **New → Database → Redis**.
-3. Set both services' region to **Singapore** (or the closest Asia region offered). The app must be in the same region (ARCHITECTURE §3.2).
-4. Confirm the plan keeps services always on, and that Postgres storage is **≥ 2 GB** (DATABASE §10.1).
+Production is described in [`.railway/railway.ts`](.railway/railway.ts) (Railway
+Infrastructure as Code, using the `railway` dev dependency). It declares Postgres, Redis and the
+app, all in Singapore (`asia-southeast1-eqsg3a`). Railway reads the file only when you run
+`railway config plan` / `apply`, never during a deploy, and it holds no secrets.
+
+```bash
+railway login
+```
+
+```bash
+railway init --name krikbuzz
+```
+
+```bash
+railway config plan
+```
+
+```bash
+railway config apply
+```
+
+The first apply creates the databases in Railway's default region and the second moves them to
+Singapore (a "destructive" move, harmless while they are empty: `railway config apply --yes
+--confirm-destructive`). Use the **Hobby** plan or above: the Free plan sleeps idle services, which
+would stop the match. Hobby allows up to 5 GB of storage (≥ 2 GB needed, DATABASE §10.1).
+
+`railway.json` is not used: Railway calls Config as Code deprecated, new services cannot opt into
+it, and it stops working on 1 Jan 2027, before the app must stay up.
 
 ### 7.2 Dockerfile
 
-`infra/Dockerfile`:
+[`infra/Dockerfile`](infra/Dockerfile) builds the image from the repo root
+(`docker build -f infra/Dockerfile .`):
 
-```dockerfile
-FROM node:22-slim AS base
-ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH
-RUN corepack enable
-WORKDIR /app
+1. **deps:** `node:22-slim`, pnpm 12.16.1 installed with npm (not corepack, so nothing is
+   downloaded at start-up), `pnpm install --frozen-lockfile` from the manifests only, so a source
+   change reuses the cached dependency layer.
+2. **build:** `pnpm build` (shared → web → server), then `pnpm install --prod --offline` to drop dev
+   dependencies, and removes sources, tests and `.next/cache`.
+3. **runtime:** a fresh `node:22-slim` with only `node_modules`, the built packages and the web
+   build, running as the non-root `node` user: `node --enable-source-maps apps/server/dist/main.js`.
 
-FROM base AS deps
-COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
-COPY apps/server/package.json apps/server/
-COPY apps/web/package.json apps/web/
-COPY packages/shared/package.json packages/shared/
-RUN pnpm install --frozen-lockfile
+The server bundle has three entry points (`apps/server/tsup.config.ts`): `main.js`,
+`db/migrate.js` (with the SQL files copied next to it) and `seed-cli.js`. The release step runs the
+last two with plain `node`, because the image has no `tsx`. `.dockerignore` keeps `.env*`, `.git`,
+`node_modules` and build output out of the build context.
 
-FROM deps AS build
-COPY . .
-RUN pnpm build && pnpm prune --prod
+Test it locally before a deploy (Docker Desktop, or Colima: `brew install colima docker
+docker-buildx && colima start`):
 
-FROM base AS runtime
-ENV NODE_ENV=production PORT=3000
-COPY --from=build /app /app
-USER node
-EXPOSE 3000
-CMD ["pnpm", "start"]
+```bash
+docker build -f infra/Dockerfile -t krikbuzz:local .
 ```
-
-Slim this further on Day 6 by copying only `dist`, `.next/standalone`, static assets and production
-dependencies (ARCHITECTURE §18.1).
 
 ### 7.3 Database roles in production
 
-Connect with the admin connection string Railway shows for Postgres (use the **direct**, not
-pooled, URL):
+Postgres stays private (no public TCP proxy). The release step creates the two login roles instead:
+`apps/server/src/db/roles.ts` (built to `dist/db/roles.js`) runs first, as Railway's admin user
+(which owns the schema, standing in for `krikbuzz_migrate`). It creates `krikbuzz_app` and
+`krikbuzz_ai_ro` when missing, sets their passwords from `APP_DB_PASSWORD` and `AI_RO_DB_PASSWORD`,
+and applies the role settings from DATABASE §8.1 (statement timeouts, read-only for the AI role).
+It is idempotent, so changing a password variable and redeploying rotates it. With neither
+variable set (local Docker, where `infra/postgres/init.sql` made the roles) it does nothing.
+
+Set the two passwords once, from stdin so they never appear in shell history:
 
 ```bash
-psql "<railway-postgres-admin-url>"
+openssl rand -hex 24 | tr -d '\n' | railway variable set APP_DB_PASSWORD --stdin --service app --skip-deploys
 ```
 
-Then run, with strong generated passwords (`openssl rand -base64 32` each):
-
-```sql
-CREATE ROLE krikbuzz_app   LOGIN PASSWORD '<app-password>';
-CREATE ROLE krikbuzz_ai_ro LOGIN PASSWORD '<ai-ro-password>';
-CREATE EXTENSION IF NOT EXISTS citext;
-ALTER ROLE krikbuzz_app   SET statement_timeout = '5s';
-ALTER ROLE krikbuzz_app   SET lock_timeout = '2s';
-ALTER ROLE krikbuzz_app   SET idle_in_transaction_session_timeout = '10s';
-ALTER ROLE krikbuzz_ai_ro SET statement_timeout = '2s';
-ALTER ROLE krikbuzz_ai_ro SET default_transaction_read_only = on;
+```bash
+openssl rand -hex 24 | tr -d '\n' | railway variable set AI_RO_DB_PASSWORD --stdin --service app --skip-deploys
 ```
-
-The Railway admin user acts as `krikbuzz_migrate` (it owns the schema and runs migrations).
-Store the passwords only in Railway variables.
 
 ### 7.4 App service
 
-1. **New → GitHub repo → SudiptaPaul-31/Krikbuzz**. Builder: Dockerfile at `infra/Dockerfile`.
-2. Region: the same as the databases.
-3. Add `railway.json` at the repo root so settings live in git:
+The `app` service in `.railway/railway.ts` builds `infra/Dockerfile` from `SudiptaPaul-31/Krikbuzz`
+(`main`) and sets:
 
-```json
-{
-  "$schema": "https://railway.com/railway.schema.json",
-  "build": { "builder": "DOCKERFILE", "dockerfilePath": "infra/Dockerfile" },
-  "deploy": {
-    "preDeployCommand": "pnpm db:migrate && pnpm seed",
-    "startCommand": "pnpm start",
-    "healthcheckPath": "/api/health",
-    "numReplicas": 1,
-    "restartPolicyType": "ALWAYS"
-  }
-}
-```
+| Setting | Value |
+|---|---|
+| Pre-deploy (release) | `node apps/server/dist/db/roles.js && node apps/server/dist/db/migrate.js && node apps/server/dist/seed-cli.js` |
+| Start | `node --enable-source-maps apps/server/dist/main.js` |
+| Healthcheck | `/api/health`, 120 s timeout |
+| Restart policy | Always |
+| Replicas | 1 in Singapore (2 from PLAN task 4.5) |
+| Draining | 15 s (the server's shutdown grace is 10 s) |
+| Watch paths | `apps/**`, `packages/**`, `infra/Dockerfile`, root manifests: docs-only commits don't redeploy |
 
-Start with `numReplicas: 1`; switch to `2` in PLAN task 4.5 once the Redis bus is in.
+The pre-deploy command runs in its own container from the new image, with the service's variables
+and the private network, before new instances start. If it fails, the deploy stops and the old
+version keeps serving.
 
 ### 7.5 Production variables
 
-Set these on the app service (**Variables** tab). Reference Railway's own variables where it offers
-them instead of copying values.
+Declared in `.railway/railway.ts`; Railway generates secrets on the first apply, and `preserve()`
+keeps values set with `railway variable set`. Nothing secret is in git.
 
 | Variable | Value |
 |---|---|
 | `NODE_ENV` | `production` |
-| `PUBLIC_ORIGIN` | `https://<your-domain>` |
-| `DATABASE_URL` | `postgres://krikbuzz_app:<app-password>@<host>:<port>/<db>` (pooled URL is fine) |
-| `DATABASE_AI_RO_URL` | Same host, `krikbuzz_ai_ro` user |
-| `DATABASE_LEADER_URL` | **Direct** (non-pooled) URL, `krikbuzz_app` user; session advisory locks need it (DATABASE §8.2) |
-| `DATABASE_MIGRATE_URL` | Railway's admin URL (used only by the pre-deploy command) |
-| `REDIS_URL` | Reference the Redis service's URL |
-| `JWT_SECRET`, `HEALTH_TOKEN`, `DEMO_FAN_PASSWORD` | New values from §5.2; never the local ones |
-| `ADMIN_EMAILS` | Your email |
-| `ANTHROPIC_API_KEY` | A key created in the Anthropic Console for this deployment |
-| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | From §5.2 (generate a production pair) |
-| Everything else | Defaults from `.env.example` |
+| `PUBLIC_ORIGIN` | `https://${{RAILWAY_PUBLIC_DOMAIN}}` |
+| `TRUST_PROXY_HOPS` | `1` (Railway's edge proxy; real client IPs for rate limits) |
+| `APP_DB_PASSWORD`, `AI_RO_DB_PASSWORD` | Set once from stdin (§7.3), kept with `preserve()` |
+| `DATABASE_URL`, `DATABASE_LEADER_URL` | `krikbuzz_app` on `${{postgres.PGHOST}}` (private network; Railway Postgres has no pooler, so both are direct) |
+| `DATABASE_AI_RO_URL` | `krikbuzz_ai_ro`, same host |
+| `DATABASE_MIGRATE_URL` | `${{postgres.DATABASE_URL}}` (admin; only the release step uses it) |
+| `REDIS_URL` | `${{redis.REDIS_URL}}?family=0` (lets ioredis resolve the private network's IPv6 address) |
+| `JWT_SECRET` | Generated, sealed (`${{secret(64)}}`) |
+| `HEALTH_TOKEN` | Generated (`${{secret(40)}}`); read it with `railway variable list --service app` for the uptime monitor |
+| `DEMO_FAN_EMAIL`, `DEMO_FAN_PASSWORD` | `fan@krikbuzz.demo`, generated; published in the README for graders |
+| `ADMIN_EMAILS` | Your email, set with `railway variable set` (kept out of the public repo) |
+| `AI_ENABLED` | `false` until the Claude gateway (PLAN 3.1) adds `ANTHROPIC_API_KEY` |
+| `RAILWAY_GIT_COMMIT_SHA` | Set by Railway; shown as `version` on `/api/health/details` |
 
 ### 7.6 Domain and TLS
 
-**Settings → Networking → Generate Domain** gives a `*.up.railway.app` URL with TLS. A custom domain
-is optional; if you add one, update `PUBLIC_ORIGIN`. This one URL is the submitted live link: pages,
-`/api/*` and `wss://…/ws` all come from it.
+```bash
+railway domain --service app --port 3000
+```
+
+That generates a `*.up.railway.app` domain with TLS; `railway domain update <domain> --service app
+--domain krikbuzz` renamed it to **https://krikbuzz.up.railway.app**, which is declared in
+`.railway/railway.ts` so an apply never removes it. `PUBLIC_ORIGIN` follows it automatically. This
+one URL is the submitted live link: pages, `/api/*` and `wss://…/ws` all come from it.
 
 ### 7.7 Deploy and verify
 
@@ -793,14 +809,15 @@ is optional; if you add one, update `PUBLIC_ORIGIN`. This one URL is the submitt
 git push
 ```
 
-Railway builds, runs the pre-deploy migrations and seed, then starts the service. Check:
+Railway builds the image, runs the release step (roles, migrations, seed), then starts the service
+once `/api/health` answers. Check:
 
 ```bash
-curl -s https://<your-domain>/api/health
+curl -s https://krikbuzz.up.railway.app/api/health
 ```
 
 ```bash
-npx wscat -c "wss://<your-domain>/ws?matchId=demo&since=0"
+npx wscat -c "wss://krikbuzz.up.railway.app/ws?matchId=demo&since=0"
 ```
 
 ```bash

@@ -8,7 +8,9 @@ import { createAuthRepo } from './modules/auth/repo.js';
 import { authRoutes } from './modules/auth/routes.js';
 import { createAuthService } from './modules/auth/service.js';
 import { createTokens } from './modules/auth/tokens.js';
+import { createHealthRepo } from './modules/health/repo.js';
 import { healthRoutes } from './modules/health/routes.js';
+import { createHealthService } from './modules/health/service.js';
 import type { Logger } from './observability/logger.js';
 import type { Redis } from './redis/client.js';
 import { createRedisRateLimiter, type RateLimiter } from './redis/rate-limit.js';
@@ -21,6 +23,10 @@ export interface ApiDeps {
   jwt: { secret: string; previousSecret?: string | undefined; ttlSeconds: number };
   adminEmails: ReadonlySet<string>;
   signupPerMinute: number;
+  /** For /api/health/details. */
+  healthToken?: string | undefined;
+  instanceId?: string;
+  version?: string;
   /** Tests inject a limiter (e.g. a fresh in-memory one); default is Redis with fallback. */
   limiter?: RateLimiter;
   /** Extra routers after the module routers (tests mount guarded probe routes here). */
@@ -45,7 +51,13 @@ export function composeApi(deps: ApiDeps) {
     logger: deps.logger,
     trustProxyHops: deps.trustProxyHops,
     routers: [
-      healthRoutes(),
+      healthRoutes({
+        auth,
+        service: createHealthService({ repo: createHealthRepo(deps.db), redis: deps.redis }),
+        healthToken: deps.healthToken,
+        instanceId: deps.instanceId ?? 'local',
+        version: deps.version ?? 'dev',
+      }),
       authRoutes({
         service: authService,
         auth,

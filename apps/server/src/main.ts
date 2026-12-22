@@ -1,4 +1,5 @@
 // Composition root: read config, build every dependency once, start the one http.Server.
+import { inspect } from 'node:util';
 import { composeApi } from './compose.js';
 import { ConfigError, loadConfig } from './config/env.js';
 import { createDatabase } from './db/client.js';
@@ -52,6 +53,9 @@ async function main(): Promise<void> {
     },
     adminEmails: config.env.ADMIN_EMAILS,
     signupPerMinute: config.env.SIGNUP_RATE_LIMIT,
+    healthToken: config.env.HEALTH_TOKEN,
+    instanceId: config.instanceId,
+    version: config.version,
   });
   const web = await createWebHandlers({
     dev: config.env.NODE_ENV === 'development',
@@ -94,6 +98,8 @@ async function main(): Promise<void> {
 }
 
 main().catch((err: unknown) => {
-  process.stderr.write(`Failed to start: ${err instanceof Error ? err.message : String(err)}\n`);
+  // Some libraries reject with plain objects; inspect them instead of printing [object Object].
+  const detail = err instanceof Error ? err.message : inspect(err, { depth: 3 });
+  process.stderr.write(`Failed to start: ${detail}\n`);
   process.exit(1);
 });
