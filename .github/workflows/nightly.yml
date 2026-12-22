@@ -1,0 +1,43 @@
+# Nightly checks against the live site (ARCHITECTURE.md §17, TESTING.md §10): Lighthouse mobile
+# (Performance ≥ 90, Accessibility 100, LCP < 2.5 s on the median of 3 runs) and the Playwright +
+# axe specs. Read-only: against a non-local URL the browser specs skip everything that creates an
+# account. Also runs on demand from the Actions tab.
+name: Nightly
+
+on:
+  schedule:
+    - cron: '30 21 * * *' # 03:00 IST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  LIVE_URL: https://krikbuzz.up.railway.app
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright Chromium
+        run: pnpm --filter @krikbuzz/web exec playwright install --with-deps chromium
+
+      - name: Browser tests against the live site
+        run: BASE_URL=$LIVE_URL pnpm test:e2e
+
+      - name: Lighthouse against the live site
+        # The runner's own Google Chrome; lhci finds it on PATH.
+        run: LIGHTHOUSE_BASE_URL=$LIVE_URL pnpm lighthouse

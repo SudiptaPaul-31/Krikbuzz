@@ -11,7 +11,9 @@ const archivo = localFont({
   weight: '100 900',
   style: 'normal',
   display: 'swap',
-  preload: true,
+  // Not preloaded: on a slow phone link the JavaScript that draws the match matters more, and the
+  // size-adjusted fallback keeps the swap from moving anything.
+  preload: false,
   declarations: [{ prop: 'font-stretch', value: '62% 125%' }],
   fallback: ['system-ui', '-apple-system', 'Segoe UI', 'sans-serif'],
 });

@@ -25,10 +25,12 @@
     "load:ws": "tsx scripts/load-ws.ts",
     "smoke": "tsx scripts/smoke.ts",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "lighthouse": "lhci autorun --config=lighthouserc.cjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@lhci/cli": "^0.18.0",
     "@types/node": "^22.20.8",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",

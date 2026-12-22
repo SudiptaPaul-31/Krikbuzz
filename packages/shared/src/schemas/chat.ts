@@ -2,6 +2,7 @@
 import { z } from 'zod';
 import { PAGE_LIMITS, TEXT_LIMITS } from '../constants.js';
 import { Uuid } from './common.js';
+import { chatLength } from '../text.js';
 
 /** Line breaks and tabs become spaces; every other control or format character is dropped. */
 export function sanitizeChatText(raw: string): string {
@@ -10,9 +11,6 @@ export function sanitizeChatText(raw: string): string {
     .replace(/[\p{Cc}\p{Cf}]/gu, '')
     .trim();
 }
-
-/** Characters as Postgres counts them (code points), not UTF-16 units. */
-export const chatLength = (text: string): number => [...text].length;
 
 /** `POST /api/matches/:id/chat`: 1–280 characters after sanitising. */
 export const ChatBody = z.object({

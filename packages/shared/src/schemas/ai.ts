@@ -3,7 +3,8 @@
 // in `innings_summary` messages and Ask answers.
 import { z } from 'zod';
 import { TEXT_LIMITS } from '../constants.js';
-import { chatLength, sanitizeChatText } from './chat.js';
+import { chatLength } from '../text.js';
+import { sanitizeChatText } from './chat.js';
 
 /** The moderator's and re-checker's verdict on one chat message (AGENTS §5.2). */
 export const ModerationResult = z.object({

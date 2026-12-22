@@ -161,8 +161,11 @@ export function ScoreHeader({
         </>
       ) : (
         <div role="status" className="flex flex-col gap-3" aria-label="Loading the score">
+          {/* Same heights as the score row, the crease list and the over strip, so nothing below
+              moves when the first snapshot arrives. */}
           <span className="h-11 w-40 rounded-chip bg-surface-2 animate-skeleton" />
-          <span className="h-12 w-56 rounded-chip bg-surface-2 animate-skeleton" />
+          <span className="h-15 w-56 rounded-chip bg-surface-2 animate-skeleton" />
+          <span className="h-10 rounded-chip bg-surface-2 animate-skeleton" />
         </div>
       )}
       {sweep}

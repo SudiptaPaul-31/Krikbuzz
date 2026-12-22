@@ -370,9 +370,10 @@ Run at the end of each day against the **live URL**. A failed gate is fixed befo
 - **Commit:** `feat(web): add live announcements and accessibility pass`
 - **Done 22 Dec:** `lib/announcer.ts` with an "Announce every ball" switch in a new header settings menu; wicket moment (header tint, "Wicket" line, 60 ms vibration unless reduced motion) and a boundary sweep; forced-colours edges on chips and selected controls. 32 Playwright specs (`apps/web/e2e/`: axe on every route including the match list's three states, every match tab signed in and out, all 18 panel states, keyboard tabs and focus ring, the settings switch, reduced motion) pass in both themes at 390 × 844 and now run in CI against the built app. axe found and I fixed: an `aria-label` on plain elements (two loading placeholders and the match list's, which only the slower live site showed), faint chat times and removed-message text, faint disabled button text, and a red-on-red "Wicket" label. Playwright is pinned to 1.61.0 so it uses the Chromium build already installed here. Score-digit rolling and the leaderboard row slide from DESIGN Motion are not built yet.
 
-#### [ ] 4.4 Performance
+#### [x] 4.4 Performance
 - **Steps:** Lighthouse CI config; fix until mobile Performance ≥ 90 and Accessibility 100.
 - **Commit:** `perf(web): meet Lighthouse mobile targets`
+- **Done 22 Dec:** `lighthouserc.cjs` + `pnpm lighthouse` (mobile, 3 runs, median; Performance ≥ 90, Accessibility 100, LCP ≤ 2.5 s on `/match/demo`, `/` and `/login`), and `nightly.yml` running it and the browser specs against the live site. Fixes: zod left the browser bundle (the shared package now builds one file per module and `chatLength` moved to a zod-free `text.ts`; match page first load 157 → 128 kB), the header's loading placeholder matches the loaded header's height, the font is no longer preloaded, and the home page renders the match list on the server. Local build: match page Performance 94–99, LCP 2.26 s; home 100, LCP 0.6 s; sign-in 100.
 
 #### [ ] 4.5 Two instances
 - **Implements:** PRD G1; ARCHITECTURE §3.3, §7.3, §18.3.

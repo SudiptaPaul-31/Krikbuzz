@@ -8,7 +8,7 @@ import { useForcedState } from '@/lib/forced-state';
 import { signOut, useSession } from '@/lib/session';
 import { Icon } from '../ui/Icon';
 
-interface MatchSummary {
+export interface MatchSummary {
   id: string;
   title: string;
   teams: [TeamRef, TeamRef];
@@ -23,9 +23,10 @@ const STATUS: Record<MatchSummary['status'], string> = {
   completed: 'Completed',
 };
 
-export function MatchList() {
+/** `initial` is the list the server rendered, if it could; the browser refreshes it either way. */
+export function MatchList({ initial = null }: { initial?: MatchSummary[] | null }) {
   const session = useSession();
-  const [matches, setMatches] = useState<MatchSummary[] | null>(null);
+  const [matches, setMatches] = useState<MatchSummary[] | null>(initial);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const forced = useForcedState();
