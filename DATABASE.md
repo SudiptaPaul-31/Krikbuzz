@@ -411,7 +411,9 @@ RETURNING last_seq AS seq, game_no;
 -- 2. Lock the snapshot. Prediction inserts wait on this lock (§5.3).
 SELECT * FROM match_state WHERE match_id = $match FOR UPDATE;
 
--- 3. App runs applyBall(state, delivery) from packages/shared.
+-- 3. App rebuilds the engine state (the over in progress is read from that over's balls via
+--    balls_over_idx), decides the delivery from the locked state with the PRNG in rng_state,
+--    and runs applyBall(state, delivery, bowler) from packages/shared.
 
 -- 4. Append the ball.
 INSERT INTO balls (match_id, seq, game_no, innings, over, legal_in_over, delivery_in_over,
@@ -423,7 +425,9 @@ VALUES ($match, $seq, $game, $inn, $over, $legal_in_over, $delivery_in_over,
         $runs_bat, $extra_type, $extra_runs, $is_legal,
         $wicket_kind, $player_out, $fielder, $score);
 
--- 5. Move the snapshot (includes last_ball_over = $over, last_seq = $seq).
+-- 5. Move the snapshot (includes last_ball_over = $over, last_seq = $seq, rng_state). If the
+--    ball ended the innings, this already holds innings 2 (teams swapped, target set) or, at
+--    game end, the next game's innings 1 with the side that batted second batting first.
 UPDATE match_state SET … WHERE match_id = $match;
 
 -- 6a. Only when this ball completes an over: score it.
@@ -450,8 +454,7 @@ UPDATE predictions
 
 -- 6c. Only when this ball ends the game: start the next loop.
 UPDATE matches SET game_no = game_no + 1 WHERE id = $match;
-UPDATE match_state SET game_no = game_no + 1, innings = 1, runs = 0, wickets = 0, legal_balls = 0,
-       last_ball_over = -1, target = NULL, … WHERE match_id = $match;
+-- (match_state was already reset to the next game's first innings in step 5.)
 
 COMMIT;
 -- Only now: publish the ball and derived events (ARCHITECTURE §7.1).

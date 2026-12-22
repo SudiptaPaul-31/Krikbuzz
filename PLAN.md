@@ -200,11 +200,12 @@ Run at the end of each day against the **live URL**. A failed gate is fixed befo
 - **Notes:** bowler rotation is over n → bowler n mod 5, which also keeps every bowler to the T20 limit of 4 overs. Boosts are ×1.5 (fours, sixes and wickets in the last over; wickets when the required rate is above 12). Simulated run outs fall to either batter, with or without a run completed. Every generated delivery is checked by the scoring engine in the tests.
 - **Commit:** `feat(sim): add seeded outcome model and bowler rotation`
 
-#### [ ] 1.3 Ball writer transaction
+#### [x] 1.3 Ball writer transaction
 - **Implements:** DATABASE §5.1, §6; ARCHITECTURE §3.3 (fence), §7.1.
 - **Steps:** `sim/ball-writer.ts`: one transaction — fenced `UPDATE matches … RETURNING last_seq`, `match_state FOR UPDATE`, `applyBall`, insert ball with `score` jsonb, update snapshot (`last_ball_over`), over scoring (6a), innings void (6b), game rollover (6c). Returns the ball, derived events and scored predictions. `balls/mapper.ts` maps rows to the API §3.4 Ball shape.
 - **Tests:** contiguous seqs over a full game; snapshot equals recomputation from balls; stale epoch → rollback and `NotLeader` error; game rollover keeps `seq` running.
 - **Done when:** a test bowls 3 full games through the writer with all assertions green.
+- **Notes:** the delivery is decided inside the transaction from the locked snapshot (a `decide` callback), and the PRNG state is saved in the same commit, so a crash between deciding and writing can't skip or repeat a delivery. The over in progress is read from that over's balls rather than stored. Innings and game changes are written into `match_state` by the same ball that ends them. Fixed on the way: the database test harness raced when several test files set up roles at once (now serialized with an advisory lock).
 - **Commit:** `feat(sim): add fenced single-transaction ball writer`
 
 #### [ ] 1.4 Simulator, leader election, watchdog, admin control

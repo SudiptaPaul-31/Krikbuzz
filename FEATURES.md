@@ -328,27 +328,21 @@ ARCHITECTURE §3.3, §7.1, §8; DATABASE §5.1).
 2. **Outcome model** (`sim/outcome-model.ts`): `Rng`, a mulberry32 PRNG whose whole state is a 32-bit integer stored in `match_state.rng_state` (`new Rng(rng.state)` continues the same sequence); `nextDelivery(state, rng, roster)` using the PRD weights, with fours, sixes and wickets ×1.5 in the last over and wickets ×1.5 when the required rate is above 12. Wickets (caught 45%, bowled 25%, lbw 15%, run out 15%) only on legal deliveries.
 3. **Ball writer** (`sim/ball-writer.ts`): one transaction exactly as DATABASE §5.1.
    ```ts
-   export async function writeBall(db: Db, matchId: string, epoch: bigint, delivery: Delivery) {
-     return db.transaction(async (tx) => {
-       const seqRow = await tx.execute(sql`
-         UPDATE matches SET last_seq = last_seq + 1, updated_at = now()
-          WHERE id = ${matchId} AND leader_epoch = ${epoch}
-         RETURNING last_seq AS seq, game_no`);
-       if (seqRow.rows.length === 0) throw new NotLeaderError();
-
-       const state = await lockState(tx, matchId);                 // SELECT … FOR UPDATE
-       const { state: next, ball, events } = applyBall(state, delivery, pickBowlerFor(state));
-       await insertBall(tx, matchId, seqRow.rows[0].seq, ball);
-       await saveState(tx, matchId, next, seqRow.rows[0].seq);
-
-       const scored = events.some((e) => e.type === 'over_end')
-         ? await scoreOver(tx, matchId, state.game, state.innings, ball.over) : [];
-       if (events.some((e) => e.type === 'innings_end')) await voidOpen(tx, matchId, state.game, state.innings);
-       if (events.some((e) => e.type === 'game_end')) await startNextGame(tx, matchId);
-       return { ball, events, scored };
-     });                                                              // COMMIT here
-   }
+   const { ball, events, scored, voided, next } = await writeBall(db, {
+     matchId: 'demo',
+     epoch,                       // from leader election; a stale one throws NotLeaderError
+     roster,
+     // Runs inside the transaction on the locked snapshot; returns the PRNG state to save.
+     decide: (state, rngState) => {
+       const rng = new Rng(rngState);
+       return { delivery: nextDelivery(state, rng, roster), rngState: rng.state };
+     },
+   });
    ```
+   Inside: fence and seq → `match_state FOR UPDATE` → engine state (the over in progress comes
+   from that over's balls) → `applyBall` → insert the ball → move the snapshot (to innings 2 or
+   the next game when this ball ended one) → score the over (6a) → void the innings (6b) → bump
+   `matches.game_no` (6c). `balls/mapper.ts` `toWireBall(row, player)` gives the API §3.4 shape.
 4. **Bus** (`realtime/bus.ts`): `publish(matchId, message)` / `subscribe(handler)`. `InProcessBus` for dev/tests, `RedisBus` with a dedicated subscriber connection in production.
 5. **Simulator** (`sim/simulator.ts`):
    ```ts

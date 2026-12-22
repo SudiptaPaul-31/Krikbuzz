@@ -60,24 +60,28 @@ async function adminQuery(sql: string): Promise<void> {
 }
 
 async function ensureRoles(): Promise<void> {
-  for (const role of ROLES) {
-    // Several test files may race to create the same role: ignore "already exists".
-    try {
-      await adminQuery(
+  // Test files start in parallel and all set up the same cluster-wide roles. Concurrent
+  // CREATE/ALTER ROLE on one role fails ("tuple concurrently updated"), so take turns.
+  const client = new pg.Client({ connectionString: ADMIN_URL });
+  await client.connect();
+  try {
+    await client.query(`SELECT pg_advisory_lock(hashtext('krikbuzz-test-roles'))`);
+    for (const role of ROLES) {
+      await client.query(
         `DO $$ BEGIN
            IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '${role.name}') THEN
              CREATE ROLE ${role.name} LOGIN PASSWORD '${role.password}' ${role.extra};
            END IF;
          END $$`,
       );
-    } catch (err) {
-      if ((err as { code?: string }).code !== '23505') throw err;
     }
+    await client.query(`ALTER ROLE krikbuzz_app SET statement_timeout = '5s';
+      ALTER ROLE krikbuzz_app SET lock_timeout = '2s';
+      ALTER ROLE krikbuzz_ai_ro SET statement_timeout = '2s';
+      ALTER ROLE krikbuzz_ai_ro SET default_transaction_read_only = on;`);
+  } finally {
+    await client.end(); // ends the session, which releases the advisory lock
   }
-  await adminQuery(`ALTER ROLE krikbuzz_app SET statement_timeout = '5s';
-    ALTER ROLE krikbuzz_app SET lock_timeout = '2s';
-    ALTER ROLE krikbuzz_ai_ro SET statement_timeout = '2s';
-    ALTER ROLE krikbuzz_ai_ro SET default_transaction_read_only = on;`);
 }
 
 /** Creates, migrates and returns a new database. Call `drop()` in afterAll. */
