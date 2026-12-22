@@ -101,15 +101,8 @@ export type Prediction = z.infer<typeof Prediction>;
 
 ```ts
 // apps/server/src/http/errors.ts
-import type { ErrorCode } from '@krikbuzz/shared';
-
-const STATUS: Record<ErrorCode, number> = {
-  VALIDATION_FAILED: 400, UNAUTHORIZED: 401, INVALID_CREDENTIALS: 401, FORBIDDEN: 403,
-  NOT_FOUND: 404, MATCH_NOT_FOUND: 404, SUMMARY_NOT_READY: 404, PUSH_DISABLED: 404,
-  EMAIL_TAKEN: 409, PREDICTION_EXISTS: 409, OVER_LOCKED: 409, PAYLOAD_TOO_LARGE: 413,
-  UNSUPPORTED_MEDIA_TYPE: 415, MESSAGE_BLOCKED: 422, RATE_LIMITED: 429, INTERNAL: 500,
-  SERVICE_UNAVAILABLE: 503, SIMULATOR_UNAVAILABLE: 503, AI_UNAVAILABLE: 503,
-};
+// The code → status table (API §6) lives in packages/shared as ERROR_HTTP_STATUS, tested against API.md.
+import { ERROR_HTTP_STATUS, type ErrorCode } from '@krikbuzz/shared';
 
 export class AppError extends Error {
   constructor(
@@ -118,7 +111,7 @@ export class AppError extends Error {
     readonly details?: Record<string, unknown>,
     readonly headers?: Record<string, string>,
   ) { super(message); }
-  get status() { return STATUS[this.code]; }
+  get status() { return ERROR_HTTP_STATUS[this.code]; }
 }
 ```
 

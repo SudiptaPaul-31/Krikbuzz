@@ -104,7 +104,7 @@ Run at the end of each day against the **live URL**. A failed gate is fixed befo
 - **Done when:** `pnpm install && pnpm lint && pnpm typecheck` succeed on an empty workspace.
 - **Commit:** `chore: scaffold pnpm monorepo with strict TypeScript and lint boundaries`
 
-#### [ ] 0.2 Shared package skeleton
+#### [x] 0.2 Shared package skeleton
 - **Implements:** ARCHITECTURE §5.1 `packages/shared`; API §2.3, §6.
 - **Steps:**
   1. `packages/shared` with tsup build to ESM + types.

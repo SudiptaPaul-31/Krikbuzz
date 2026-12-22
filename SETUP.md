@@ -265,37 +265,26 @@ Each rule was checked against throwaway files that break it before the scaffold 
 
 ### 3.4 Shared package
 
-```bash
-mkdir -p packages/shared/src && cd packages/shared && pnpm init && cd ../..
-```
+`packages/shared` is already in the repo. What it is made of, for reference:
 
-Edit `packages/shared/package.json`:
+| File | Purpose |
+|---|---|
+| `package.json` | `@krikbuzz/shared`, ESM, one export (`dist/index.js` + `dist/index.d.ts`); scripts `build` (tsup), `dev`, `typecheck`, `test` |
+| `tsup.config.ts` | Builds `src/index.ts` to ESM with type declarations and source maps |
+| `vitest.config.ts` | Runs `test/**/*.test.ts` |
+| `tsconfig.json` | Extends the base config; typechecks `src` and `test` |
+| `src/schemas/common.ts` | Ids, `seq`, `QueryInt`, cricket enums, error codes with HTTP status, error envelope |
+| `src/constants.ts` | Text, size, page and rate limits; bucket ranges; WebSocket close codes |
 
-```json
-{
-  "name": "@krikbuzz/shared",
-  "version": "0.0.0",
-  "private": true,
-  "type": "module",
-  "exports": { ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" } },
-  "scripts": {
-    "build": "tsup src/index.ts --format esm --dts --clean",
-    "dev": "tsup src/index.ts --format esm --dts --watch",
-    "typecheck": "tsc --noEmit",
-    "test": "vitest run"
-  }
-}
-```
+Dependencies: `zod` 4; dev: `tsup`, `vitest`. To recreate from scratch:
 
 ```bash
 pnpm --filter @krikbuzz/shared add zod && pnpm --filter @krikbuzz/shared add -D tsup vitest
 ```
 
-`packages/shared/tsconfig.json`:
-
-```json
-{ "extends": "../../tsconfig.base.json", "compilerOptions": { "outDir": "dist", "rootDir": "src" }, "include": ["src"] }
-```
+Apps depend on it with `"@krikbuzz/shared": "workspace:*"` and import from `@krikbuzz/shared`.
+Build it once (`pnpm --filter @krikbuzz/shared build`) before typechecking an app that imports it;
+`pnpm dev` and `pnpm build` do this first.
 
 ### 3.5 Server app
 

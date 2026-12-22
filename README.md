@@ -9,7 +9,7 @@ ball reaches every fan in under a second, fans who lose their connection get eve
 back in order, and fans can predict the next over, chat with each other and ask questions that an
 AI answers only from the match's real data.
 
-> **Project status: building. Monorepo scaffold in place; next up is the shared package.**
+> **Project status: building. Monorepo scaffold and shared package in place; next up is the server skeleton.**
 > The design documents are done; the build follows the plan in [Progress](#progress).
 > Sections marked _TBD_ are filled in as each part ships.
 
@@ -92,7 +92,7 @@ Updated as work lands. ✅ done · 🚧 in progress · ⬜ not started. Task-lev
 | Day | Milestone | Status |
 |---|---|---|
 | Mon 21 Dec | Design docs: PRD, DESIGN, ARCHITECTURE, DATABASE, API, AGENTS, README, PLAN | ✅ |
-| Mon 21 Dec | Repo, monorepo, CI; Postgres + Redis; schema; health, signup, login; first deploy | 🚧 repo and monorepo scaffold done |
+| Mon 21 Dec | Repo, monorepo, CI; Postgres + Redis; schema; health, signup, login; first deploy | 🚧 repo, monorepo scaffold and shared package done |
 | Tue 22 Dec | Scoring engine, simulator, `/balls`, WebSocket with replay, 50-client load test | ⬜ |
 | Wed 23 Dec | Predictions + leaderboard; chat with rate limit and moderation | ⬜ |
 | Thu 24 Dec | Claude gateway, commentary, Ask the match, innings summary | ⬜ |
@@ -527,6 +527,7 @@ Results are only ever copied from real runs. A _TBD_ is better than an estimate.
 
 | Date | Change |
 |---|---|
+| 22 Dec 2026 | Shared package `@krikbuzz/shared`: common schemas, the 19 API error codes with their HTTP status, error envelope, contract constants; 38 unit tests |
 | 22 Dec 2026 | Monorepo scaffold: pnpm workspace, strict TypeScript, ESLint with architecture boundaries, Prettier, `.gitignore`, `.env.example` |
 | 21 Dec 2026 | Project documentation: PRD, DESIGN, ARCHITECTURE, DATABASE, API, AGENTS, CLAUDE, README, PLAN, SETUP, FEATURES, AUTHENTICATION, TESTING, DEBUGGING |
 
