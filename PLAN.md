@@ -422,6 +422,17 @@ Run at the end of each day against the **live URL**. A failed gate is fixed befo
 - **Tests:** AUTHENTICATION §15.2 management rows.
 - **Commit:** `feat(auth): add account self-service and admin user moderation`
 
+#### [ ] 5.8 UI polish pass
+- **When:** after 5.7, before the 6.1 code freeze (owner's call, 22 Dec: polish in one pass, not piecemeal).
+- **Found on the live site (22 Dec, 375 px):**
+  - The wicket wash and "Wicket" line stay on past 1.2 s: in `apps/web/lib/use-moment.ts` the effect re-runs when a ball's commentary arrives (same seq, new object), and its cleanup cancels the timer that clears the moment.
+  - Tab labels are cramped at 375 px ("SCORECARD" and "PREDICT" nearly touch).
+  - The Day 3 gate accounts ("Gate Check 1", "Gate Check 2") are on the live leaderboard; delete them once 5.7 adds account deletion.
+  - Ask and the lower part of Predict are mostly empty when signed out.
+  - Plus anything the owner flags about colours, layout or spacing, and the motion items left from 4.3 (score-digit roll, leaderboard row slide).
+- **Done when:** each item fixed or consciously dropped, axe still 0, Lighthouse still passing.
+- **Commit:** `fix(web): polish the match centre`
+
 ---
 
 ### P6 — Freeze and submit (Day 7, Sun 27 Dec)
