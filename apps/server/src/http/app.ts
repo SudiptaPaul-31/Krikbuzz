@@ -5,7 +5,7 @@ import express, { type Express, type Router } from 'express';
 import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
 import type { Logger } from '../observability/logger.js';
-import { redactUrl } from '../observability/logger.js';
+import { redactUrl, serializeError } from '../observability/logger.js';
 import { errorHandler, notFoundHandler } from './errors.js';
 import { requestId } from './request-id.js';
 import { requireJsonBody } from './validate.js';
@@ -36,6 +36,7 @@ export function createApiApp({ logger, trustProxyHops, routers }: ApiAppOptions)
           url: redactUrl(req.url),
         }),
         res: (res: { statusCode: number }) => ({ statusCode: res.statusCode }),
+        err: (err: unknown) => serializeError(err),
       },
       customLogLevel: (_req, res, err) =>
         err || res.statusCode >= 500 ? 'error' : res.statusCode >= 400 ? 'warn' : 'info',
