@@ -166,20 +166,26 @@ describe.skipIf(!hasTestDatabase)(`prediction concurrency (${SKIP_REASON})`, () 
   describe('the over lock', () => {
     /** Accepted inserts per round: proof the rounds raced rather than all landing one side. */
     const acceptedPerRound: number[] = [];
+    /**
+     * The window the late inserts are spread over. How long a ball takes to reach the lock while
+     * 50 inserts compete differs by machine (a laptop vs a CI runner), so each round adjusts it
+     * from the last: everyone got in → the late inserts were early, widen it; no one did → narrow.
+     */
+    let spreadMs = 12;
 
     it.each(range(RACE_ROUNDS))(
       'round %i: 50 inserts racing the first ball → each accepted or locked, exactly the accepted stored',
       async () => {
         const target = await toOverStart();
-        // Half the inserts go out with the ball; the rest are spread over the next few
-        // milliseconds, the time the ball takes to reach and hold the match_state lock, so
-        // inserts land before, during and after its commit.
+        // Half the inserts go out with the ball; the rest are spread over `spreadMs`, the time
+        // the ball takes to reach and hold the match_state lock, so inserts land before, during
+        // and after its commit.
         const half = RACERS / 2;
         const first = users.slice(0, half).map((u) => insert(u.id, target, '6-10'));
         const ball = bowl();
         const second = users
           .slice(half)
-          .map((u, i) => sleep(i % 12).then(() => insert(u.id, target, '6-10')));
+          .map((u, i) => sleep((i / half) * spreadMs).then(() => insert(u.id, target, '6-10')));
         const results = await Promise.all([...first, ...second]);
         const written = await ball;
         expect(written.ball.over).toBe(target.over);
@@ -189,6 +195,8 @@ describe.skipIf(!hasTestDatabase)(`prediction concurrency (${SKIP_REASON})`, () 
           results.flatMap((r) => (r.kind === 'created' ? [r.row.userId] : [])),
         );
         acceptedPerRound.push(accepted.size);
+        if (accepted.size === RACERS) spreadMs = Math.min(spreadMs * 1.6, 500);
+        else if (accepted.size === 0) spreadMs = Math.max(spreadMs / 1.6, 2);
         const stored = await rowsFor(target);
         expect(new Set(stored.map((r) => r.user_id))).toEqual(accepted);
         // Once the over has a ball, no one gets in.
