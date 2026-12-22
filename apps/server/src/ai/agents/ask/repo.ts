@@ -47,7 +47,7 @@ type SnapshotRow = Record<string, unknown> & {
   bowling_team: string;
 };
 
-type BallRow = Record<string, unknown> & {
+export type BallRow = Record<string, unknown> & {
   seq: string;
   game_no: number;
   innings: number;
@@ -68,7 +68,7 @@ type BallRow = Record<string, unknown> & {
   score: Score;
 };
 
-function toBall(r: BallRow): AskBall {
+export function toBall(r: BallRow): AskBall {
   const ball = r.is_legal ? r.legal_in_over : r.legal_in_over + 1;
   return {
     seq: Number(r.seq),

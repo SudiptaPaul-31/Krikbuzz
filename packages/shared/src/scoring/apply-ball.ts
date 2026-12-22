@@ -148,7 +148,14 @@ function runsRun(d: Delivery): number {
   }
 }
 
-function resultOf(s: InningsState): GameResult {
+/**
+ * Who won a finished chase, and by how much (PRD §8): the batting side by its wickets in hand, the
+ * bowling side by the runs the chase fell short, or a tie. Exported so the innings summary words
+ * the same result the engine decided.
+ */
+export function gameResult(
+  s: Pick<InningsState, 'runs' | 'wickets' | 'target' | 'battingTeam' | 'bowlingTeam'>,
+): GameResult {
   const target = s.target!;
   if (s.runs >= target) {
     return {
@@ -241,7 +248,7 @@ export function applyBall(
       score,
       target: firstInnings ? targetFor(next.runs) : null,
     });
-    if (!firstInnings) events.push({ type: 'game_end', result: resultOf(next) });
+    if (!firstInnings) events.push({ type: 'game_end', result: gameResult(next) });
   }
 
   const ball: ScoredBall = {

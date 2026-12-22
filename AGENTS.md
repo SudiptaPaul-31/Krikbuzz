@@ -390,6 +390,16 @@ outside these facts. Plain text, no emoji, no exclamation marks.
 Verified like the answerer, stored with `INSERT … ON CONFLICT DO NOTHING` (idempotent on
 `(match_id, game_no, innings)`), broadcast as `innings_summary`. Template fallback on any failure.
 
+As built (`ai/agents/summarizer.ts`, `ai/agents/summary/`, `modules/summary/`):
+- The facts pack is built from the innings' balls with the shared `buildScorecard`, and the
+  innings-2 result with the engine's own `gameResult` ("… won by 6 wickets", "… won by 12 runs",
+  "The match was tied"). Innings 1 carries the target it set. Overs are counted from 1.
+- The summary and each highlight must pass the verifier, and the three highlights must differ;
+  otherwise the whole card is the template. The model's text is never logged.
+- Jobs run one at a time on the leader. A duplicate while queued is dropped, and a re-run after a
+  card exists stores and broadcasts nothing. When an instance becomes leader it writes cards for
+  finished innings of the current and previous game that have none (a leader that died mid-job).
+
 ---
 
 ## 6. The verifier (`ai/verifier.ts`)

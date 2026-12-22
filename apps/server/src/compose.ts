@@ -23,7 +23,10 @@ import { createAnswerCache } from './ai/agents/ask/cache.js';
 import { createAskRepo } from './ai/agents/ask/repo.js';
 import type { Gateway } from './ai/llm.js';
 import type { Prompts } from './ai/prompts.js';
+import { createSummaryRepo } from './ai/agents/summary/repo.js';
 import { askRoutes } from './modules/ask/routes.js';
+import { summaryRoutes } from './modules/summary/routes.js';
+import { createSummaryService } from './modules/summary/service.js';
 import { createAskService } from './modules/ask/service.js';
 import { createRecheckQueue } from './modules/chat/recheck.js';
 import { createChatService, type Moderator } from './modules/chat/service.js';
@@ -157,6 +160,10 @@ export function composeApi(deps: ApiDeps) {
       predictionsRoutes({ service: predictions, auth, limiter }),
       leaderboardRoutes({ service: leaderboard, auth, limiter }),
       chatRoutes({ service: chat, auth, limiter }),
+      summaryRoutes({
+        service: createSummaryService({ repo: createSummaryRepo(deps.db), matches }),
+        limiter,
+      }),
       ...(deps.ask
         ? [
             askRoutes({

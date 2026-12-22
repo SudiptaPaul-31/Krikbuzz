@@ -92,6 +92,18 @@ export interface InningsEndMessage {
   atSeq: number;
 }
 
+/** The innings summary card (API §5.3), sent once per innings after its `innings_end`. */
+export interface InningsSummaryMessage {
+  type: 'innings_summary';
+  matchId: string;
+  game: number;
+  innings: Innings;
+  summary: string;
+  highlights: string[];
+  /** The innings' last ball. */
+  atSeq: number;
+}
+
 export interface GameStartMessage {
   type: 'game_start';
   matchId: string;
@@ -198,6 +210,7 @@ export type MatchMessage =
   | OverEndMessage
   | PredictionWindowMessage
   | InningsEndMessage
+  | InningsSummaryMessage
   | GameStartMessage
   | StateMessage
   | LeaderboardMessage;

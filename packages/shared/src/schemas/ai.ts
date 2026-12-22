@@ -42,3 +42,14 @@ export const AskResponse = z.object({
   asOfSeq: z.number().int().min(0),
 });
 export type AskResponse = z.infer<typeof AskResponse>;
+
+/** `GET /api/matches/:id/summary?innings=1|2&game=<n>` (API §4.8); both optional. */
+export const SummaryQuery = z.object({
+  innings: z.coerce
+    .number()
+    .int()
+    .pipe(z.union([z.literal(1), z.literal(2)]))
+    .optional(),
+  game: z.coerce.number().int().min(1).max(1_000_000).optional(),
+});
+export type SummaryQuery = z.infer<typeof SummaryQuery>;

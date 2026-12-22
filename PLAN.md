@@ -333,10 +333,11 @@ Run at the end of each day against the **live URL**. A failed gate is fixed befo
 - **Commit:** `feat(ai): add Ask the match with SQL tools and grounded answers`
 - **Done 22 Dec:** the tools compute from one snapshot read through the read-only role, using the shared scorecard code, and are checked against the SQL in DATABASE §5.7 on a bowled game. Planner, answerer, verifier fallback, cache, refusal, 503 and the 10/min limit have contract tests with a scripted Claude. Real-model accuracy is measured by `eval-ask` (task 3.8).
 
-#### [ ] 3.7 Innings summary
+#### [x] 3.7 Innings summary
 - **Implements:** PRD G2; AGENTS §5.5; API §4.8.
 - **Steps:** facts pack SQL; summarizer → verify → template; idempotent insert; `innings_summary` broadcast; `GET /summary` with `SUMMARY_NOT_READY`.
 - **Commit:** `feat(ai): add innings summary with three highlights`
+- **Done 22 Dec:** facts pack from the shared scorecard code, checked against SQL over 5 bowled games; every innings' fallback card is schema-valid and passes the verifier; one row per innings however often the job runs; a new leader fills in missing cards. Locally the leader wrote cards for three finished innings at startup and `GET /summary` returned the latest. Real-model quality is measured by `eval-summary` (task 3.8).
 
 #### [ ] 3.8 AI evals
 - **Implements:** AGENTS §9; PRD §11b eval table.

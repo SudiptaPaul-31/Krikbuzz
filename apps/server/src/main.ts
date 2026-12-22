@@ -10,6 +10,8 @@ import { createClaudeClient, createGateway } from './ai/llm.js';
 import { loadPrompts } from './ai/prompts.js';
 import { createAiRepo } from './ai/repo.js';
 import { createCommentator } from './ai/agents/commentator.js';
+import { createSummarizer } from './ai/agents/summarizer.js';
+import { createSummaryRepo } from './ai/agents/summary/repo.js';
 import { createModerator } from './ai/agents/moderator.js';
 import { createPresence } from './redis/presence.js';
 import { composeApi } from './compose.js';
@@ -141,6 +143,16 @@ async function main(): Promise<void> {
     logger,
   });
 
+  // Innings summaries (AGENTS §5.5): written by the leader after each innings, off the ball's path.
+  const summarizer = createSummarizer({
+    matchId: DEFAULT_MATCH_ID,
+    gateway,
+    prompt: prompts.summarizer,
+    repo: createSummaryRepo(database.db),
+    publish: (msg) => bus.publish(DEFAULT_MATCH_ID, msg),
+    logger,
+  });
+
   // The simulator (ARCHITECTURE §3.3, §8): every instance runs an elector; only the leader bowls.
   const matchId = DEFAULT_MATCH_ID;
   const simRepo = createSimRepo(database.db);
@@ -169,6 +181,9 @@ async function main(): Promise<void> {
       stateRef.publish?.();
       if (messages[0]?.type === 'ball') commentator.enqueue(messages[0]);
       if (r.scored.length > 0) lbRef.scored?.(r);
+      if (r.events.some((e) => e.type === 'innings_end')) {
+        summarizer.enqueue(r.ball.gameNo, r.ball.innings as 1 | 2);
+      }
     },
     onReset: (r) => {
       logger.info({ game: r.game, voided: r.voided.length }, 'game reset by admin');
@@ -192,6 +207,7 @@ async function main(): Promise<void> {
     takeEpoch: () => simRepo.takeEpoch(matchId),
     onElected: (epoch) => {
       lbRef.rebuild?.();
+      void summarizer.catchUp();
       return simulator.lead(epoch);
     },
     onDemoted: () => simulator.halt(),
@@ -343,7 +359,12 @@ async function main(): Promise<void> {
       if (err) logger.error({ err }, 'error while closing server');
       void handover
         // Let queued commentary finish (each job is bounded by its 3 s timeout) before the bus closes.
-        .then(() => Promise.race([commentator.idle(), new Promise((r) => setTimeout(r, 4_000))]))
+        .then(() =>
+          Promise.race([
+            Promise.all([commentator.idle(), summarizer.drain()]),
+            new Promise((r) => setTimeout(r, 4_000)),
+          ]),
+        )
         .then(() => Promise.allSettled([control.close(), bus.close()]))
         .then(() => Promise.allSettled([database.close(), aiDatabase.close(), redis?.quit()]))
         .then(() => process.exit(err ? 1 : 0));

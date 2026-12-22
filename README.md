@@ -93,7 +93,7 @@ Updated as work lands. ✅ done · 🚧 in progress · ⬜ not started. Task-lev
 | Mon 21 Dec | Repo, monorepo, CI; Postgres + Redis; schema; health, signup, login; first deploy | ✅ live on Railway, Day 1 gate passed on the public URL |
 | Tue 22 Dec | Scoring engine, simulator, `/balls`, WebSocket with replay, 50-client load test | ✅ the live match bowls itself and streams over `/ws` with gap-free replay; REST `/api/matches` and `/balls`; realtime suite (ordering, reconnects, replay race ×20, two instances); 50 clients × 5 min on the live site: 0 missed, 0 duplicates, p99 278 ms; the match page shows the live score, batters, bowler, over strip and ball feed, and catches up after a dropped connection |
 | Wed 23 Dec | Predictions + leaderboard; chat with rate limit and moderation | ✅ built ahead of schedule on 22 Dec; Day 3 gate passed on the live site: prediction for an over in progress → 409 `OVER_LOCKED`, duplicate → 409 `PREDICTION_EXISTS`, own result and leaderboard broadcast after the over (10 and 3 points), 7 chats → 5 × 201 + 2 × 429, abusive message → 422 `abuse`. Claude moderation follows on Day 4 |
-| Thu 24 Dec | Claude gateway, commentary, Ask the match, innings summary | 🚧 started 22 Dec: gateway, verifier and templates, prompts, commentary, chat moderation, Ask the match |
+| Thu 24 Dec | Claude gateway, commentary, Ask the match, innings summary | 🚧 started 22 Dec: gateway, verifier and templates, prompts, commentary, chat moderation, Ask the match, innings summary |
 | Fri 25 Dec | Full mobile UI, accessibility pass, 2 instances with Redis | ⬜ |
 | Sat 26 Dec | PWA offline scorecard, wicket push, voice Ask, E2E, 1,000-client load test | ⬜ |
 | Sun 27 Dec | Freeze, final docs and results, submit | ⬜ |
@@ -111,7 +111,7 @@ Updated as work lands. ✅ done · 🚧 in progress · ⬜ not started. Task-lev
 | M6b | Ask the match: no invented numbers, refuses what the data can't answer | 🚧 built; eval pending | 20-question eval |
 | M7 | Responsive mobile UI with loading, empty and error states; accessible | ⬜ | Playwright + axe |
 | G1 | 2 server instances via Redis pub/sub | ⬜ | Two-instance test |
-| G2 | AI innings summary with 3 highlights | ⬜ | Schema + number check |
+| G2 | AI innings summary with 3 highlights | 🚧 built; eval pending | Schema + number check |
 | Bonus | Wicket push, offline scorecard, voice Ask | ⬜ | Demo steps below |
 
 ---
@@ -536,6 +536,7 @@ Results are only ever copied from real runs. A _TBD_ is better than an estimate.
 
 | Date | Change |
 |---|---|
+| 22 Dec 2026 | Innings summary: after each innings the leader writes a summary and three highlights from the innings' facts (Claude when it passes the verifier, otherwise a template), stores it once, broadcasts `innings_summary`, and serves it at `GET /api/matches/:id/summary` |
 | 22 Dec 2026 | Ask the match: `POST /api/matches/:id/ask` plans with 13 read-only tools over one snapshot, words the answer from those facts only, and falls back to a template or a refusal |
 | 22 Dec 2026 | Claude moderation in chat after the local filter: a block is a 422 with its category; a slow verdict publishes now and a background re-check can remove the message later (`chat_removed`) |
 | 22 Dec 2026 | Commentary for every ball, written off the ball's path: Claude while fans are watching and the budget allows, checked by the verifier, otherwise a template; sent as `commentary` messages and shown in the feed |
