@@ -110,6 +110,22 @@ export interface StateMessage {
   atSeq: number;
 }
 
+/** One fan's prediction settled (API §5.3); sent only to that fan's signed-in sockets. */
+export interface PredictionResultMessage {
+  type: 'prediction_result';
+  matchId: string;
+  game: number;
+  innings: Innings;
+  over: number;
+  bucket: Bucket;
+  status: 'scored' | 'void';
+  /** null when void. */
+  points: 0 | 3 | 10 | null;
+  actualRuns: number | null;
+  actualBucket: Bucket | null;
+  atSeq: number;
+}
+
 export interface SnapshotMessage {
   type: 'snapshot';
   matchId: string;
@@ -134,4 +150,4 @@ export type MatchMessage =
   | StateMessage;
 
 /** Everything a fan's socket can receive so far. Later tasks add commentary, chat and more. */
-export type ServerMessage = MatchMessage | SnapshotMessage | PongMessage;
+export type ServerMessage = MatchMessage | PredictionResultMessage | SnapshotMessage | PongMessage;

@@ -153,6 +153,29 @@ describe('MatchFeed', () => {
     expect(t.got.events).toEqual(['state@11']);
   });
 
+  it('a personal prediction result also waits for the ball that settled it', () => {
+    const t = setup();
+    t.feed.start();
+    t.last().open();
+    t.snapshot(10);
+    t.last().send({
+      type: 'prediction_result',
+      matchId: 'demo',
+      game: 1,
+      innings: 1,
+      over: 1,
+      bucket: '6-10',
+      status: 'scored',
+      points: 10,
+      actualRuns: 7,
+      actualBucket: '6-10',
+      atSeq: 11,
+    });
+    expect(t.got.events).toEqual([]);
+    t.last().send(ball(11));
+    expect(t.got.events).toEqual(['prediction_result@11']);
+  });
+
   it('reconnects with since=lastSeq after backoff and reports how many balls it caught up', async () => {
     const t = setup();
     t.feed.start();

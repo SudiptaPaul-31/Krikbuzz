@@ -210,6 +210,51 @@ describe.skipIf(!hasTestDatabase)(`WebSocket hub (${SKIP_REASON})`, () => {
     expect(anon.messages).toHaveLength(0);
   });
 
+  it('a results bundle on the bus reaches each predictor alone, without any user id', async () => {
+    const s = await serve();
+    const me = connect(s.url(`matchId=demo&since=999999&token=${h.token}`));
+    const meBallsOnly = connect(s.url(`matchId=demo&since=999999&types=ball&token=${h.token}`));
+    const anon = connect(s.url('matchId=demo&since=999999'));
+    await new Promise((r) => setTimeout(r, 150));
+    const userId = (await h.services.auth.resolve(`Bearer ${h.token}`))!.id;
+    const result = (who: string, over: number) => ({
+      userId: who,
+      game: 1,
+      innings: 1 as const,
+      over,
+      bucket: '6-10' as const,
+      status: 'scored' as const,
+      points: 10 as const,
+      actualRuns: 7,
+      actualBucket: '6-10' as const,
+    });
+    s.bus.publish('demo', {
+      type: 'prediction_results',
+      matchId: 'demo',
+      results: [result('01940f6e-0000-7000-8000-00000000beef', 3), result(userId, 4)],
+      atSeq: 24,
+    });
+    await me.waitFor((m) => m.type === 'prediction_result');
+    expect(me.messages.find((m) => m.type === 'prediction_result')).toEqual({
+      type: 'prediction_result',
+      matchId: 'demo',
+      game: 1,
+      innings: 1,
+      over: 4,
+      bucket: '6-10',
+      status: 'scored',
+      points: 10,
+      actualRuns: 7,
+      actualBucket: '6-10',
+      atSeq: 24,
+    });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(me.messages.filter((m) => m.type === 'prediction_result')).toHaveLength(1);
+    expect(me.messages.some((m) => m.type === 'prediction_results')).toBe(false);
+    expect(anon.messages).toHaveLength(0);
+    expect(meBallsOnly.messages).toHaveLength(0);
+  });
+
   it('heartbeat: a client that never answers pings is terminated', async () => {
     const s = await serve({ hub: { heartbeatMs: 100 } });
     const c = connect(s.url('matchId=demo&since=999999'), { autoPong: false });

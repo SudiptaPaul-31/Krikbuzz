@@ -6,14 +6,15 @@ import {
   WS_CLOSE,
   type BallMessage,
   type MatchMessage,
+  type PredictionResultMessage,
   type ServerMessage,
   type SnapshotMessage,
 } from '@krikbuzz/shared';
 
 export type ConnectionStatus = 'connecting' | 'replaying' | 'live' | 'reconnecting' | 'offline';
 
-/** A match event other than a ball (over end, state, innings end …). */
-export type MatchEvent = Exclude<MatchMessage, BallMessage>;
+/** A match event other than a ball (over end, state, innings end …), or this fan's own result. */
+export type MatchEvent = Exclude<MatchMessage, BallMessage> | PredictionResultMessage;
 
 export interface FeedHandlers {
   onSnapshot(snapshot: SnapshotMessage): void;

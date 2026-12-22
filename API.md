@@ -843,7 +843,8 @@ When the first delivery of over N is committed: `locked` for over N, then `open`
 { "type": "prediction_result", "matchId": "demo", "game": 37, "innings": 2, "over": 4, "bucket": "6-10", "status": "scored", "points": 10, "actualRuns": 8, "actualBucket": "6-10", "atSeq": 1851 }
 ```
 
-`status: "void"` has `points: null` and the runs fields `null`.
+`status: "void"` has `points: null` and the runs fields `null`. A void is sent when the innings ends
+before the over does, and when an admin resets the game. Not sent on `types=ball` connections.
 
 **`leaderboard`**
 

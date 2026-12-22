@@ -551,7 +551,7 @@ over ends (PRD M4, §9; DATABASE §5.1 step 6, §5.3; API §4.4, §5.3).
    ```
    `status` in responses: `open` rows whose over has a ball are returned as `locked`.
 4. **Scoring and voids:** already inside the ball writer (F3 step 3). Its returned `scored` rows drive step 5 and the leaderboard (F8).
-5. **Events** (published after commit by the simulator's `afterCommit`): on the first delivery of over N → `prediction_window` `locked` N then `open` N+1; on `over_end` → `over_end` with runs and bucket; per scored user → `prediction_result` via the hub's user map.
+5. **Events** (published after commit by the simulator's `afterCommit`): on the first delivery of over N → `prediction_window` `locked` N then `open` N+1; on `over_end` → `over_end` with runs and bucket; per scored user → `prediction_result` via the hub's user map. As built: one bus-only `prediction_results` bundle per ball (scored and voided rows, voids from an admin reset too), split by each hub (ARCHITECTURE §7).
 6. **Routes:** `POST /api/matches/:id/predictions` (auth, 30/min/user) → 201; `GET …/predictions/me?scope` → 200.
 
 ### Build steps — web

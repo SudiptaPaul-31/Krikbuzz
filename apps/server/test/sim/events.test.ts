@@ -4,7 +4,7 @@ import { applyBall, type Delivery, type InningsState } from '@krikbuzz/shared';
 import { describe, expect, it } from 'vitest';
 import { KOLKATA, MUMBAI } from '../../src/db/seed-data.js';
 import type { BallRow } from '../../src/modules/balls/mapper.js';
-import { isMatchMessage, type MatchMessage } from '../../src/realtime/messages.js';
+import { isBusMessage, type BusMessage } from '../../src/realtime/messages.js';
 import type { ResetGameResult, WriteBallResult } from '../../src/sim/ball-writer.js';
 import { ballMessages, resetMessages, stateMessage } from '../../src/sim/events.js';
 import { createRoster } from '../../src/sim/roster.js';
@@ -68,12 +68,12 @@ function bowl(deliveries: Delivery[]) {
       });
     }
     state = next;
-    const result: WriteBallResult = { ball: row, events, scored: [], voided: 0, next };
+    const result: WriteBallResult = { ball: row, events, scored: [], voided: [], next };
     return ballMessages('demo', roster, result, 1_766_314_321_123);
   });
 }
 
-const kinds = (msgs: MatchMessage[]) =>
+const kinds = (msgs: BusMessage[]) =>
   msgs.map((m) => (m.type === 'prediction_window' ? `window:${m.over}:${m.status}` : m.type));
 
 describe('ballMessages', () => {
@@ -157,9 +157,9 @@ describe('resetMessages', () => {
       game: 5,
       battingTeam: 'MUM',
       bowlingTeam: 'KOL',
-      voided: 2,
+      voided: [],
       atSeq: 812,
-    } as ResetGameResult;
+    } as unknown as ResetGameResult;
     expect(resetMessages('demo', roster, result)).toEqual([
       {
         type: 'game_start',
@@ -190,7 +190,114 @@ describe('stateMessage', () => {
     };
     const msg = stateMessage('demo', state);
     expect(msg).toEqual({ type: 'state', matchId: 'demo', state, atSeq: 1842 });
-    expect(isMatchMessage(JSON.parse(JSON.stringify(msg)), 'demo')).toBe(true);
-    expect(isMatchMessage(msg, 'other')).toBe(false);
+    expect(isBusMessage(JSON.parse(JSON.stringify(msg)), 'demo')).toBe(true);
+    expect(isBusMessage(msg, 'other')).toBe(false);
+  });
+});
+
+describe('prediction results', () => {
+  const base = (over: number, legal: number) =>
+    ({
+      ball: {
+        seq: 77,
+        gameNo: 4,
+        innings: 2,
+        over,
+        legalInOver: legal,
+        deliveryInOver: legal,
+        battingTeamId: 'MUM',
+        strikerId: 'p1',
+        nonStrikerId: 'p2',
+        bowlerId: 'q3',
+        runsBat: 1,
+        extraType: 'none',
+        extraRuns: 0,
+        isLegal: true,
+        wicketKind: null,
+        dismissedId: null,
+        fielderId: null,
+        score: { runs: 50, wickets: 2, overs: '5.0', runRate: 10, target: 180 },
+        commentary: null,
+      },
+      events: [],
+      next: { oversPerInnings: 20 },
+    }) as unknown as WriteBallResult;
+
+  it('no settled prediction → no results bundle', () => {
+    const out = ballMessages('demo', roster, { ...base(5, 3), scored: [], voided: [] }, 1);
+    expect(out.some((m) => m.type === 'prediction_results')).toBe(false);
+  });
+
+  it('scored and voided predictions travel last, in one bundle, with the API result shape', () => {
+    const out = ballMessages(
+      'demo',
+      roster,
+      {
+        ...base(5, 6),
+        scored: [
+          { userId: 'u1', bucket: '6-10', points: 10, actualRuns: 8 },
+          { userId: 'u2', bucket: '11+', points: 3, actualRuns: 8 },
+        ],
+        voided: [{ userId: 'u3', game: 4, innings: 2, over: 9, bucket: '0-5' }],
+      },
+      1,
+    );
+    const last = out.at(-1)!;
+    expect(last).toEqual({
+      type: 'prediction_results',
+      matchId: 'demo',
+      atSeq: 77,
+      results: [
+        {
+          userId: 'u1',
+          game: 4,
+          innings: 2,
+          over: 5,
+          bucket: '6-10',
+          status: 'scored',
+          points: 10,
+          actualRuns: 8,
+          actualBucket: '6-10',
+        },
+        {
+          userId: 'u2',
+          game: 4,
+          innings: 2,
+          over: 5,
+          bucket: '11+',
+          status: 'scored',
+          points: 3,
+          actualRuns: 8,
+          actualBucket: '6-10',
+        },
+        {
+          userId: 'u3',
+          game: 4,
+          innings: 2,
+          over: 9,
+          bucket: '0-5',
+          status: 'void',
+          points: null,
+          actualRuns: null,
+          actualBucket: null,
+        },
+      ],
+    });
+    expect(isBusMessage(JSON.parse(JSON.stringify(last)), 'demo')).toBe(true);
+  });
+
+  it('an admin reset tells each voided predictor', () => {
+    const out = resetMessages('demo', roster, {
+      game: 5,
+      battingTeam: 'MUM',
+      bowlingTeam: 'KOL',
+      voided: [{ userId: 'u9', game: 4, innings: 1, over: 3, bucket: '6-10' }],
+      atSeq: 812,
+    } as unknown as ResetGameResult);
+    expect(out.map((m) => m.type)).toEqual(['game_start', 'prediction_results']);
+    expect(out[1]).toMatchObject({
+      atSeq: 812,
+      results: [{ userId: 'u9', game: 4, innings: 1, over: 3, status: 'void', points: null }],
+    });
   });
 });

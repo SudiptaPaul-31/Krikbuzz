@@ -2,14 +2,20 @@
 // match's sockets (stringified once), and connects new sockets subscribe-then-replay so a
 // reconnecting fan misses nothing. Balls are never lost on the bus either: a gap in `seq` is
 // filled from Postgres before the newer ball, and while the bus is down the hub polls Postgres.
-import { PAGE_LIMITS, WS_CLOSE, WS_HEARTBEAT_MS, WsPing } from '@krikbuzz/shared';
+import {
+  PAGE_LIMITS,
+  WS_CLOSE,
+  WS_HEARTBEAT_MS,
+  WsPing,
+  type PredictionResultMessage,
+} from '@krikbuzz/shared';
 import type { WebSocket } from 'ws';
 import type { TimedBall } from '../modules/balls/service.js';
 import type { MatchState } from '../modules/matches/service.js';
 import type { Logger } from '../observability/logger.js';
 import type { Bus } from './bus.js';
 import { Connection, type ConnectionOptions, type Outgoing } from './connection.js';
-import type { MatchMessage } from './messages.js';
+import type { BusMessage, PredictionResultsMessage } from './messages.js';
 
 export interface HubDeps {
   logger: Logger;
@@ -78,7 +84,31 @@ export function createHub(deps: HubDeps) {
     }
   }
 
-  async function onBusMessage(matchId: string, msg: MatchMessage): Promise<void> {
+  /** Each user's own result, to that user's sockets on this instance (none elsewhere). */
+  function sendResults(msg: PredictionResultsMessage): void {
+    for (const { userId, ...result } of msg.results) {
+      const personal: PredictionResultMessage = {
+        type: 'prediction_result',
+        matchId: msg.matchId,
+        ...result,
+        atSeq: msg.atSeq,
+      };
+      sendToUser(userId, personal);
+    }
+  }
+
+  function sendToUser(userId: string, msg: Outgoing): void {
+    const conns = byUser.get(userId);
+    if (!conns) return;
+    const raw = JSON.stringify(msg);
+    for (const conn of conns) conn.deliver(msg, raw);
+  }
+
+  async function onBusMessage(matchId: string, msg: BusMessage): Promise<void> {
+    if (msg.type === 'prediction_results') {
+      sendResults(msg);
+      return;
+    }
     if (msg.type !== 'ball') {
       fanOut(matchId, msg);
       return;
@@ -220,12 +250,7 @@ export function createHub(deps: HubDeps) {
     },
 
     /** A personal message (e.g. `prediction_result`) to every socket of one signed-in user. */
-    sendToUser(userId: string, msg: Outgoing): void {
-      const conns = byUser.get(userId);
-      if (!conns) return;
-      const raw = JSON.stringify(msg);
-      for (const conn of conns) conn.deliver(msg, raw);
-    },
+    sendToUser,
 
     /** Open sockets on this instance (for /api/health/details). */
     get size(): number {

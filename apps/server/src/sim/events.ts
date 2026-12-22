@@ -1,10 +1,27 @@
 // Turns a committed ball (or an admin reset) into the messages fans receive (API.md §5.3), in the
 // order they must arrive: the ball, then the prediction window it moves, then over, innings and
-// game changes. Pure: the caller publishes the result after the transaction has committed.
-import { bucketOf, type Innings, type MatchState, type StateMessage } from '@krikbuzz/shared';
+// game changes, then the settled predictions. Pure: the caller publishes the result after the
+// transaction has committed.
+import {
+  bucketOf,
+  type Bucket,
+  type Innings,
+  type MatchState,
+  type StateMessage,
+} from '@krikbuzz/shared';
 import { toWireBall, type PlayerLookup } from '../modules/balls/mapper.js';
-import type { MatchMessage, TeamRef } from '../realtime/messages.js';
-import type { ResetGameResult, WriteBallResult } from './ball-writer.js';
+import type {
+  BusMessage,
+  MatchMessage,
+  PredictionResultsMessage,
+  TeamRef,
+} from '../realtime/messages.js';
+import type {
+  ResetGameResult,
+  ScoredPrediction,
+  VoidedPrediction,
+  WriteBallResult,
+} from './ball-writer.js';
 import type { Roster } from './roster.js';
 
 function teamRef(roster: Roster, id: string): TeamRef {
@@ -26,12 +43,12 @@ export function ballMessages(
   result: WriteBallResult,
   /** Publish time, stamped on the ball as `ts` (API §3.4). */
   now: number,
-): MatchMessage[] {
+): BusMessage[] {
   const { ball: row, events, next } = result;
   const atSeq = row.seq;
   const game = row.gameNo;
   const innings = row.innings as Innings;
-  const out: MatchMessage[] = [{ ...toWireBall(row, playerRefs(roster)), ts: now }];
+  const out: BusMessage[] = [{ ...toWireBall(row, playerRefs(roster)), ts: now }];
 
   // The first delivery of over N locks predictions on N and opens N+1 (API §5.3), unless N is
   // the innings' last over. The snapshot after the ball still has this innings unless it ended.
@@ -90,17 +107,72 @@ export function ballMessages(
         break;
     }
   }
+  const settled = results(
+    matchId,
+    { game, innings, over: row.over },
+    result.scored,
+    result.voided,
+    atSeq,
+  );
+  if (settled) out.push(settled);
   return out;
+}
+
+/** The per-user results bundle, or null when nobody's prediction settled on this ball. */
+function results(
+  matchId: string,
+  scoredOver: { game: number; innings: Innings; over: number },
+  scored: ScoredPrediction[],
+  voided: VoidedPrediction[],
+  atSeq: number,
+): PredictionResultsMessage | null {
+  if (scored.length === 0 && voided.length === 0) return null;
+  return {
+    type: 'prediction_results',
+    matchId,
+    results: [
+      ...scored.map((s) => ({
+        userId: s.userId,
+        ...scoredOver,
+        bucket: s.bucket,
+        status: 'scored' as const,
+        points: s.points as 0 | 3 | 10,
+        actualRuns: s.actualRuns,
+        actualBucket: bucketOf(s.actualRuns) as Bucket | null,
+      })),
+      ...voided.map((v) => ({
+        userId: v.userId,
+        game: v.game,
+        innings: v.innings,
+        over: v.over,
+        bucket: v.bucket,
+        status: 'void' as const,
+        points: null,
+        actualRuns: null,
+        actualBucket: null,
+      })),
+    ],
+    atSeq,
+  };
 }
 
 export function resetMessages(
   matchId: string,
   roster: Roster,
   result: ResetGameResult,
-): MatchMessage[] {
-  return [
+): BusMessage[] {
+  const out: BusMessage[] = [
     gameStart(matchId, roster, result.game, result.battingTeam, result.bowlingTeam, result.atSeq),
   ];
+  const settled = results(
+    matchId,
+    { game: 0, innings: 1, over: 0 },
+    [],
+    result.voided,
+    result.atSeq,
+  );
+  if (settled) out.push(settled);
+  return out;
 }
 
 function gameStart(

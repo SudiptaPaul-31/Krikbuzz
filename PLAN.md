@@ -265,10 +265,11 @@ Run at the end of each day against the **live URL**. A failed gate is fixed befo
 - **Commit:** `feat(predictions): add race-safe prediction insert and my predictions`
 - **Notes:** `modules/predictions` (repo → service → routes); body and query schemas in `packages/shared/src/schemas/predictions.ts`. The over limit comes from the match (400 with `fields.over`); unknown match → 404 before the insert. `locked` is derived from `match_state`: an open row whose over has a delivery, or whose innings or game is already over. DATABASE §5.3's test description assumed `created_at` marks the commit; it marks the transaction start, so the tests check the lock order directly: inserts blocked behind a held `FOR UPDATE` all fail once it commits, a ball waits behind a held `FOR SHARE`, and 3 rounds of 50 inserts racing a real first ball each return 201 or `OVER_LOCKED` with exactly the 201s stored. Removing `FOR SHARE` makes the blocking test fail. EXPLAIN test: `/me` uses `predictions_one_per_over_key` with 50,000 rows loaded.
 
-#### [ ] 2.2 Prediction events
+#### [x] 2.2 Prediction events
 - **Implements:** API §5.3 (`prediction_window`, `over_end`, `prediction_result`).
 - **Steps:** writer emits `locked` / `open` windows on an over's first delivery, `over_end` with runs and bucket; hub sends `prediction_result` to token-holding sockets of scored users.
 - **Commit:** `feat(predictions): broadcast windows, over ends and personal results`
+- **Notes:** `prediction_window` and `over_end` already went out from 1.6. New here: the ball writer and admin reset return each settled prediction (scored with bucket, voided with its over), `sim/events.ts` turns them into one bus-only `prediction_results` bundle published after the ball's other messages, and each hub sends every signed-in user only their own `prediction_result` (no user ids on the wire). Wire type `PredictionResultMessage` in `packages/shared/src/wire.ts`; the browser feed holds it until its ball like other events (shown in 2.6). Tests: bundle shape and order, reset voids, writer returns exactly the voided rows, hub delivers to the right user only (not anonymous or `types=ball` sockets).
 
 #### [ ] 2.3 Leaderboard
 - **Implements:** ARCHITECTURE §9; DATABASE §5.4, §7; API §4.5.

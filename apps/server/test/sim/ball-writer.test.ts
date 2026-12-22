@@ -14,7 +14,12 @@ import { createDatabase, type Database } from '../../src/db/client.js';
 import { DEMO_MATCH, KOLKATA, MUMBAI } from '../../src/db/seed-data.js';
 import { toWireBall, type BallRow } from '../../src/modules/balls/mapper.js';
 import { release } from '../../src/release.js';
-import { NotLeaderError, writeBall, type Decide } from '../../src/sim/ball-writer.js';
+import {
+  NotLeaderError,
+  writeBall,
+  type Decide,
+  type VoidedPrediction,
+} from '../../src/sim/ball-writer.js';
 import { nextDelivery, Rng } from '../../src/sim/outcome-model.js';
 import { createRoster } from '../../src/sim/roster.js';
 import {
@@ -159,6 +164,8 @@ describe.skipIf(!hasTestDatabase)(`ball writer (${SKIP_REASON})`, () => {
     expect(second.ball.seq).toBe(2);
   });
 
+  const voidedReturned: VoidedPrediction[] = [];
+
   it('bowls 3 full games: contiguous seqs, snapshot equals the ledger, games roll over', async () => {
     const gameEnds: number[] = [];
     let expectedSeq = 3;
@@ -166,6 +173,7 @@ describe.skipIf(!hasTestDatabase)(`ball writer (${SKIP_REASON})`, () => {
     for (let n = 0; ; n++) {
       const r = await writeBall(database.db, { matchId: MATCH, epoch, roster, decide });
       expect(r.ball.seq).toBe(expectedSeq++);
+      voidedReturned.push(...r.voided);
       if (r.ball.gameNo === 1 && r.ball.innings === 1 && r.ball.over === 0 && r.scored.length) {
         overZeroScored = true;
         const runs = await one<{ runs: number }>(
@@ -173,7 +181,12 @@ describe.skipIf(!hasTestDatabase)(`ball writer (${SKIP_REASON})`, () => {
             WHERE game_no = 1 AND innings = 1 AND over = 0`,
         );
         expect(r.scored).toEqual([
-          { userId: USER, points: pointsFor('0-5', bucketOf(runs.runs)), actualRuns: runs.runs },
+          {
+            userId: USER,
+            bucket: '0-5',
+            points: pointsFor('0-5', bucketOf(runs.runs)),
+            actualRuns: runs.runs,
+          },
         ]);
       }
       if (r.events.some((e) => e.type === 'game_end')) {
@@ -251,6 +264,16 @@ describe.skipIf(!hasTestDatabase)(`ball writer (${SKIP_REASON})`, () => {
       }
     }
     expect(rows.find((r) => r.over === 25)?.status).toBe('void');
+    // The writer returned exactly the rows it voided, for the personal results.
+    expect(voidedReturned.map((v) => [v.over, v.bucket]).sort()).toEqual(
+      rows
+        .filter((r) => r.status === 'void')
+        .map((r) => [r.over, r.bucket])
+        .sort(),
+    );
+    expect(voidedReturned.every((v) => v.userId === USER && v.game === 1 && v.innings === 1)).toBe(
+      true,
+    );
   });
 
   it('maps stored rows to the API ball shape', async () => {

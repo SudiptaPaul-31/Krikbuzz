@@ -32,7 +32,7 @@ function fakeWriter(now: () => number) {
       ball: { seq },
       events: [],
       scored: [],
-      voided: 0,
+      voided: [],
       next: state(),
     } as unknown as WriteBallResult;
   });
@@ -45,13 +45,15 @@ function fakeWriter(now: () => number) {
   };
 }
 
+const VOIDED = { userId: 'u1', game: 1, innings: 1 as const, over: 7, bucket: '0-5' as const };
+
 function make(overrides: Partial<SimulatorDeps> = {}) {
   const writer = fakeWriter(() => Date.now());
   const reset = vi.fn(async (): Promise<ResetGameResult> => ({
     game: 2,
     battingTeam: 'MUM',
     bowlingTeam: 'KOL',
-    voided: 3,
+    voided: [VOIDED, VOIDED, VOIDED],
     next: state(),
     atSeq: 100,
   }));
@@ -230,7 +232,9 @@ describe('admin commands', () => {
     await sim.apply({ action: 'force', runs: 4 });
     await sim.apply({ action: 'reset' });
     expect(reset).toHaveBeenCalledWith(5);
-    expect(onReset).toHaveBeenCalledWith(expect.objectContaining({ game: 2, voided: 3 }));
+    expect(onReset).toHaveBeenCalledWith(
+      expect.objectContaining({ game: 2, voided: [VOIDED, VOIDED, VOIDED] }),
+    );
     await vi.advanceTimersByTimeAsync(2_500);
     expect(writer.calls[0]!.delivery).not.toEqual(forcedDelivery(state(), { runs: 4 }));
   });

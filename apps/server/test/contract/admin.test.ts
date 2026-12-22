@@ -10,7 +10,7 @@ import { SimulatorUnavailableError } from '../../src/modules/admin/port.js';
 import { createMemoryRateLimiter } from '../../src/redis/rate-limit.js';
 import { release } from '../../src/release.js';
 import { createInProcessBus } from '../../src/realtime/bus.js';
-import type { MatchMessage } from '../../src/realtime/messages.js';
+import type { BusMessage } from '../../src/realtime/messages.js';
 import { resetGame, writeBall } from '../../src/sim/ball-writer.js';
 import { ballMessages, resetMessages } from '../../src/sim/events.js';
 import { createSimControl } from '../../src/sim/control.js';
@@ -35,7 +35,7 @@ describe.skipIf(!hasTestDatabase)(`simulate route (${SKIP_REASON})`, () => {
   let fan = '';
   let ip = 0;
   /** Bus traffic, with whether each ball was already committed when its message arrived. */
-  const published: Array<{ msg: MatchMessage; committed: Promise<boolean> | undefined }> = [];
+  const published: Array<{ msg: BusMessage; committed: Promise<boolean> | undefined }> = [];
 
   const one = async <T>(text: string): Promise<T> => (await t.migrate.query(text)).rows[0] as T;
   const simulate = (body: unknown, token = admin, match = 'demo') =>

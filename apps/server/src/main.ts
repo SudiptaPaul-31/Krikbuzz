@@ -88,7 +88,7 @@ async function main(): Promise<void> {
       stateRef.publish?.();
     },
     onReset: (r) => {
-      logger.info({ game: r.game, voided: r.voided }, 'game reset by admin');
+      logger.info({ game: r.game, voided: r.voided.length }, 'game reset by admin');
       for (const msg of resetMessages(matchId, roster, r)) bus.publish(matchId, msg);
       stateRef.publish?.();
     },

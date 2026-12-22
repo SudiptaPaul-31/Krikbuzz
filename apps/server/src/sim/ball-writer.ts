@@ -5,8 +5,10 @@
 import {
   applyBall,
   CRICKET,
+  type Bucket,
   type Delivery,
   type EngineEvent,
+  type Innings,
   type InningsState,
 } from '@krikbuzz/shared';
 import { and, eq, sql } from 'drizzle-orm';
@@ -49,9 +51,35 @@ export interface WriteBallInput {
 
 export interface ScoredPrediction {
   userId: string;
+  bucket: Bucket;
   points: number;
   actualRuns: number;
 }
+
+/** An open prediction voided because its innings or game ended before its over did. */
+export interface VoidedPrediction {
+  userId: string;
+  game: number;
+  innings: Innings;
+  over: number;
+  bucket: Bucket;
+}
+
+type VoidedRow = {
+  user_id: string;
+  game_no: number;
+  innings: number;
+  over: number;
+  bucket: string;
+};
+
+const toVoided = (r: VoidedRow): VoidedPrediction => ({
+  userId: r.user_id,
+  game: r.game_no,
+  innings: r.innings as Innings,
+  over: r.over,
+  bucket: r.bucket as Bucket,
+});
 
 export interface WriteBallResult {
   ball: BallRow;
@@ -59,7 +87,7 @@ export interface WriteBallResult {
   /** Predictions settled by an over that ended on this ball (feeds the leaderboard). */
   scored: ScoredPrediction[];
   /** Open predictions voided because the innings ended. */
-  voided: number;
+  voided: VoidedPrediction[];
   /** The snapshot after this ball: the next innings or game if this ball ended one. */
   next: InningsState;
 }
@@ -182,7 +210,12 @@ export async function writeBall(db: Db, input: WriteBallInput): Promise<WriteBal
     // 6a. This ball completed an over: score it (before 6b, so a last over is scored, not voided).
     let scored: ScoredPrediction[] = [];
     if (events.some((e) => e.type === 'over_end')) {
-      const settled = await tx.execute<{ user_id: string; points: number; runs: number }>(sql`
+      const settled = await tx.execute<{
+        user_id: string;
+        bucket: string;
+        points: number;
+        runs: number;
+      }>(sql`
         WITH o AS (
           SELECT COALESCE(sum(total_runs), 0)::int AS runs
             FROM balls
@@ -198,22 +231,24 @@ export async function writeBall(db: Db, input: WriteBallInput): Promise<WriteBal
          WHERE p.match_id = ${matchId} AND p.game_no = ${ball.game}
            AND p.innings = ${ball.innings} AND p.over = ${ball.over}
            AND p.status = 'open'
-        RETURNING p.user_id, p.points, o.runs`);
+        RETURNING p.user_id, p.bucket, p.points, o.runs`);
       scored = settled.rows.map((r) => ({
         userId: r.user_id,
+        bucket: r.bucket as Bucket,
         points: Number(r.points),
         actualRuns: Number(r.runs),
       }));
     }
 
     // 6b. The innings ended: void everything still open in it.
-    let voided = 0;
+    let voided: VoidedPrediction[] = [];
     if (inningsEnd) {
-      const res = await tx.execute(sql`
+      const res = await tx.execute<VoidedRow>(sql`
         UPDATE predictions SET status = 'void', resolved_at = now()
          WHERE match_id = ${matchId} AND game_no = ${ball.game}
-           AND innings = ${ball.innings} AND status = 'open'`);
-      voided = res.rowCount ?? 0;
+           AND innings = ${ball.innings} AND status = 'open'
+        RETURNING user_id, game_no, innings, over, bucket`);
+      voided = res.rows.map(toVoided);
     }
 
     // 6c. The game ended: start the next loop. `seq` keeps counting.
@@ -296,7 +331,7 @@ export interface ResetGameResult {
   battingTeam: string;
   bowlingTeam: string;
   /** Open predictions of the abandoned game that were voided. */
-  voided: number;
+  voided: VoidedPrediction[];
   next: InningsState;
   /** The last ball bowled before the reset, which `game_start` follows (API §5.3). */
   atSeq: number;
@@ -328,9 +363,10 @@ export async function resetGame(
       throw new LedgerError(`Game ${row.game_no} in match_state, ${head.game_no - 1} in matches.`);
     }
 
-    const voidedRes = await tx.execute(sql`
+    const voidedRes = await tx.execute<VoidedRow>(sql`
       UPDATE predictions SET status = 'void', resolved_at = now()
-       WHERE match_id = ${matchId} AND game_no = ${row.game_no} AND status = 'open'`);
+       WHERE match_id = ${matchId} AND game_no = ${row.game_no} AND status = 'open'
+      RETURNING user_id, game_no, innings, over, bucket`);
 
     const battingFirst = row.innings === 1 ? row.bowling_team_id : row.batting_team_id;
     const next = roster.startInnings({
@@ -364,7 +400,7 @@ export async function resetGame(
       game: next.game,
       battingTeam: next.battingTeam,
       bowlingTeam: next.bowlingTeam,
-      voided: voidedRes.rowCount ?? 0,
+      voided: voidedRes.rows.map(toVoided),
       next,
       atSeq: Number(row.last_seq),
     };

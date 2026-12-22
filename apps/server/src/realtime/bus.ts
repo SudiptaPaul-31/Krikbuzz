@@ -14,13 +14,13 @@ import { EventEmitter } from 'node:events';
 import type { Logger } from '../observability/logger.js';
 import { waitForRedis, type Redis } from '../redis/client.js';
 import { channels } from '../redis/keys.js';
-import { isMatchMessage, type MatchMessage } from './messages.js';
+import { isBusMessage, type BusMessage } from './messages.js';
 
-export type BusHandler = (matchId: string, message: MatchMessage) => void;
+export type BusHandler = (matchId: string, message: BusMessage) => void;
 
 export interface Bus {
   /** Queues a message for every subscriber, on every instance. Returns at once; never throws. */
-  publish(matchId: string, message: MatchMessage): void;
+  publish(matchId: string, message: BusMessage): void;
   /** Adds a handler for every match's messages. Returns a function that removes it. */
   subscribe(handler: BusHandler): () => void;
   /** False while messages may be lost (Redis down); hubs then read Postgres instead. */
@@ -33,7 +33,7 @@ export interface Bus {
 }
 
 /** Runs each handler on its own, so one that throws can't stop the others. */
-function deliver(handlers: Set<BusHandler>, log: Logger, matchId: string, msg: MatchMessage) {
+function deliver(handlers: Set<BusHandler>, log: Logger, matchId: string, msg: BusMessage) {
   for (const handler of handlers) {
     try {
       handler(matchId, msg);
@@ -47,7 +47,7 @@ export function createInProcessBus(deps: { logger: Logger }): Bus {
   const log = deps.logger.child({ component: 'bus', kind: 'in-process' });
   const handlers = new Set<BusHandler>();
   const emitter = new EventEmitter();
-  emitter.on('message', (matchId: string, msg: MatchMessage) => {
+  emitter.on('message', (matchId: string, msg: BusMessage) => {
     deliver(handlers, log, matchId, msg);
   });
   let closed = false;
@@ -105,7 +105,7 @@ export function createRedisBus(deps: {
       log.warn({ channel }, 'bus message is not JSON; ignored');
       return;
     }
-    if (!isMatchMessage(msg, matchId)) {
+    if (!isBusMessage(msg, matchId)) {
       log.warn({ channel }, 'unknown bus message; ignored');
       return;
     }

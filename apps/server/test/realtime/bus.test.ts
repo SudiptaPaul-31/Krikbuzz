@@ -2,7 +2,7 @@
 import { pino } from 'pino';
 import { afterAll, describe, expect, it } from 'vitest';
 import { createInProcessBus, createRedisBus, type Bus } from '../../src/realtime/bus.js';
-import type { BallMessage, MatchMessage } from '../../src/realtime/messages.js';
+import type { BallMessage, BusMessage, MatchMessage } from '../../src/realtime/messages.js';
 import { createRedis, waitForRedis, type Redis } from '../../src/redis/client.js';
 import { channels } from '../../src/redis/keys.js';
 import { requireInCi } from '../db/harness.js';
@@ -19,7 +19,7 @@ const ball = (matchId: string, seq: number) =>
  * matches: other test files share the Redis server and publish on their own channels.
  */
 function collector(bus: Bus, accept: (matchId: string) => boolean = () => true) {
-  const got: Array<[string, MatchMessage]> = [];
+  const got: Array<[string, BusMessage]> = [];
   let waiting: { n: number; resolve: () => void } | null = null;
   bus.subscribe((matchId, msg) => {
     if (!accept(matchId)) return;

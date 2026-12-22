@@ -536,6 +536,7 @@ Results are only ever copied from real runs. A _TBD_ is better than an estimate.
 
 | Date | Change |
 |---|---|
+| 22 Dec 2026 | Personal `prediction_result` over the WebSocket (scored at the over end, void when the innings ends first or the game is reset), only to that fan's signed-in sockets |
 | 22 Dec 2026 | Predictions: `POST /api/matches/:id/predictions` (over lock with `FOR SHARE`, 409 `OVER_LOCKED` / `PREDICTION_EXISTS`, 30/min per fan) and `GET …/predictions/me` with derived `locked` status |
 | 22 Dec 2026 | Live match page: scoreboard header (score, rates, batters, bowler, over strip), ball-by-ball feed with over-end rows, connection pill (Live / Reconnecting / Caught up N balls / Offline); browser feed client with backoff, `since` replay, dedupe and REST gap fill; leader publishes a `state` message after each ball |
 | 22 Dec 2026 | `pnpm load:ws`: WebSocket load and gap test with ping/pong clock offset, per-client gap and duplicate checks and staggered reconnects; first live run, 50 clients × 5 min, passed (0 missed, 0 duplicates, p99 278 ms) |
