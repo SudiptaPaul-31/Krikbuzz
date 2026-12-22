@@ -193,10 +193,11 @@ Run at the end of each day against the **live URL**. A failed gate is fixed befo
 - **Notes:** `applyBall(state, delivery, bowlerId)` takes the bowler from the simulator, so bowler rotation stays out of the rules engine; it rejects a bowler changing mid-over or bowling consecutive overs. The innings state also carries the batting order and the over in progress, so `over_end` reports the over's runs (extras included, as predictions count them) without re-reading balls. `game_end` carries the winner and margin. `buildScorecard(balls)` gives batting, bowling (maidens, economy), extras and fall of wickets. `pnpm --filter @krikbuzz/shared test` now fails below 100% coverage on `scoring/` and `predictions/`.
 - **Commit:** `feat(shared): add pure scoring engine with cricket edge-case tests`
 
-#### [ ] 1.2 Roster and outcome model
+#### [x] 1.2 Roster and outcome model
 - **Implements:** PRD §8 outcome table; ARCHITECTURE §8.2.
 - **Steps:** `sim/roster.ts` (in-memory players, bowler rotation from 5, never consecutive overs); `sim/outcome-model.ts` (seeded PRNG persisted as `rng_state`; PRD weights; last-over and high-required-rate adjustments; wickets only on legal deliveries).
 - **Tests:** same seed → same 500 deliveries; outcome frequencies over 100k draws within ±1% of the weights; no bowler bowls consecutive overs.
+- **Notes:** bowler rotation is over n → bowler n mod 5, which also keeps every bowler to the T20 limit of 4 overs. Boosts are ×1.5 (fours, sixes and wickets in the last over; wickets when the required rate is above 12). Simulated run outs fall to either batter, with or without a run completed. Every generated delivery is checked by the scoring engine in the tests.
 - **Commit:** `feat(sim): add seeded outcome model and bowler rotation`
 
 #### [ ] 1.3 Ball writer transaction

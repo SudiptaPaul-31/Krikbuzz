@@ -324,8 +324,8 @@ ARCHITECTURE §3.3, §7.1, §8; DATABASE §5.1).
 
 ### Build steps
 
-1. **Roster** (`sim/roster.ts`): load players once; `pickBowler(team, lastOverBowlerId)` from 5 bowlers, never the same as last over; `batterByOrder(team, n)`.
-2. **Outcome model** (`sim/outcome-model.ts`): `mulberry32`-style seeded PRNG whose state is a 32-bit integer stored in `match_state.rng_state`; `nextDelivery(state, rng)` using the PRD weights, raising boundary/wicket weights in the last over and wicket weight when the required rate is above 12. Wickets only on legal deliveries.
+1. **Roster** (`sim/roster.ts`): `createRoster([teamA, teamB])` checks 11 players, 5 bowlers and one keeper per team, then serves `battingOrder`, `bowlers`, `player` and `startInnings`. `bowlerFor(state)` keeps the bowler mid-over and gives over n to bowler n mod 5, so in 20 overs each bowls exactly 4 and nobody bowls two in a row.
+2. **Outcome model** (`sim/outcome-model.ts`): `Rng`, a mulberry32 PRNG whose whole state is a 32-bit integer stored in `match_state.rng_state` (`new Rng(rng.state)` continues the same sequence); `nextDelivery(state, rng, roster)` using the PRD weights, with fours, sixes and wickets ×1.5 in the last over and wickets ×1.5 when the required rate is above 12. Wickets (caught 45%, bowled 25%, lbw 15%, run out 15%) only on legal deliveries.
 3. **Ball writer** (`sim/ball-writer.ts`): one transaction exactly as DATABASE §5.1.
    ```ts
    export async function writeBall(db: Db, matchId: string, epoch: bigint, delivery: Delivery) {
