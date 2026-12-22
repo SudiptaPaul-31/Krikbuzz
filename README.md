@@ -91,7 +91,7 @@ Updated as work lands. ✅ done · 🚧 in progress · ⬜ not started. Task-lev
 |---|---|---|
 | Mon 21 Dec | Design docs: PRD, DESIGN, ARCHITECTURE, DATABASE, API, AGENTS, README, PLAN | ✅ |
 | Mon 21 Dec | Repo, monorepo, CI; Postgres + Redis; schema; health, signup, login; first deploy | ✅ live on Railway, Day 1 gate passed on the public URL |
-| Tue 22 Dec | Scoring engine, simulator, `/balls`, WebSocket with replay, 50-client load test | 🚧 the live match bowls itself and streams over the WebSocket at `/ws` with gap-free replay; REST `/api/matches` and `/balls`; realtime suite covers ordering, reconnects, the replay race (×20) and two instances; next: the 50-client load test |
+| Tue 22 Dec | Scoring engine, simulator, `/balls`, WebSocket with replay, 50-client load test | ✅ the live match bowls itself and streams over `/ws` with gap-free replay; REST `/api/matches` and `/balls`; realtime suite (ordering, reconnects, replay race ×20, two instances); 50 clients × 5 min on the live site: 0 missed, 0 duplicates, p99 278 ms |
 | Wed 23 Dec | Predictions + leaderboard; chat with rate limit and moderation | ⬜ |
 | Thu 24 Dec | Claude gateway, commentary, Ask the match, innings summary | ⬜ |
 | Fri 25 Dec | Full mobile UI, accessibility pass, 2 instances with Redis | ⬜ |
@@ -381,7 +381,7 @@ Filled in from real runs; never estimated.
 
 | Clients | p50 | p95 | p99 | Missed | Duplicates | Client machine / region |
 |---|---|---|---|---|---|---|
-| 50 | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ |
+| 50 | 41 ms | 140 ms | 278 ms | 0 | 0 | Apple M5 MacBook in India (Asia/Kolkata); app on Railway Singapore; 22 Dec 2026, 5 min, 6,050 ball messages, 249 forced reconnects |
 | 500 | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ |
 | 1,000 | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ |
 
@@ -536,6 +536,7 @@ Results are only ever copied from real runs. A _TBD_ is better than an estimate.
 
 | Date | Change |
 |---|---|
+| 22 Dec 2026 | `pnpm load:ws`: WebSocket load and gap test with ping/pong clock offset, per-client gap and duplicate checks and staggered reconnects; first live run, 50 clients × 5 min, passed (0 missed, 0 duplicates, p99 278 ms) |
 | 22 Dec 2026 | Realtime test suite: replay across page boundaries, reconnects with missed balls, the commit-during-replay race repeated 20 times, slow consumer 4008 on a real socket, and two instances over Redis with a fan moving between them |
 | 22 Dec 2026 | WebSocket hub at `/ws`: subscribe, then replay from `since` (or a snapshot), then flush only balls not yet sent; `types=ball`; ping/pong; 25 s heartbeat; 4400 / 4404 / 4008 / 1009 / 1001 close codes; per-IP cap and Origin check; bus gaps filled from Postgres, and Postgres polling while Redis is down |
 | 22 Dec 2026 | Matches and ball replay: `GET /api/matches`, `GET /api/matches/:id` (live state with batter and bowler figures, predictable overs) and `GET /api/matches/:id/balls?since&limit` (paged, contiguous, `nextSince`, `truncatedBefore`); pause and resume are now stored so every instance reports the same status |

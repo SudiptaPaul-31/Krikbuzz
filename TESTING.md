@@ -490,6 +490,11 @@ ARCHITECTURE §20 and AGENTS §12.
 pnpm load:ws -- --url wss://<live-domain>/ws --clients 50 --minutes 5 --reconnect-every 60 --out reports/load-50.md
 ```
 
+Options: `--url` (required), `--match` (default `demo`), `--clients` (50), `--minutes` (5),
+`--reconnect-every` seconds (60; 0 = off), `--ramp` clients per second (50), `--p99-bar` ms (300),
+`--where` (client location for the report; the time zone is recorded if omitted), `--out`.
+Exit code 1 when the bar is missed. It uses Node 22's built-in WebSocket client.
+
 What the script does:
 1. Opens N clients with a ramp (50/s), each with `since` replay.
 2. Estimates each client's clock offset with `ping`/`pong` (median of 5).

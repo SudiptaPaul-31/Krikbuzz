@@ -13,7 +13,7 @@
     "build": "pnpm --filter @krikbuzz/shared build && pnpm --filter @krikbuzz/web build && pnpm --filter @krikbuzz/server build",
     "start": "pnpm --filter @krikbuzz/server start",
     "lint": "eslint .",
-    "typecheck": "pnpm --filter @krikbuzz/shared build && pnpm -r --if-present typecheck",
+    "typecheck": "pnpm --filter @krikbuzz/shared build && pnpm -r --if-present typecheck && tsc -p scripts",
     "test": "pnpm --filter @krikbuzz/shared build && pnpm -r --if-present test",
     "test:e2e": "pnpm --filter @krikbuzz/web test:e2e",
     "test:chaos": "pnpm --filter @krikbuzz/server test:chaos",
@@ -29,6 +29,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.8",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
     "eslint-import-resolver-typescript": "^4.4.6",
