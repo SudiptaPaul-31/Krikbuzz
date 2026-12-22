@@ -185,11 +185,12 @@ Run at the end of each day against the **live URL**. A failed gate is fixed befo
 
 **Goal:** an always-live match that every client receives in order, with gap-free reconnect.
 
-#### [ ] 1.1 Scoring engine
+#### [x] 1.1 Scoring engine
 - **Implements:** PRD M2, §8 rules; ARCHITECTURE §8.1.
 - **Steps:** `packages/shared/src/scoring/{state.ts, apply-ball.ts, scorecard.ts}`: pure `applyBall(state, delivery) → { state, ball, events }`; overs display; run rate (2 dp, 0 before first legal ball); required rate; strike rotation; end-of-over swap; new batter at dismissed end; innings end on overs / 10 wickets / target passed mid-over; run out on a wide; events `over_end`, `innings_end`, `game_end`. `predictions/buckets.ts`: `bucketOf`, `pointsFor`.
 - **Tests (unit):** wide (+1, not legal, not faced), no-ball with bat runs (faced, not legal), byes/leg byes (legal, extras only), each wicket kind, odd-run strike swap, over rollover, all out mid-over, chase won mid-over, run out on a wide, run rate formatting, buckets for 0, 5, 6, 10, 11, 24.
 - **Done when:** 100% branch coverage on `scoring/` and `buckets.ts`.
+- **Notes:** `applyBall(state, delivery, bowlerId)` takes the bowler from the simulator, so bowler rotation stays out of the rules engine; it rejects a bowler changing mid-over or bowling consecutive overs. The innings state also carries the batting order and the over in progress, so `over_end` reports the over's runs (extras included, as predictions count them) without re-reading balls. `game_end` carries the winner and margin. `buildScorecard(balls)` gives batting, bowling (maidens, economy), extras and fall of wickets. `pnpm --filter @krikbuzz/shared test` now fails below 100% coverage on `scoring/` and `predictions/`.
 - **Commit:** `feat(shared): add pure scoring engine with cricket edge-case tests`
 
 #### [ ] 1.2 Roster and outcome model

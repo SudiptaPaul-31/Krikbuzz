@@ -2,3 +2,4 @@ export * from './schemas/common.js';
 export * from './schemas/auth.js';
 export * from './constants.js';
 export * from './predictions/buckets.js';
+export * from './scoring/index.js';

@@ -260,25 +260,29 @@ derived events, used identically by the server and the browser (PRD M2, §8; ARC
 
 ### Build steps
 
-1. **Types** (`state.ts`):
+1. **Types** (`state.ts`, `apply-ball.ts`):
    ```ts
    export interface Delivery {
      runsBat: number;                       // 0–7
-     extra: { type: ExtraType; runs: number };
+     extra: { type: ExtraType; runs: number }; // wides and no-balls include their 1-run penalty
      wicket: { kind: WicketKind; playerOutId: string; fielderId: string | null } | null;
    }
    export interface InningsState {
      game: number; innings: 1 | 2; battingTeam: string; bowlingTeam: string;
+     oversPerInnings: number; target: number | null;
+     battingOrder: readonly string[]; nextBatterOrder: number;
      runs: number; wickets: number; legalBalls: number; lastBallOver: number;
-     target: number | null; strikerId: string; nonStrikerId: string;
-     bowlerId: string | null; lastOverBowlerId: string | null; nextBatterOrder: number;
-     oversPerInnings: number;
+     strikerId: string; nonStrikerId: string; bowlerId: string | null; lastOverBowlerId: string | null;
+     overRuns: number; overWickets: number; overDeliveries: number; // the over in progress
    }
    export type EngineEvent =
-     | { type: 'over_end'; over: number; runs: number; wickets: number }
-     | { type: 'innings_end'; reason: 'overs' | 'all_out' | 'target' }
-     | { type: 'game_end' };
+     | { type: 'over_end'; over: number; runs: number; wickets: number; score: Score }
+     | { type: 'innings_end'; innings: 1 | 2; reason: 'overs' | 'all_out' | 'target'; score: Score; target: number | null }
+     | { type: 'game_end'; result: { winner: string | null; margin: { runs: number } | { wickets: number } | null } };
    ```
+   `startInnings({...})` builds a fresh innings (openers = batting positions 1 and 2). Input that
+   breaks the laws (a bowler changing mid-over or bowling two overs running, bat runs on a wide,
+   caught off a wide, a ball after the innings ended) throws `ScoringError`.
 2. **Helpers:** `oversDisplay(legal) = \`${Math.floor(legal / 6)}.${legal % 6}\``; `runRate(runs, legal) = legal === 0 ? 0 : round2(runs / (legal / 6))`; `requiredRate`.
 3. **`applyBall(state, delivery, bowlerId)`** in this order:
    1. `isLegal = !['wide', 'no_ball'].includes(extra.type)`.

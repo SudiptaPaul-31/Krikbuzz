@@ -441,7 +441,7 @@ A small state machine: `connecting → replaying → live → reconnecting → o
 
 ### 8.1 Scoring engine (`packages/shared/scoring`)
 
-`applyBall(state: InningsState, delivery: Delivery): { state, ball, events }` is pure and total. It implements PRD §8 exactly: legal-ball overs, wides and no-balls not advancing the over, byes/leg byes to extras, strike rotation, end-of-over swap, new batter at the dismissed end, innings end at overs limit / 10 wickets / target passed (mid-over allowed), run rate to 2 decimals (`0.00` before the first legal ball), required rate in the chase, and run outs on wides. It returns the events the ball caused (`over_end`, `innings_end`, `game_end`) so the writer never re-derives them.
+`applyBall(state: InningsState, delivery: Delivery, bowlerId: string): { state, ball, events }` is pure and deterministic; input that breaks the laws throws `ScoringError` rather than producing an impossible scoreboard. It implements PRD §8 exactly: legal-ball overs, wides and no-balls not advancing the over, byes/leg byes to extras, strike rotation, end-of-over swap, new batter at the dismissed end, innings end at overs limit / 10 wickets / target passed (mid-over allowed), run rate to 2 decimals (`0.00` before the first legal ball), required rate in the chase, and run outs on wides. It returns the events the ball caused (`over_end`, `innings_end`, `game_end`) so the writer never re-derives them.
 
 The browser uses the same function to build the scorecard from balls, so the two can never disagree.
 

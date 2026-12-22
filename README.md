@@ -7,7 +7,7 @@ ball reaches every fan in under a second, fans who lose their connection get eve
 back in order, and fans can predict the next over, chat with each other and ask questions that an
 AI answers only from the match's real data.
 
-> **Project status: building. Live at <https://krikbuzz.up.railway.app> (Railway, Singapore) with sign-up, login and role guards, Postgres and Redis. Every push runs CI against real Postgres and Redis. Next up is the scoring engine and the live ball feed.**
+> **Project status: building. Live at <https://krikbuzz.up.railway.app> (Railway, Singapore) with sign-up, login and role guards, Postgres and Redis. Every push runs CI against real Postgres and Redis. The cricket scoring engine is done and fully tested; next up is the ball simulator and the live feed.**
 > The design documents are done; the build follows the plan in [Progress](#progress).
 > Sections marked _TBD_ are filled in as each part ships.
 
@@ -91,7 +91,7 @@ Updated as work lands. ✅ done · 🚧 in progress · ⬜ not started. Task-lev
 |---|---|---|
 | Mon 21 Dec | Design docs: PRD, DESIGN, ARCHITECTURE, DATABASE, API, AGENTS, README, PLAN | ✅ |
 | Mon 21 Dec | Repo, monorepo, CI; Postgres + Redis; schema; health, signup, login; first deploy | ✅ live on Railway, Day 1 gate passed on the public URL |
-| Tue 22 Dec | Scoring engine, simulator, `/balls`, WebSocket with replay, 50-client load test | ⬜ |
+| Tue 22 Dec | Scoring engine, simulator, `/balls`, WebSocket with replay, 50-client load test | 🚧 scoring engine done |
 | Wed 23 Dec | Predictions + leaderboard; chat with rate limit and moderation | ⬜ |
 | Thu 24 Dec | Claude gateway, commentary, Ask the match, innings summary | ⬜ |
 | Fri 25 Dec | Full mobile UI, accessibility pass, 2 instances with Redis | ⬜ |
@@ -536,6 +536,7 @@ Results are only ever copied from real runs. A _TBD_ is better than an estimate.
 
 | Date | Change |
 |---|---|
+| 22 Dec 2026 | Scoring engine in `packages/shared/src/scoring`: `applyBall` (legal balls, wides, no-balls, byes, strike rotation, new batter at the dismissed end, innings end on overs, all out or target mid-over, run out on a wide, result and margin) and `buildScorecard`; 100% branch coverage, enforced in CI |
 | 22 Dec 2026 | First production deploy: <https://krikbuzz.up.railway.app> on Railway (Singapore) from a multi-stage non-root Docker image; project declared in `.railway/railway.ts`; release step creates DB roles, migrates and seeds in one shell-free command (also run in CI); `GET /api/health/details` for operators; error logs no longer include query parameters or Postgres details (a failed query had logged emails and a password hash); `next.config` is plain JS so production needs no TypeScript; Day 1 gate passed on the live URL |
 | 22 Dec 2026 | CI: GitHub Actions on every push and PR (format, lint, typecheck, migrate + seed twice, all tests against Postgres 16 and Redis 7 service containers, build, secret check on the build output, gitleaks, `pnpm audit`); database and Redis tests can't be skipped in CI; Next's bundled PostCSS lifted to 8.5.35 to clear two high-severity advisories |
 | 22 Dec 2026 | Auth: `POST /api/auth/signup`, `/login`, `GET /me`; bcrypt cost 12 over SHA-256, HS256 tokens (24 h) checked against the database on every request, `requireRole`; Redis sliding-window limits (signup per IP, login per IP and per account) with an in-memory fallback; demo fan seed fixed to match login hashing; 47 new tests |
