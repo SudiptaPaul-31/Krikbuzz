@@ -159,7 +159,7 @@ krikbuzz-live/
 │  │  │  │  ├─ balls/       routes.ts  service.ts  repo.ts  mapper.ts   # row → wire Ball shape
 │  │  │  │  ├─ predictions/ routes.ts  service.ts  repo.ts  scoring.ts
 │  │  │  │  ├─ leaderboard/ routes.ts  service.ts  store.ts             # Redis ZSET + PG fallback
-│  │  │  │  ├─ chat/        routes.ts  service.ts  repo.ts  moderation/{local-filter.ts, llm-classifier.ts, wordlist.ts}
+│  │  │  │  ├─ chat/        routes.ts  service.ts  repo.ts  moderation/{local-filter.ts, word-lists.ts}
 │  │  │  │  ├─ ask/         routes.ts  service.ts  tools.ts  planner.ts  answerer.ts
 │  │  │  │  ├─ summary/     routes.ts  service.ts  facts.ts
 │  │  │  │  ├─ push/        routes.ts  service.ts  repo.ts
@@ -485,10 +485,11 @@ auth (401) → validate + sanitise (400) → rate limit, Redis Lua (429 + Retry-
 ```
 
 - The rate limiter is one Lua script (`ZREMRANGEBYSCORE` + `ZCARD` + conditional `ZADD`), so two instances can never both admit the 6th message. Blocked attempts count toward the limit.
-- The local filter normalises (lowercase, NFKC, leetspeak map, collapse repeats, strip separators) before matching English and romanised Hindi/Bengali word lists; links and phone numbers are blocked here too. A cricket allow-list ("filthy cover drive", "killer yorker") prevents false positives.
+- The local filter normalises (NFKC, lowercase, zero-width characters and `*` inside words dropped, leetspeak map, single-letter runs joined so `f.u.c.k` becomes one word, repeats collapsed) before matching short English, romanised Hindi/Bengali and Devanagari/Bengali-script lists; links, phone numbers, email addresses and betting brands are blocked here too. False positives are avoided by design rather than by phrase lists: no term is a substring match, two words are joined only for long terms ("madar chod", not "Pak is"), words that collide with cricket talk are left out ("chakka", "bal"), and a few names are allow-listed (Dickwella, Randiv).
+- Chat events travel on the same bus as match events, without `atSeq`: the hub fans them out to every socket of the match except `types=ball` ones, and the browser hands them over at once instead of waiting for a ball.
 - LLM timeout or error → publish anyway (the local filter passed), mark `moderation_source = llm_async`, re-check in the background; a later fail sets `status = removed` and broadcasts `chat_removed`.
 - Blocked messages are stored for audit, never broadcast. Clients render text only (no HTML).
-- `GET /chat?before=` reads the partial index, 50 per page.
+- `GET /chat?before=` is an ordered index walk (the partial feed index, or the primary key backwards while there is one match), 50 per page.
 
 ---
 

@@ -663,6 +663,12 @@ A scored over moves the board on every connected phone within a second.
 7. `stores/chat-store.ts` (≤ 500 messages in memory, initial `GET`, live `chat`, remove on `chat_removed`).
 8. `ChatList` (virtualised plain rows; own messages with accent left rule; removed → "Message removed by moderation"), `Composer` (44 px input, `214/280` counter turning wicket-red past 270, send button accent only with text), inline 429 line with live countdown, inline 422 line keeping the text for editing. Text rendered as text only.
 
+As built (task 2.5): the filter is `modules/chat/moderation/{local-filter.ts, word-lists.ts}`;
+messages that pass it are stored with `moderation_source = 'local'` until the Claude moderator is
+plugged in (task 3.5), through the `Moderator` interface in `chat/service.ts`. Validation runs
+before the limiter, as API §4.6 orders it. The browser's `MatchFeed` gains an `onChat` handler:
+chat has no `atSeq`, so it is never held behind a ball.
+
 ### Tests
 7 messages in 1 s → 5 × 201 then 429 with `Retry-After`, across two instances; local fixtures
 (plain, `f.u.c.k`, Hinglish, Banglish, phone, link) → 422; "that was a filthy cover drive" → 201;

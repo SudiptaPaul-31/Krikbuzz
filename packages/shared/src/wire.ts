@@ -159,6 +159,26 @@ export interface PongMessage {
   serverTs: number;
 }
 
+/** A visible chat message (API §5.3): the REST shape plus `type` and `matchId`. No `atSeq`: chat is not tied to a ball. */
+export interface ChatWireMessage {
+  type: 'chat';
+  matchId: string;
+  id: string;
+  user: { name: string };
+  text: string;
+  ts: number;
+}
+
+/** A message taken down after it was shown (moderation re-check or admin). */
+export interface ChatRemovedMessage {
+  type: 'chat_removed';
+  matchId: string;
+  id: string;
+}
+
+/** Chat events, published by whichever instance accepted or removed the message. */
+export type ChatEventMessage = ChatWireMessage | ChatRemovedMessage;
+
 /** Match events published by the leader and fanned out by every hub. */
 export type MatchMessage =
   | BallMessage
@@ -169,5 +189,6 @@ export type MatchMessage =
   | StateMessage
   | LeaderboardMessage;
 
-/** Everything a fan's socket can receive so far. Later tasks add commentary, chat and more. */
-export type ServerMessage = MatchMessage | PredictionResultMessage | SnapshotMessage | PongMessage;
+/** Everything a fan's socket can receive so far. Later tasks add commentary and summaries. */
+export type ServerMessage =
+  MatchMessage | ChatEventMessage | PredictionResultMessage | SnapshotMessage | PongMessage;

@@ -2,9 +2,9 @@
 // analysed, none of them may scan the whole table. The SQL is taken from the repos themselves.
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { and, asc, desc, eq, gt } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, lt, sql } from 'drizzle-orm';
 import * as schema from '../../src/db/schema.js';
-import { balls, predictions } from '../../src/db/schema.js';
+import { balls, chatMessages, predictions } from '../../src/db/schema.js';
 import { release } from '../../src/release.js';
 import { createTestDatabase, hasTestDatabase, SKIP_REASON, type TestDatabase } from './harness.js';
 
@@ -61,7 +61,16 @@ describe.skipIf(!hasTestDatabase)(`query plans on balls (${SKIP_REASON})`, () =>
               'demo', g, 1, 0, '6-10'
          FROM generate_series(1, 2000) AS u, generate_series(1, 25) AS g`,
     );
-    await t.migrate.query('ANALYZE users, predictions');
+    // 50k chat messages, one in ten blocked.
+    await t.migrate.query(
+      `INSERT INTO chat_messages (id, match_id, user_id, author_name, text, status,
+                                  moderation_category, moderation_source)
+       SELECT gen_random_uuid(), 'demo', NULL, 'Fan', 'message ' || m,
+              CASE WHEN m % 10 = 0 THEN 'blocked' ELSE 'visible' END,
+              CASE WHEN m % 10 = 0 THEN 'abuse' ELSE 'ok' END, 'local'
+         FROM generate_series(1, 50000) AS m`,
+    );
+    await t.migrate.query('ANALYZE users, predictions, chat_messages');
   }, 120_000);
 
   afterAll(async () => {
@@ -117,5 +126,31 @@ describe.skipIf(!hasTestDatabase)(`query plans on balls (${SKIP_REASON})`, () =>
     const n = await plan(q);
     expect(n.filter((x) => x['Node Type'] === 'Seq Scan')).toEqual([]);
     expect(n.some((x) => x['Index Name'] === 'predictions_one_per_over_key')).toBe(true);
+  });
+
+  it('chat page (/chat?before): an ordered index walk, not the whole table', async () => {
+    // The same builder as chat/repo.ts `page`.
+    const q = db
+      .select({ id: chatMessages.id, text: chatMessages.text })
+      .from(chatMessages)
+      .where(
+        and(
+          eq(chatMessages.matchId, 'demo'),
+          sql`${chatMessages.status} = 'visible'`,
+          lt(chatMessages.id, '80000000-0000-7000-8000-000000000000'),
+        ),
+      )
+      .orderBy(desc(chatMessages.id))
+      .limit(51);
+    const n = await plan(q);
+    // An ordered index walk that stops after `limit` rows: no full scan and no sort. With a single
+    // match Postgres may walk the primary key backwards instead of the partial feed index; both
+    // read about `limit` rows.
+    expect(n.filter((x) => x['Node Type'] === 'Seq Scan' || x['Node Type'] === 'Sort')).toEqual([]);
+    expect(
+      n.some((x) =>
+        ['chat_messages_feed_idx', 'chat_messages_pkey'].includes(x['Index Name'] ?? ''),
+      ),
+    ).toBe(true);
   });
 });

@@ -39,6 +39,7 @@ function setup(
   const got = {
     balls: [] as number[],
     events: [] as string[],
+    chat: [] as string[],
     statuses: [] as string[],
     snapshots: 0,
   };
@@ -52,6 +53,7 @@ function setup(
       onSnapshot: () => void got.snapshots++,
       onBall: (b) => void got.balls.push(b.seq),
       onEvent: (e) => void got.events.push(`${e.type}@${e.atSeq}`),
+      onChat: (m) => void got.chat.push(`${m.type}:${m.id}`),
       onStatus: (s: ConnectionStatus, n?: number) => void got.statuses.push(n ? `${s}:${n}` : s),
     },
     createSocket: (url) => {
@@ -135,6 +137,24 @@ describe('MatchFeed', () => {
     expect(t.sockets[0]!.closed).toBe(4000);
     await vi.advanceTimersByTimeAsync(500);
     expect(t.last().url).toBe('wss://x/ws?matchId=demo&since=10');
+  });
+
+  it('chat is handed over at once, without waiting for a ball', () => {
+    const t = setup();
+    t.feed.start();
+    t.last().open();
+    t.snapshot(10);
+    t.last().send({
+      type: 'chat',
+      matchId: 'demo',
+      id: 'm1',
+      user: { name: 'Asha' },
+      text: 'What a yorker',
+      ts: 1,
+    });
+    t.last().send({ type: 'chat_removed', matchId: 'demo', id: 'm1' });
+    expect(t.got.chat).toEqual(['chat:m1', 'chat_removed:m1']);
+    expect(t.got.events).toEqual([]);
   });
 
   it('an event waits for the ball it follows', () => {

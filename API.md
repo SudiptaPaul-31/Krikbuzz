@@ -567,7 +567,7 @@ Auth: user. Rate limit: **5 messages per rolling 10 s per user**, blocked attemp
 { "text": "That was a filthy cover drive" }
 ```
 
-`text`: 1–280 characters after trimming and removing control characters.
+`text`: 1–280 characters after sanitising: line breaks and tabs become spaces, other control and invisible format characters are removed, then the text is trimmed. Characters are counted as code points, as Postgres does (an emoji is one). Invalid bodies get 400 before the limiter, so they don't use up the window; every message that reaches moderation counts, blocked or not.
 
 Processing order (cheapest first): auth → validate → rate limit → local filter → AI moderation
 (1.5 s timeout) → store → broadcast `chat`.

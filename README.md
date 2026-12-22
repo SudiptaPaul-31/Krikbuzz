@@ -106,7 +106,7 @@ Updated as work lands. ✅ done · 🚧 in progress · ⬜ not started. Task-lev
 | M2 | Every ball stored with `seq`; correct overs, runs, wickets, run rate | ✅ | Scoring engine at 100% coverage (`packages/shared/test/scoring/`); ball writer and `/balls` replay tests (`apps/server/test/sim/ball-writer.test.ts`, `test/contract/matches.test.ts`) |
 | M3 | Delivery within 1 s; reconnect replays missed balls in order | ⬜ | Realtime tests + load report |
 | M4 | Predictions lock at over start; one per fan per over; 10/3 scoring; live leaderboard | ⬜ | Concurrency suite: 20 × 50-way lock race, parallel duplicates, scoring for 0/5/6/10/11/24, all-out voids (`apps/server/test/concurrency/predictions.test.ts`); leaderboard equals the ledger (`test/contract/leaderboard.test.ts`); UI to come |
-| M5 | Realtime chat, 5 msgs / 10 s (429), AI moderation (422) | ⬜ | Contract tests + fixtures |
+| M5 | Realtime chat, 5 msgs / 10 s (429), AI moderation (422) | ⬜ | Chat with 429 and local-filter 422 (`apps/server/test/contract/chat.test.ts`, 66 filter fixtures in `test/modules/local-filter.test.ts`); Claude moderation to come |
 | M6a | AI commentary that never blocks the feed | ⬜ | Latency with AI off vs on |
 | M6b | Ask the match: no invented numbers, refuses what the data can't answer | ⬜ | 20-question eval |
 | M7 | Responsive mobile UI with loading, empty and error states; accessible | ⬜ | Playwright + axe |
@@ -536,6 +536,7 @@ Results are only ever copied from real runs. A _TBD_ is better than an estimate.
 
 | Date | Change |
 |---|---|
+| 22 Dec 2026 | Chat: `POST/GET /api/matches/:id/chat`, 5 messages per 10 s per fan across instances (blocked ones count), local filter for English, Hindi and Bengali abuse, disguised spellings, links, phone numbers and betting spam (422 with category), keyset paging, live `chat` messages over the WebSocket |
 | 22 Dec 2026 | Concurrency suite for predictions: 20 rounds of 50 inserts racing the first ball, parallel duplicates, scoring by over total, voids on an all-out, idempotent leaderboard projection under parallel applies |
 | 22 Dec 2026 | Leaderboard: `GET /api/matches/:id/leaderboard?scope=all|game` with `me`, Redis projection updated by the leader after each scored over (idempotent, rebuilt from Postgres when lost), Postgres fallback, `leaderboard` broadcast of the top 20 |
 | 22 Dec 2026 | Personal `prediction_result` over the WebSocket (scored at the over end, void when the innings ends first or the game is reset), only to that fan's signed-in sockets |

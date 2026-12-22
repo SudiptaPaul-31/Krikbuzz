@@ -255,6 +255,30 @@ describe.skipIf(!hasTestDatabase)(`WebSocket hub (${SKIP_REASON})`, () => {
     expect(meBallsOnly.messages).toHaveLength(0);
   });
 
+  it('chat on the bus reaches every match socket except balls-only ones', async () => {
+    const s = await serve();
+    const fan = connect(s.url('matchId=demo&since=999999'));
+    const ballsOnly = connect(s.url('matchId=demo&since=999999&types=ball'));
+    await new Promise((r) => setTimeout(r, 150));
+    const chat = {
+      type: 'chat' as const,
+      matchId: 'demo',
+      id: '01940f72-0000-7000-8000-000000000001',
+      user: { name: 'Asha' },
+      text: 'What a yorker',
+      ts: 1766314330456,
+    };
+    s.bus.publish('demo', chat);
+    s.bus.publish('demo', { type: 'chat_removed', matchId: 'demo', id: chat.id });
+    await fan.waitFor((m) => m.type === 'chat_removed');
+    expect(fan.messages.filter((m) => m.type.startsWith('chat'))).toEqual([
+      chat,
+      { type: 'chat_removed', matchId: 'demo', id: chat.id },
+    ]);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(ballsOnly.messages).toHaveLength(0);
+  });
+
   it('heartbeat: a client that never answers pings is terminated', async () => {
     const s = await serve({ hub: { heartbeatMs: 100 } });
     const c = connect(s.url('matchId=demo&since=999999'), { autoPong: false });

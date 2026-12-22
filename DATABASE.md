@@ -559,7 +559,7 @@ SELECT id, author_name, text, created_at
  LIMIT 50;
 ```
 
-Keyset pagination on the UUID v7 id: constant cost on any page, no `OFFSET`.
+Keyset pagination on the UUID v7 id: constant cost on any page, no `OFFSET`. With a single match in the table Postgres may walk `chat_messages_pkey` backwards instead of the partial index; it still stops after `limit` rows with no sort (`test/db/query-plans.test.ts`).
 
 ### 5.6 Commentary write-back
 

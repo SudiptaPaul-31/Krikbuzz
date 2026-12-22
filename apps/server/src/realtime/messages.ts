@@ -1,10 +1,11 @@
 // Match messages carried on the bus and sent to fans (API.md §5.3). The bus carries exactly the
 // wire shape, so a hub can send what it receives without reshaping it. The types live in
 // packages/shared so the browser reads the same definitions.
-import type { MatchMessage, PredictionResultMessage } from '@krikbuzz/shared';
+import type { ChatEventMessage, MatchMessage, PredictionResultMessage } from '@krikbuzz/shared';
 
 export type {
   BallMessage,
+  ChatEventMessage,
   GameStartMessage,
   InningsEndMessage,
   MatchMessage,
@@ -27,8 +28,8 @@ export interface PredictionResultsMessage {
   atSeq: number;
 }
 
-/** What travels on the bus: the match messages fans receive, plus the results bundle. */
-export type BusMessage = MatchMessage | PredictionResultsMessage;
+/** What travels on the bus: match and chat messages fans receive, plus the results bundle. */
+export type BusMessage = MatchMessage | ChatEventMessage | PredictionResultsMessage;
 
 export type MatchMessageType = BusMessage['type'];
 
@@ -41,6 +42,8 @@ const TYPES: ReadonlySet<string> = new Set<MatchMessageType>([
   'state',
   'leaderboard',
   'prediction_results',
+  'chat',
+  'chat_removed',
 ]);
 
 /** A cheap shape check for messages read off Redis: known type and the matching match id. */

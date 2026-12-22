@@ -150,6 +150,7 @@ async function main(): Promise<void> {
     logger,
     db: database.db,
     redis,
+    publishChat: (matchId, message) => bus.publish(matchId, message),
     trustProxyHops: config.env.TRUST_PROXY_HOPS,
     jwt: {
       secret: config.env.JWT_SECRET,

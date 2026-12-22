@@ -5,6 +5,7 @@
 import {
   WS_CLOSE,
   type BallMessage,
+  type ChatEventMessage,
   type MatchMessage,
   type PredictionResultMessage,
   type ServerMessage,
@@ -21,6 +22,8 @@ export interface FeedHandlers {
   /** Called once per ball, in seq order, with no gaps. */
   onBall(ball: BallMessage): void;
   onEvent(event: MatchEvent): void;
+  /** Chat is not tied to a ball, so it is handed over at once (the chat tab arrives in 4.1). */
+  onChat?(message: ChatEventMessage): void;
   /** `caughtUp` is set when a reconnect replayed balls: how many arrived. */
   onStatus(status: ConnectionStatus, caughtUp?: number): void;
 }
@@ -181,6 +184,10 @@ export class MatchFeed {
         this.receiveBall(msg);
         return;
       case 'pong':
+        return;
+      case 'chat':
+      case 'chat_removed':
+        this.o.handlers.onChat?.(msg);
         return;
       default:
         if (msg.atSeq > this.lastSeq) this.held.push(msg);

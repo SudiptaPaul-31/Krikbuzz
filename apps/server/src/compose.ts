@@ -1,6 +1,6 @@
 // Wires modules into the /api app. main.ts calls it with real connections; contract tests call it
 // with a test database and Redis, so both run exactly the same routes and middleware.
-import { SIMULATOR } from '@krikbuzz/shared';
+import { SIMULATOR, type ChatEventMessage } from '@krikbuzz/shared';
 import type { Router } from 'express';
 import type { Db } from './db/client.js';
 import { createApiApp } from './http/app.js';
@@ -17,6 +17,9 @@ import { createAuthRepo } from './modules/auth/repo.js';
 import { authRoutes } from './modules/auth/routes.js';
 import { createAuthService } from './modules/auth/service.js';
 import { createTokens } from './modules/auth/tokens.js';
+import { createChatRepo } from './modules/chat/repo.js';
+import { chatRoutes } from './modules/chat/routes.js';
+import { createChatService } from './modules/chat/service.js';
 import { createPredictionsRepo } from './modules/predictions/repo.js';
 import { predictionsRoutes } from './modules/predictions/routes.js';
 import { createPredictionsService } from './modules/predictions/service.js';
@@ -53,6 +56,8 @@ export interface ApiDeps {
   bus?: () => { up: boolean; lastSeq: number | null };
   /** Open WebSockets on this instance. */
   sockets?: () => number;
+  /** Publishes chat events on the bus (main.ts); tests without sockets leave it out. */
+  publishChat?: (matchId: string, message: ChatEventMessage) => void;
   /** How long a ranked leaderboard is reused (default 2 s); tests use 0. */
   leaderboardCacheMs?: number;
   /** Tests inject a limiter (e.g. a fresh in-memory one); default is Redis with fallback. */
@@ -92,6 +97,13 @@ export function composeApi(deps: ApiDeps) {
     matches,
   });
 
+  const chat = createChatService({
+    repo: createChatRepo(deps.db),
+    matches,
+    logger: deps.logger,
+    publish: deps.publishChat,
+  });
+
   const app = createApiApp({
     logger: deps.logger,
     trustProxyHops: deps.trustProxyHops,
@@ -116,6 +128,7 @@ export function composeApi(deps: ApiDeps) {
       ballsRoutes({ service: ballsService, limiter }),
       predictionsRoutes({ service: predictions, auth, limiter }),
       leaderboardRoutes({ service: leaderboard, auth, limiter }),
+      chatRoutes({ service: chat, auth, limiter }),
       ...(deps.simulator
         ? [
             adminRoutes({
