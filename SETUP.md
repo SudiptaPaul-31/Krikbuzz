@@ -288,41 +288,27 @@ Build it once (`pnpm --filter @krikbuzz/shared build`) before typechecking an ap
 
 ### 3.5 Server app
 
-```bash
-mkdir -p apps/server/src && cd apps/server && pnpm init && cd ../..
-```
+`apps/server` is in the repo. Each later task adds its dependencies with the task that needs them
+(`pnpm --filter @krikbuzz/server add …`), so the package never carries unused code. What is there
+now:
 
-`apps/server/package.json` (name and scripts):
+| Piece | Files |
+|---|---|
+| Scripts | `dev` (`tsx watch`, reads the repo-root `.env` if present), `build` (tsup bundle to `dist/main.js`), `start`, `typecheck`, `test` |
+| Config | `src/config/env.ts`: every variable from §5 parsed with zod; invalid or missing values stop the process with a list of variable names (never values) |
+| Logs | `src/observability/logger.ts`: pino JSON with `instanceId`, redaction of auth headers, passwords and tokens |
+| HTTP | `src/http/app.ts` (helmet, request ids, 10 KB JSON limit, 415, error envelope), `errors.ts` (`AppError`), `validate.ts` |
+| Routes | `src/modules/health/routes.ts`: `GET /api/health` → exactly `{"status":"ok"}` |
+| Process | `src/server.ts` (one `http.Server`: `/api/*` → Express, the rest → web handler), `src/main.ts` (composition root, graceful `SIGTERM`) |
 
-```json
-{
-  "name": "@krikbuzz/server",
-  "private": true,
-  "type": "module",
-  "scripts": {
-    "dev": "tsx watch src/main.ts",
-    "build": "tsup src/main.ts --format esm --clean",
-    "start": "node dist/main.js",
-    "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "db:generate": "drizzle-kit generate",
-    "db:migrate": "tsx src/db/migrate.ts",
-    "seed": "tsx src/db/seed.ts",
-    "seed:game": "tsx src/db/seed-game.ts"
-  }
-}
-```
+Dependencies so far: `express` 5, `helmet`, `pino`, `pino-http`, `zod`, `@krikbuzz/shared`; dev:
+`tsup`, `tsx`, `vitest`, `supertest`, `@types/node` 22, `@types/express`, `@types/supertest`.
+Still to come, each with its task: `pg`, `drizzle-orm`, `drizzle-kit` (database), `ioredis`,
+`ws`, `jsonwebtoken`, `bcrypt`, `uuidv7`, `p-queue`, `web-push`, `@anthropic-ai/sdk`, and `next`,
+`react`, `react-dom` (the server hands page requests to Next's handler, ARCHITECTURE §3.1).
 
-```bash
-pnpm --filter @krikbuzz/server add @krikbuzz/shared@workspace:* express helmet cors ws pg drizzle-orm ioredis zod jsonwebtoken bcrypt pino pino-http p-queue uuidv7 web-push @anthropic-ai/sdk next react react-dom
-```
-
-```bash
-pnpm --filter @krikbuzz/server add -D drizzle-kit tsup vitest supertest @types/express @types/ws @types/pg @types/jsonwebtoken @types/bcrypt @types/supertest @types/web-push @types/cors
-```
-
-`next`, `react` and `react-dom` are server dependencies because the server process hands page
-requests to Next's request handler (ARCHITECTURE §3.1).
+Root `pnpm typecheck` and `pnpm test` build `packages/shared` first, because apps import its
+built output.
 
 `apps/server/drizzle.config.ts`:
 
@@ -522,6 +508,8 @@ PORT=3000
 PUBLIC_ORIGIN=http://localhost:3000
 INSTANCE_ID=local
 LOG_LEVEL=info
+# Proxies in front of the app (0 locally, 1 behind Railway's edge or nginx); real client IPs for rate limits
+TRUST_PROXY_HOPS=0
 
 # ---- PostgreSQL (DATABASE.md §8) ----
 DATABASE_URL=postgres://krikbuzz_app:app_local@localhost:5432/krikbuzz

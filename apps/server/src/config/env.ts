@@ -1,0 +1,124 @@
+// All configuration, parsed once at boot (ARCHITECTURE.md §15). Nothing else reads process.env.
+import { hostname } from 'node:os';
+import { CRICKET, RATE_LIMITS, SIMULATOR, WS_MAX_PER_IP_DEFAULT } from '@krikbuzz/shared';
+import { z } from 'zod';
+
+const bool = z.enum(['true', 'false', '1', '0']).transform((v) => v === 'true' || v === '1');
+
+const int = (min: number, max: number) => z.coerce.number().int().min(min).max(max);
+
+/** Empty strings in .env files mean "not set". */
+const optional = <T extends z.ZodType>(schema: T) =>
+  z.preprocess((v) => (v === '' ? undefined : v), schema.optional());
+
+const postgresUrl = z
+  .string()
+  .regex(/^postgres(ql)?:\/\//, 'Must be a postgres:// connection URL.');
+
+const EnvSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']),
+    PORT: int(1, 65535).default(3000),
+    PUBLIC_ORIGIN: z.url(),
+    INSTANCE_ID: optional(z.string().min(1).max(64)),
+    LOG_LEVEL: z
+      .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
+      .default('info'),
+    /** Proxies in front of the app (Railway edge = 1). Used for real client IPs in rate limits. */
+    TRUST_PROXY_HOPS: int(0, 5).default(0),
+
+    DATABASE_URL: postgresUrl,
+    DATABASE_AI_RO_URL: postgresUrl,
+    DATABASE_LEADER_URL: postgresUrl,
+    DATABASE_MIGRATE_URL: optional(postgresUrl),
+    REDIS_URL: optional(z.string().regex(/^rediss?:\/\//, 'Must be a redis:// URL.')),
+
+    JWT_SECRET: z.string().min(32, 'Must be at least 32 characters (openssl rand -base64 48).'),
+    JWT_SECRET_PREVIOUS: optional(z.string().min(32)),
+    JWT_TTL_SECONDS: int(300, 86_400).default(86_400),
+    ADMIN_EMAILS: z
+      .string()
+      .default('')
+      .transform(
+        (s) =>
+          new Set(
+            s
+              .split(',')
+              .map((e) => e.trim().toLowerCase())
+              .filter(Boolean),
+          ),
+      ),
+    SIGNUP_RATE_LIMIT: int(1, 1000).default(RATE_LIMITS.SIGNUP_PER_IP_DEFAULT.limit),
+    DEMO_FAN_EMAIL: optional(z.email()),
+    DEMO_FAN_PASSWORD: optional(z.string().min(8)),
+
+    BALL_INTERVAL_MS: int(SIMULATOR.MIN_BALL_INTERVAL_MS, SIMULATOR.MAX_BALL_INTERVAL_MS).default(
+      SIMULATOR.DEFAULT_BALL_INTERVAL_MS,
+    ),
+    OVERS_PER_INNINGS: int(1, 50).default(CRICKET.DEFAULT_OVERS_PER_INNINGS),
+
+    ANTHROPIC_API_KEY: optional(z.string().min(1)),
+    AI_ENABLED: bool.default(true),
+    AI_MODEL_COMMENTATOR: z.string().min(1).default('claude-opus-5-5'),
+    AI_MODEL_MODERATOR: z.string().min(1).default('claude-opus-5-5'),
+    AI_MODEL_ASK: z.string().min(1).default('claude-opus-5-5'),
+    AI_MODEL_SUMMARY: z.string().min(1).default('claude-opus-5-5'),
+    AI_BUDGET_COMMENTATOR: int(0, 1_000_000).default(3000),
+    AI_BUDGET_MODERATOR: int(0, 1_000_000).default(5000),
+    AI_BUDGET_ASK: int(0, 1_000_000).default(2000),
+    AI_BUDGET_SUMMARY: int(0, 1_000_000).default(400),
+
+    VAPID_PUBLIC_KEY: optional(z.string().min(1)),
+    VAPID_PRIVATE_KEY: optional(z.string().min(1)),
+    VAPID_SUBJECT: optional(
+      z.string().regex(/^(mailto:|https:\/\/)/, 'Must start with mailto: or https://'),
+    ),
+
+    HEALTH_TOKEN: optional(z.string().min(16)),
+    WS_MAX_PER_IP: int(1, 100_000).default(WS_MAX_PER_IP_DEFAULT),
+  })
+  .superRefine((env, ctx) => {
+    if (env.NODE_ENV === 'production' && !env.REDIS_URL) {
+      ctx.addIssue({ code: 'custom', path: ['REDIS_URL'], message: 'Required in production.' });
+    }
+    if (Boolean(env.VAPID_PUBLIC_KEY) !== Boolean(env.VAPID_PRIVATE_KEY)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['VAPID_PRIVATE_KEY'],
+        message: 'Set both VAPID keys or neither.',
+      });
+    }
+  });
+
+export type Env = z.output<typeof EnvSchema>;
+
+export interface Config {
+  env: Env;
+  instanceId: string;
+  isProduction: boolean;
+  /** Both VAPID keys are set, so wicket push can be offered. */
+  pushEnabled: boolean;
+}
+
+export class ConfigError extends Error {
+  constructor(readonly problems: string[]) {
+    super(`Invalid environment:\n${problems.map((p) => `  - ${p}`).join('\n')}`);
+  }
+}
+
+/** Parses a plain object (process.env in production, a literal in tests). Never logs values. */
+export function loadConfig(source: Record<string, string | undefined>): Config {
+  const parsed = EnvSchema.safeParse(source);
+  if (!parsed.success) {
+    throw new ConfigError(
+      parsed.error.issues.map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`),
+    );
+  }
+  const env = parsed.data;
+  return {
+    env,
+    instanceId: env.INSTANCE_ID ?? hostname(),
+    isProduction: env.NODE_ENV === 'production',
+    pushEnabled: Boolean(env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY),
+  };
+}

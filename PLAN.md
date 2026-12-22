@@ -113,14 +113,14 @@ Run at the end of each day against the **live URL**. A failed gate is fixed befo
 - **Done when:** both apps can import `@krikbuzz/shared` and a round-trip test parses the error envelope.
 - **Commit:** `feat(shared): add common schemas, error codes and constants`
 
-#### [ ] 0.3 Server skeleton with health
+#### [x] 0.3 Server skeleton with health
 - **Implements:** ARCHITECTURE §3.1, §5.2, §12.1; API §2, §4.1.
 - **Steps:**
   1. `config/env.ts` (zod-parsed env; exit on invalid).
   2. `observability/logger.ts` (pino with redaction of `authorization`, `password`, `token`).
   3. `http/app.ts`: `helmet`, JSON limit 10 KB, 415 for non-JSON bodies, request id, `errors.ts` (`AppError`, final handler → envelope), `validate.ts`.
   4. `modules/health/routes.ts`: `GET /api/health` → `res.type('application/json').send('{"status":"ok"}')`.
-  5. `main.ts`: one `http.Server`; Express for `/api/*`; Next handler for everything else; graceful `SIGTERM` stub.
+  5. `main.ts`: one `http.Server`; Express for `/api/*`; Next handler for everything else; graceful `SIGTERM` stub. (Built with a placeholder web handler at `/`; the Next handler replaces it in 0.4, once `apps/web` exists.)
 - **Tests:** contract test asserting the health body is byte-equal to `{"status":"ok"}`; unknown route → 404 envelope; bad JSON → 400 envelope.
 - **Done when:** `pnpm dev` serves `/api/health` and the Next page on the same port.
 - **Commit:** `feat(server): bootstrap express with error envelope and exact health route`

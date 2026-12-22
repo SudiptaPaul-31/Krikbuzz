@@ -9,7 +9,7 @@ ball reaches every fan in under a second, fans who lose their connection get eve
 back in order, and fans can predict the next over, chat with each other and ask questions that an
 AI answers only from the match's real data.
 
-> **Project status: building. Monorepo scaffold and shared package in place; next up is the server skeleton.**
+> **Project status: building. Monorepo scaffold, shared package and server skeleton in place; `/api/health` answers. Next up is the web app shell.**
 > The design documents are done; the build follows the plan in [Progress](#progress).
 > Sections marked _TBD_ are filled in as each part ships.
 
@@ -92,7 +92,7 @@ Updated as work lands. ✅ done · 🚧 in progress · ⬜ not started. Task-lev
 | Day | Milestone | Status |
 |---|---|---|
 | Mon 21 Dec | Design docs: PRD, DESIGN, ARCHITECTURE, DATABASE, API, AGENTS, README, PLAN | ✅ |
-| Mon 21 Dec | Repo, monorepo, CI; Postgres + Redis; schema; health, signup, login; first deploy | 🚧 repo, monorepo scaffold and shared package done |
+| Mon 21 Dec | Repo, monorepo, CI; Postgres + Redis; schema; health, signup, login; first deploy | 🚧 repo, monorepo scaffold, shared package and server skeleton (`/api/health`) done |
 | Tue 22 Dec | Scoring engine, simulator, `/balls`, WebSocket with replay, 50-client load test | ⬜ |
 | Wed 23 Dec | Predictions + leaderboard; chat with rate limit and moderation | ⬜ |
 | Thu 24 Dec | Claude gateway, commentary, Ask the match, innings summary | ⬜ |
@@ -228,6 +228,7 @@ are most likely to touch.
 | `BALL_INTERVAL_MS` | no | `2500` | Time between balls (1000–3000) |
 | `OVERS_PER_INNINGS` | no | `20` | Innings length |
 | `SIGNUP_RATE_LIMIT` | no | `30` | Signups per minute per IP |
+| `TRUST_PROXY_HOPS` | no | `0` | Proxies in front of the app; set `1` on Railway so rate limits see real IPs |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | no | — | Enables wicket push notifications |
 
 Never commit `.env`. Only `.env.example` belongs in git.
@@ -527,6 +528,7 @@ Results are only ever copied from real runs. A _TBD_ is better than an estimate.
 
 | Date | Change |
 |---|---|
+| 22 Dec 2026 | Server skeleton: zod-checked config, pino logs with redaction, Express with the error envelope, request ids, 10 KB/415 body rules, exact `/api/health`, one `http.Server` with graceful shutdown; new `TRUST_PROXY_HOPS` setting; 25 tests |
 | 22 Dec 2026 | Shared package `@krikbuzz/shared`: common schemas, the 19 API error codes with their HTTP status, error envelope, contract constants; 38 unit tests |
 | 22 Dec 2026 | Monorepo scaffold: pnpm workspace, strict TypeScript, ESLint with architecture boundaries, Prettier, `.gitignore`, `.env.example` |
 | 21 Dec 2026 | Project documentation: PRD, DESIGN, ARCHITECTURE, DATABASE, API, AGENTS, CLAUDE, README, PLAN, SETUP, FEATURES, AUTHENTICATION, TESTING, DEBUGGING |

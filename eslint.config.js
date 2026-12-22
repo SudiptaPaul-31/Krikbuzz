@@ -102,6 +102,7 @@ export default tseslint.config(
       'import/resolver': {
         typescript: {
           alwaysTryTypes: true,
+          noWarnOnMultipleProjects: true,
           project: ['apps/*/tsconfig.json', 'packages/*/tsconfig.json'],
         },
       },
