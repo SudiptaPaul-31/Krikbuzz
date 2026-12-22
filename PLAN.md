@@ -93,10 +93,10 @@ Run at the end of each day against the **live URL**. A failed gate is fixed befo
 
 **Goal:** a public URL that passes the auth contract, with CI and the full schema in place.
 
-#### [ ] 0.1 Repository and monorepo scaffold
+#### [x] 0.1 Repository and monorepo scaffold
 - **Implements:** ARCHITECTURE §4, §5.1; PRD §17 (repo created after 21 Dec).
 - **Steps:**
-  1. Create the **public** GitHub repo `krikbuzz-live`; `git init`; first commit is the docs folder as-is.
+  1. Create the **public** GitHub repo `SudiptaPaul-31/Krikbuzz`; `git init`; first commit is the docs folder as-is.
   2. Add `pnpm-workspace.yaml` (`apps/*`, `packages/*`), root `package.json` scripts (`dev`, `build`, `lint`, `typecheck`, `test`, `test:e2e`, `db:migrate`, `seed`, `eval:ai`), `.nvmrc` (22), `tsconfig.base.json` (`strict`, ESM, `noUncheckedIndexedAccess`).
   3. ESLint flat config with `typescript-eslint` and `eslint-plugin-boundaries` encoding ARCHITECTURE §5.3; Prettier.
   4. `.gitignore` (`.env`, `node_modules`, `.next`, `dist`), `.env.example` with every variable from ARCHITECTURE §15 and AGENTS §11.

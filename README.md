@@ -1,7 +1,7 @@
 # Krikbuzz Live
 
 <!-- Add the CI badge once the GitHub repo exists:
-[![CI](https://github.com/<owner>/krikbuzz-live/actions/workflows/ci.yml/badge.svg)](https://github.com/<owner>/krikbuzz-live/actions/workflows/ci.yml)
+[![CI](https://github.com/SudiptaPaul-31/Krikbuzz/actions/workflows/ci.yml/badge.svg)](https://github.com/SudiptaPaul-31/Krikbuzz/actions/workflows/ci.yml)
 -->
 
 **A mobile-first live cricket match centre.** One simulated match is always being played. Every
@@ -9,7 +9,7 @@ ball reaches every fan in under a second, fans who lose their connection get eve
 back in order, and fans can predict the next over, chat with each other and ask questions that an
 AI answers only from the match's real data.
 
-> **Project status: planning complete, code not started.**
+> **Project status: building. Monorepo scaffold in place; next up is the shared package.**
 > The design documents are done; the build follows the plan in [Progress](#progress).
 > Sections marked _TBD_ are filled in as each part ships.
 
@@ -92,7 +92,7 @@ Updated as work lands. ✅ done · 🚧 in progress · ⬜ not started. Task-lev
 | Day | Milestone | Status |
 |---|---|---|
 | Mon 21 Dec | Design docs: PRD, DESIGN, ARCHITECTURE, DATABASE, API, AGENTS, README, PLAN | ✅ |
-| Mon 21 Dec | Repo, monorepo, CI; Postgres + Redis; schema; health, signup, login; first deploy | ⬜ |
+| Mon 21 Dec | Repo, monorepo, CI; Postgres + Redis; schema; health, signup, login; first deploy | 🚧 repo and monorepo scaffold done |
 | Tue 22 Dec | Scoring engine, simulator, `/balls`, WebSocket with replay, 50-client load test | ⬜ |
 | Wed 23 Dec | Predictions + leaderboard; chat with rate limit and moderation | ⬜ |
 | Thu 24 Dec | Claude gateway, commentary, Ask the match, innings summary | ⬜ |
@@ -154,11 +154,11 @@ Updated as work lands. ✅ done · 🚧 in progress · ⬜ not started. Task-lev
 ### 2. Get the code
 
 ```bash
-git clone https://github.com/<owner>/krikbuzz-live.git
+git clone https://github.com/SudiptaPaul-31/Krikbuzz.git
 ```
 
 ```bash
-cd krikbuzz-live && pnpm install
+cd Krikbuzz && pnpm install
 ```
 
 ### 3. Configure your environment
@@ -438,7 +438,7 @@ Details: [ARCHITECTURE.md §21](ARCHITECTURE.md).
 ## Project structure
 
 ```
-krikbuzz-live/
+Krikbuzz/
 ├─ apps/
 │  ├─ server/     Express API, WebSocket hub, simulator, Claude agents
 │  └─ web/        Next.js mobile app, PWA
@@ -527,6 +527,7 @@ Results are only ever copied from real runs. A _TBD_ is better than an estimate.
 
 | Date | Change |
 |---|---|
+| 22 Dec 2026 | Monorepo scaffold: pnpm workspace, strict TypeScript, ESLint with architecture boundaries, Prettier, `.gitignore`, `.env.example` |
 | 21 Dec 2026 | Project documentation: PRD, DESIGN, ARCHITECTURE, DATABASE, API, AGENTS, CLAUDE, README, PLAN, SETUP, FEATURES, AUTHENTICATION, TESTING, DEBUGGING |
 
 ---

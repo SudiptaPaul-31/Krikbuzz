@@ -1,0 +1,42 @@
+{
+  "name": "krikbuzz",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Krikbuzz Live: mobile-first live cricket match centre",
+  "type": "module",
+  "packageManager": "pnpm@12.16.1",
+  "engines": {
+    "node": ">=22 <23"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @krikbuzz/shared build && pnpm -r --parallel --filter \"./apps/*\" dev",
+    "build": "pnpm --filter @krikbuzz/shared build && pnpm --filter @krikbuzz/web build && pnpm --filter @krikbuzz/server build",
+    "start": "pnpm --filter @krikbuzz/server start",
+    "lint": "eslint .",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "test": "pnpm -r --if-present test",
+    "test:e2e": "pnpm --filter @krikbuzz/web test:e2e",
+    "test:chaos": "pnpm --filter @krikbuzz/server test:chaos",
+    "db:generate": "pnpm --filter @krikbuzz/server db:generate",
+    "db:migrate": "pnpm --filter @krikbuzz/server db:migrate",
+    "seed": "pnpm --filter @krikbuzz/server seed",
+    "seed:game": "pnpm --filter @krikbuzz/server seed:game",
+    "eval:ai": "tsx scripts/eval-ai.ts",
+    "load:ws": "tsx scripts/load-ws.ts",
+    "smoke": "tsx scripts/smoke.ts",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-import-resolver-typescript": "^4.4.6",
+    "eslint-plugin-boundaries": "^7.4.5",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.3",
+    "tsx": "^4.23.16",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.76.0"
+  }
+}

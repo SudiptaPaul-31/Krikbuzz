@@ -1,0 +1,8 @@
+# Hand-formatted docs (tables and wrapping are deliberate)
+*.md
+pnpm-lock.yaml
+node_modules/
+dist/
+.next/
+coverage/
+reports/

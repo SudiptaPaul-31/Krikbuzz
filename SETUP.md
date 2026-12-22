@@ -57,7 +57,9 @@ fnm install 22 && fnm default 22
 corepack enable && corepack prepare pnpm@latest --activate
 ```
 
-Check: `node -v` prints `v22.x`, `pnpm -v` prints `9.x` or newer.
+Check: `node -v` prints `v22.x`, `pnpm -v` prints `9.x` or newer (the repo pins pnpm 12.16.1 in `packageManager`).
+
+If your default Node is newer (for example 26), keep it and let fnm switch to 22 inside the repo: `.nvmrc` says 22, and `fnm env --use-on-cd` picks it up when you `cd` in.
 
 ### 1.3 Docker Desktop
 
@@ -131,7 +133,7 @@ git add . && git commit -m "docs: add product, design, architecture, database, A
 ```
 
 ```bash
-gh repo create krikbuzz-live --public --source . --push
+gh repo create Krikbuzz --public --source . --push
 ```
 
 ### 3.2 Workspace files
@@ -156,10 +158,10 @@ packages:
 
 ```json
 {
-  "name": "krikbuzz-live",
+  "name": "krikbuzz",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@9.15.0",
+  "packageManager": "pnpm@12.16.1",
   "engines": { "node": ">=22 <23" },
   "scripts": {
     "dev": "pnpm --filter @krikbuzz/shared build && pnpm -r --parallel --filter ./apps/* dev",
@@ -243,48 +245,23 @@ charset = utf-8
 ### 3.3 Root dev dependencies
 
 ```bash
-pnpm add -Dw typescript tsx prettier eslint @eslint/js typescript-eslint eslint-plugin-boundaries eslint-config-prettier
+pnpm add -Dw "typescript@<6.1" tsx prettier eslint @eslint/js typescript-eslint eslint-plugin-boundaries eslint-import-resolver-typescript eslint-config-prettier globals
 ```
 
-**`eslint.config.js`** (dependency rules from ARCHITECTURE §5.3)
+- **TypeScript is pinned below 6.1** because `typescript-eslint` 8 supports `>=4.8.4 <6.1.0`. Raise the pin only when typescript-eslint supports the newer version.
+- **pnpm 10+ blocks dependency build scripts** until approved. `esbuild` (used by `tsx`) is approved in `pnpm-workspace.yaml` under `allowBuilds`; approve new ones with `pnpm approve-builds <package>` after checking what the script does.
 
-```js
-import js from '@eslint/js';
-import tseslint from 'typescript-eslint';
-import boundaries from 'eslint-plugin-boundaries';
-import prettier from 'eslint-config-prettier';
+**`eslint.config.js`** (dependency rules from ARCHITECTURE §5.3) is in the repo root. It uses
+`eslint-plugin-boundaries` 7 (`boundaries/dependencies` with `policies`) to keep the layers apart:
+`web` never imports server code; `shared` imports nothing of ours; lower server layers (`config`,
+`db`, `redis`) never import higher ones. It also uses `no-restricted-imports` to enforce that:
 
-export default tseslint.config(
-  { ignores: ['**/dist/**', '**/.next/**', '**/coverage/**'] },
-  js.configs.recommended,
-  ...tseslint.configs.recommended,
-  {
-    plugins: { boundaries },
-    settings: {
-      'boundaries/elements': [
-        { type: 'shared', pattern: 'packages/shared/*' },
-        { type: 'web', pattern: 'apps/web/*' },
-        { type: 'server', pattern: 'apps/server/*' },
-      ],
-    },
-    rules: {
-      'boundaries/element-types': ['error', {
-        default: 'disallow',
-        rules: [
-          { from: 'shared', allow: ['shared'] },
-          { from: 'web', allow: ['web', 'shared'] },
-          { from: 'server', allow: ['server', 'shared'] },
-        ],
-      }],
-      'no-restricted-imports': ['error', {
-        paths: [{ name: '@anthropic-ai/sdk', message: 'Only apps/server/src/ai/llm.ts may import the Claude SDK (AGENTS.md §4).' }],
-      }],
-    },
-  },
-  { files: ['apps/server/src/ai/llm.ts'], rules: { 'no-restricted-imports': 'off' } },
-  prettier,
-);
-```
+- only `apps/server/src/ai/llm.ts` imports `@anthropic-ai/sdk`;
+- only `db/`, `repo.ts` files and the ball writer import `drizzle-orm`;
+- routes never import a repository, and a module's service never imports another module's repository;
+- `packages/shared` uses no Node APIs, and its `scoring/` never calls `Date.now()` or `Math.random()`.
+
+Each rule was checked against throwaway files that break it before the scaffold was committed.
 
 ### 3.4 Shared package
 
@@ -672,7 +649,7 @@ Railway is the default host (ARCHITECTURE §3.2). The same steps map onto Fly.io
 
 ### 7.1 Create the project and data services
 
-1. `railway init` in the repo folder, name it `krikbuzz-live`.
+1. `railway init` in the repo folder, name it `krikbuzz`.
 2. In the Railway dashboard: **New → Database → PostgreSQL**, then **New → Database → Redis**.
 3. Set both services' region to **Singapore** (or the closest Asia region offered). The app must be in the same region (ARCHITECTURE §3.2).
 4. Confirm the plan keeps services always on, and that Postgres storage is **≥ 2 GB** (DATABASE §10.1).
@@ -736,7 +713,7 @@ Store the passwords only in Railway variables.
 
 ### 7.4 App service
 
-1. **New → GitHub repo → krikbuzz-live**. Builder: Dockerfile at `infra/Dockerfile`.
+1. **New → GitHub repo → SudiptaPaul-31/Krikbuzz**. Builder: Dockerfile at `infra/Dockerfile`.
 2. Region: the same as the databases.
 3. Add `railway.json` at the repo root so settings live in git:
 
@@ -940,7 +917,7 @@ This requires the `test` job to pass before merging into `main`. Skip it if you 
 
 Matches PLAN Day 1 gate and grows as features land.
 
-- [ ] `node -v` → 22.x, `pnpm -v` → 9.x+, `docker compose ps` → postgres and redis healthy
+- [ ] `node -v` → 22.x (inside the repo), `pnpm -v` → 9.x+, `docker compose ps` → postgres and redis healthy
 - [ ] `pnpm lint && pnpm typecheck && pnpm test` pass locally
 - [ ] `localhost:3000/api/health` and the live URL both return exactly `{"status":"ok"}`
 - [ ] Signup with a new email → 201; the same email again → 409; a fan calling `/api/matches/demo/simulate` → 403
