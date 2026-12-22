@@ -1,15 +1,13 @@
 # Krikbuzz Live
 
-<!-- Add the CI badge once the GitHub repo exists:
 [![CI](https://github.com/SudiptaPaul-31/Krikbuzz/actions/workflows/ci.yml/badge.svg)](https://github.com/SudiptaPaul-31/Krikbuzz/actions/workflows/ci.yml)
--->
 
 **A mobile-first live cricket match centre.** One simulated match is always being played. Every
 ball reaches every fan in under a second, fans who lose their connection get every missed ball
 back in order, and fans can predict the next over, chat with each other and ask questions that an
 AI answers only from the match's real data.
 
-> **Project status: building. Monorepo, shared package, server, web shell and database schema in place. Sign-up, login and role guards work, with rate limits shared through Redis. Next up is continuous integration.**
+> **Project status: building. Monorepo, shared package, server, web shell and database schema in place. Sign-up, login and role guards work, with rate limits shared through Redis. Every push runs CI against real Postgres and Redis. Next up is the first production deploy.**
 > The design documents are done; the build follows the plan in [Progress](#progress).
 > Sections marked _TBD_ are filled in as each part ships.
 
@@ -92,7 +90,7 @@ Updated as work lands. ✅ done · 🚧 in progress · ⬜ not started. Task-lev
 | Day | Milestone | Status |
 |---|---|---|
 | Mon 21 Dec | Design docs: PRD, DESIGN, ARCHITECTURE, DATABASE, API, AGENTS, README, PLAN | ✅ |
-| Mon 21 Dec | Repo, monorepo, CI; Postgres + Redis; schema; health, signup, login; first deploy | 🚧 repo, monorepo scaffold, shared package, server skeleton (`/api/health`), web shell, database schema and seed, signup/login/roles done |
+| Mon 21 Dec | Repo, monorepo, CI; Postgres + Redis; schema; health, signup, login; first deploy | 🚧 repo, monorepo scaffold, shared package, server skeleton (`/api/health`), web shell, database schema and seed, signup/login/roles, CI done |
 | Tue 22 Dec | Scoring engine, simulator, `/balls`, WebSocket with replay, 50-client load test | ⬜ |
 | Wed 23 Dec | Predictions + leaderboard; chat with rate limit and moderation | ⬜ |
 | Thu 24 Dec | Claude gateway, commentary, Ask the match, innings summary | ⬜ |
@@ -528,6 +526,7 @@ Results are only ever copied from real runs. A _TBD_ is better than an estimate.
 
 | Date | Change |
 |---|---|
+| 22 Dec 2026 | CI: GitHub Actions on every push and PR (format, lint, typecheck, migrate + seed twice, all tests against Postgres 16 and Redis 7 service containers, build, secret check on the build output, gitleaks, `pnpm audit`); database and Redis tests can't be skipped in CI; Next's bundled PostCSS lifted to 8.5.35 to clear two high-severity advisories |
 | 22 Dec 2026 | Auth: `POST /api/auth/signup`, `/login`, `GET /me`; bcrypt cost 12 over SHA-256, HS256 tokens (24 h) checked against the database on every request, `requireRole`; Redis sliding-window limits (signup per IP, login per IP and per account) with an in-memory fallback; demo fan seed fixed to match login hashing; 47 new tests |
 | 22 Dec 2026 | Database: Drizzle schema matching DATABASE.md, three migrations (functions, tables, triggers/storage/grants), three roles, idempotent seed (2 teams, 22 fictional players, demo match, demo fan, admins); 58 database tests for constraints, roles and bucket parity |
 | 22 Dec 2026 | Web shell: Next.js 15 served by the API server on the same port, DESIGN.md tokens for night and day, Archivo variable font self-hosted, the 8-icon set with a lint guard, placeholder pages |

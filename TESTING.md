@@ -173,7 +173,7 @@ skipped, and each skipped test's name says which variable to set.
 
 Redis: set `TEST_REDIS_URL` to run the auth contract suite against a real Redis (each file uses its
 own key prefix, `t:<database name>:`) and to run the two-instance rate-limit test. Without it the
-suite uses a fresh in-memory limiter and skips only that test. Redis isolation: each file gets a key prefix
+suite uses a fresh in-memory limiter and skips only that test. In CI (`CI=true`) both variables are required: a missing one fails the run instead of skipping suites. Redis isolation: each file gets a key prefix
 (`t:<random>:`) through the key builder in `redis/keys.ts`, flushed with `SCAN`+`DEL` afterwards.
 
 ### 3.5 Environment for tests

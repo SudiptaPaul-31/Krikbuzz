@@ -161,10 +161,11 @@ Run at the end of each day against the **live URL**. A failed gate is fixed befo
 - **Notes:** the Lua script lives in `redis/rate-limit.ts` (a `.lua` file isn't bundled by tsup); the per-account login limit (20 / 15 min) and `ver`/`iss`/`aud` claims came in here because they were cheap; startup waits up to 3 s for Redis so early requests don't drop to the in-memory fallback. Also fixed the seed from 0.5: it now hashes the demo fan's password with the same function as signup (moved its CLI to `src/seed-cli.ts`), so the demo login works.
 - **Commit:** `feat(auth): add signup, login and role guards with Redis rate limits`
 
-#### [ ] 0.7 Continuous integration
+#### [x] 0.7 Continuous integration
 - **Implements:** ARCHITECTURE §18.2; PRD §14.
 - **Steps:** `.github/workflows/ci.yml`: install → lint → typecheck → unit → contract (Postgres + Redis service containers) → build → gitleaks → `pnpm audit --audit-level high`. Add the CI badge to README.
 - **Done when:** a push turns the badge green.
+- **Notes:** also runs the format check, migrate + seed twice, and a secret grep on the build output. Database and Redis suites fail instead of skipping when `CI=true`. Current action majors (the Node 20 ones no longer run). gitleaks has a small allowlist (`.gitleaks.toml`) for empty env placeholders; the audit needed a pnpm override for Next's bundled PostCSS.
 - **Commit:** `ci: run lint, typecheck, tests, gitleaks and audit on every push`
 
 #### [ ] 0.8 First production deploy

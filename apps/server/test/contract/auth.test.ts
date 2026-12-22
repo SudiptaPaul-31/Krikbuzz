@@ -16,6 +16,7 @@ import { requireRole } from '../../src/http/middleware/require-role.js';
 import { createRedis, waitForRedis, type Redis } from '../../src/redis/client.js';
 import { createMemoryRateLimiter } from '../../src/redis/rate-limit.js';
 import {
+  requireInCi,
   createTestDatabase,
   hasTestDatabase,
   SKIP_REASON,
@@ -25,6 +26,7 @@ import {
 const SECRET = 'contract-test-secret-at-least-thirty-two-chars';
 const ADMIN_EMAIL = 'boss@example.com';
 const REDIS_URL = process.env.TEST_REDIS_URL;
+requireInCi('TEST_REDIS_URL', REDIS_URL);
 const logger = pino({ level: 'silent' });
 
 let ipCounter = 0;

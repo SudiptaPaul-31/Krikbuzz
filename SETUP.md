@@ -837,51 +837,22 @@ gh secret set HEALTH_TOKEN
 
 ### 8.2 `.github/workflows/ci.yml` (every push and PR)
 
-```yaml
-name: CI
-on: [push, pull_request]
+The workflow is committed at [`.github/workflows/ci.yml`](.github/workflows/ci.yml); read it there
+rather than a copy here. One job, `test`, on `ubuntu-latest` with `postgres:16` and `redis:7`
+service containers:
 
-jobs:
-  test:
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16
-        env: { POSTGRES_PASSWORD: postgres_local }
-        ports: ["5432:5432"]
-        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-retries 30
-      redis:
-        image: redis:7
-        ports: ["6379:6379"]
-        options: --health-cmd "redis-cli ping" --health-interval 2s --health-retries 30
-    env:
-      NODE_ENV: test
-      JWT_SECRET: ci-only-secret-at-least-thirty-two-characters
-      DATABASE_URL: postgres://krikbuzz_app:app_local@localhost:5432/krikbuzz
-      DATABASE_AI_RO_URL: postgres://krikbuzz_ai_ro:ai_ro_local@localhost:5432/krikbuzz
-      DATABASE_LEADER_URL: postgres://krikbuzz_app:app_local@localhost:5432/krikbuzz
-      DATABASE_MIGRATE_URL: postgres://krikbuzz_migrate:migrate_local@localhost:5432/krikbuzz
-      REDIS_URL: redis://localhost:6379
-      AI_ENABLED: "false"
-    steps:
-      - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: pnpm }
-      - run: pnpm install --frozen-lockfile
-      - run: PGPASSWORD=postgres_local psql -h localhost -U postgres -f infra/postgres/init.sql
-      - run: pnpm lint
-      - run: pnpm typecheck
-      - run: pnpm db:migrate
-      - run: pnpm test
-      - run: pnpm build
-      - uses: gitleaks/gitleaks-action@v2
-        env: { GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
-      - run: pnpm audit --audit-level high
-```
+install (`--frozen-lockfile`) → format check → lint → typecheck → `infra/postgres/init.sql` →
+migrate + seed, twice (both must be idempotent) → `pnpm test` → `pnpm build` → no `JWT_SECRET`
+value or `sk-ant-` key in the build output → gitleaks → `pnpm audit --audit-level high`.
 
-CI runs with `AI_ENABLED=false`, so tests use recorded Claude responses and cost nothing.
+What to know:
+
+- **Nothing is skipped in CI.** The workflow sets `TEST_DATABASE_ADMIN_URL` and `TEST_REDIS_URL`; with `CI=true` the database and Redis suites throw instead of skipping if either is missing (`apps/server/test/db/harness.ts`).
+- **Action versions:** `actions/checkout@v7`, `actions/setup-node@v7` (Node from `.nvmrc`), `pnpm/action-setup@v6` (pnpm 12 needs ≥ 6.1; the version comes from `packageManager`), `gitleaks/gitleaks-action@v3`. The older majors ran on Node 20, which GitHub removed from its runners in September 2026.
+- **gitleaks** uses [`.gitleaks.toml`](.gitleaks.toml): the default rules plus one allowlist for empty placeholders like `ANTHROPIC_API_KEY=` (the generic rule otherwise reads the next line's `NAME=` as a secret). The version is pinned to the one that config was tested with. Run it locally with `gitleaks git --config .gitleaks.toml .` (`brew install gitleaks`).
+- **Audit:** Next 15 pins PostCSS 8.4.31, which has two high-severity advisories; `pnpm-workspace.yaml` overrides only Next's copy to `^8.5.35`. Remove the override when Next ships a patched PostCSS.
+- **Lint the workflow** locally with `actionlint` (`brew install actionlint`).
+- CI runs with `AI_ENABLED=false`, so no step calls Claude or spends API credit.
 
 ### 8.3 `.github/workflows/nightly.yml`
 
@@ -895,10 +866,10 @@ jobs:
   live-checks:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: pnpm }
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: pnpm load:ws -- --url "${{ secrets.LIVE_URL }}" --clients 50 --minutes 2
       - run: pnpm eval:ai

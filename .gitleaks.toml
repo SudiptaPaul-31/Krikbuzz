@@ -1,0 +1,15 @@
+# gitleaks config: the default rules, plus one narrow allowlist.
+title = "Krikbuzz gitleaks config"
+
+[extend]
+useDefault = true
+
+# Empty placeholders such as `ANTHROPIC_API_KEY=` in .env.example and the docs: the generic-api-key
+# rule reads across the line break and takes the next line's `NAME=` as the value. Only a "secret"
+# that is itself an env-var assignment is ignored, which can never be a real credential; a real
+# value on the same line is still caught. (Tested: a path condition here silently allowlisted
+# whole files in gitleaks 8.30, so this deliberately has none.)
+[[allowlists]]
+description = "Empty env placeholders followed by another variable"
+regexTarget = "secret"
+regexes = ['''^[A-Z][A-Z0-9_]*=''']

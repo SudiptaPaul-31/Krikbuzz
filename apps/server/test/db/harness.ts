@@ -6,6 +6,18 @@ import pg from 'pg';
 import { runMigrations } from '../../src/db/migrate.js';
 
 export const ADMIN_URL = process.env.TEST_DATABASE_ADMIN_URL;
+
+/**
+ * Locally, suites that need a service are skipped when it isn't configured. In CI (`CI=true`,
+ * set by GitHub Actions) a missing service is an error, so a misconfigured workflow can't go
+ * green by skipping every database test.
+ */
+export function requireInCi(variable: string, value: string | undefined): void {
+  if (process.env.CI === 'true' && !value) {
+    throw new Error(`${variable} must be set in CI; database and Redis suites may not be skipped.`);
+  }
+}
+requireInCi('TEST_DATABASE_ADMIN_URL', ADMIN_URL);
 export const hasTestDatabase = Boolean(ADMIN_URL);
 export const SKIP_REASON =
   'set TEST_DATABASE_ADMIN_URL to a Postgres 16 superuser URL to run database tests';
