@@ -16,6 +16,7 @@ import {
   createTestDatabase,
   hasTestDatabase,
   SKIP_REASON,
+  teardownSafe,
   type TestDatabase,
 } from '../db/harness.js';
 
@@ -69,7 +70,7 @@ describe.skipIf(!hasTestDatabase)(`predictions routes (${SKIP_REASON})`, () => {
     t = await createTestDatabase();
     await release({ DATABASE_MIGRATE_URL: t.urlFor('krikbuzz_migrate') });
     // Enough connections for the concurrent inserts to really run at once.
-    pool = new pg.Pool({ connectionString: t.urlFor('krikbuzz_app'), max: 30 });
+    pool = teardownSafe(new pg.Pool({ connectionString: t.urlFor('krikbuzz_app'), max: 30 }));
     const db = drizzle(pool, { schema });
     const simRepo = createSimRepo(db);
     const roster = await simRepo.loadRoster('demo');

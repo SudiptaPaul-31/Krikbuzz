@@ -101,9 +101,11 @@ export async function createTestDatabase(): Promise<TestDatabase> {
   };
   await runMigrations(urlFor('krikbuzz_migrate'));
 
-  const migrate = new pg.Pool({ connectionString: urlFor('krikbuzz_migrate'), max: 2 });
-  const app = new pg.Pool({ connectionString: urlFor('krikbuzz_app'), max: 2 });
-  const ai = new pg.Pool({ connectionString: urlFor('krikbuzz_ai_ro'), max: 2 });
+  const migrate = teardownSafe(
+    new pg.Pool({ connectionString: urlFor('krikbuzz_migrate'), max: 2 }),
+  );
+  const app = teardownSafe(new pg.Pool({ connectionString: urlFor('krikbuzz_app'), max: 2 }));
+  const ai = teardownSafe(new pg.Pool({ connectionString: urlFor('krikbuzz_ai_ro'), max: 2 }));
 
   return {
     name,
@@ -116,6 +118,18 @@ export async function createTestDatabase(): Promise<TestDatabase> {
       await adminQuery(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
     },
   };
+}
+
+/**
+ * `DROP DATABASE … WITH (FORCE)` terminates backends (57P01) that a pool may still be closing; an
+ * idle client then emits 'error', which crashes the run if the pool has no listener. Only that
+ * code is ignored: any other idle-client error still fails the test run.
+ */
+export function teardownSafe(pool: pg.Pool): pg.Pool {
+  pool.on('error', (err: Error & { code?: string }) => {
+    if (err.code !== '57P01') throw err;
+  });
+  return pool;
 }
 
 /** Runs `fn` and returns the Postgres error code it failed with (or 'ok'). */
