@@ -71,7 +71,9 @@ const layerPolicies = [
   { from: 'scripts', allow: ['scripts', 'shared', 'server-root', 'server-ai', 'server-db'] },
 ];
 
-const restrictedEverywhere = [
+// Packages only specific files may import. Subpaths (`drizzle-orm/pg-core`, `@anthropic-ai/sdk/…`)
+// are covered too: `paths` alone matches the bare package name only.
+const restrictedPackages = [
   {
     name: '@anthropic-ai/sdk',
     message: 'Only apps/server/src/ai/llm.ts may import the Claude SDK (AGENTS.md §4).',
@@ -80,6 +82,15 @@ const restrictedEverywhere = [
     name: 'drizzle-orm',
     message: 'Only db/, repo.ts files and the ball writer may use Drizzle (ARCHITECTURE.md §5.3).',
   },
+];
+const restrictedPaths = (except = []) =>
+  restrictedPackages.filter((pkg) => !except.includes(pkg.name));
+const restrictedPatterns = (except = []) =>
+  restrictedPaths(except).map((pkg) => ({ group: [`${pkg.name}/*`], message: pkg.message }));
+/** The no-restricted-imports rule with the package bans, minus `except`, plus extra patterns. */
+const restrictImports = ({ except = [], patterns = [] } = {}) => [
+  'error',
+  { paths: restrictedPaths(except), patterns: [...restrictedPatterns(except), ...patterns] },
 ];
 
 export default tseslint.config(
@@ -135,7 +146,7 @@ export default tseslint.config(
           })),
         },
       ],
-      'no-restricted-imports': ['error', { paths: restrictedEverywhere }],
+      'no-restricted-imports': restrictImports(),
       '@typescript-eslint/no-unused-vars': [
         'error',
         { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
@@ -147,10 +158,7 @@ export default tseslint.config(
   {
     files: [`${SERVER}/ai/llm.ts`],
     rules: {
-      'no-restricted-imports': [
-        'error',
-        { paths: restrictedEverywhere.filter((p) => p.name !== '@anthropic-ai/sdk') },
-      ],
+      'no-restricted-imports': restrictImports({ except: ['@anthropic-ai/sdk'] }),
     },
   },
 
@@ -161,12 +169,10 @@ export default tseslint.config(
       '**/repo.ts',
       `${SERVER}/sim/ball-writer.ts`,
       `${SERVER}/ai/**/repo.ts`,
+      'apps/server/test/**',
     ],
     rules: {
-      'no-restricted-imports': [
-        'error',
-        { paths: restrictedEverywhere.filter((p) => p.name !== 'drizzle-orm') },
-      ],
+      'no-restricted-imports': restrictImports({ except: ['drizzle-orm'] }),
     },
   },
 
@@ -177,8 +183,9 @@ export default tseslint.config(
       'no-restricted-imports': [
         'error',
         {
-          paths: restrictedEverywhere,
+          paths: restrictedPaths(),
           patterns: [
+            ...restrictedPatterns(),
             {
               group: ['**/repo', '**/repo.js'],
               message: 'Routes call services, not repositories.',
@@ -196,8 +203,9 @@ export default tseslint.config(
       'no-restricted-imports': [
         'error',
         {
-          paths: restrictedEverywhere,
+          paths: restrictedPaths(),
           patterns: [
+            ...restrictedPatterns(),
             {
               group: ['../*/repo', '../*/repo.js'],
               message: "Use the other module's service, not its repository.",
@@ -216,7 +224,9 @@ export default tseslint.config(
       'no-restricted-imports': [
         'error',
         {
+          paths: restrictedPaths(),
           patterns: [
+            ...restrictedPatterns(),
             {
               group: ['node:*', 'fs', 'net', 'http', 'path', 'crypto'],
               message: 'packages/shared must not use Node APIs.',
@@ -253,8 +263,9 @@ export default tseslint.config(
       'no-restricted-imports': [
         'error',
         {
-          paths: restrictedEverywhere,
+          paths: restrictedPaths(),
           patterns: [
+            ...restrictedPatterns(),
             {
               group: [
                 '@phosphor-icons/*',
@@ -278,8 +289,9 @@ export default tseslint.config(
       'no-restricted-imports': [
         'error',
         {
-          paths: restrictedEverywhere,
+          paths: restrictedPaths(),
           patterns: [
+            ...restrictedPatterns(),
             {
               regex: '^@phosphor-icons/(?!react/dist/ssr/[A-Za-z]+$)',
               message:

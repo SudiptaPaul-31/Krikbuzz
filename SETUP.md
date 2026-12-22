@@ -249,7 +249,7 @@ pnpm add -Dw "typescript@<6.1" tsx prettier eslint @eslint/js typescript-eslint 
 ```
 
 - **TypeScript is pinned below 6.1** because `typescript-eslint` 8 supports `>=4.8.4 <6.1.0`. Raise the pin only when typescript-eslint supports the newer version.
-- **pnpm 10+ blocks dependency build scripts** until approved. `esbuild` (used by `tsx`) is approved in `pnpm-workspace.yaml` under `allowBuilds`; approve new ones with `pnpm approve-builds <package>` after checking what the script does.
+- **pnpm 10+ blocks dependency build scripts** until approved. `esbuild` (used by `tsx`) and `bcrypt` (its install step picks the prebuilt native binary) are approved in `pnpm-workspace.yaml` under `allowBuilds`; approve new ones with `pnpm approve-builds <package>` after checking what the script does.
 
 **`eslint.config.js`** (dependency rules from ARCHITECTURE §5.3) is in the repo root. It uses
 `eslint-plugin-boundaries` 7 (`boundaries/dependencies` with `policies`) to keep the layers apart:
@@ -500,6 +500,34 @@ docker compose down -v && docker compose up -d postgres redis
 
 `down -v` deletes the local database volume; only use it for local data you don't need.
 
+The repo's `docker-compose.yml` currently has only `postgres` and `redis`; the `prod-like` services
+in §4.2 (`app1`, `app2`, `nginx`) are added with the Dockerfile.
+
+**Port 5432 already taken?** A Postgres installed with Homebrew (`brew services list`) usually
+listens there. Either stop it while you work (`brew services stop postgresql@18`), or change the
+mapping to `"5433:5432"` and use port 5433 in your `.env` URLs.
+
+### 4.5 Without Docker (Homebrew Postgres 16)
+
+Any Postgres 16 works. With `brew install postgresql@16`, run a private server for this project on
+its own port, so it never touches another Postgres you have:
+
+```bash
+LC_ALL=en_US.UTF-8 /opt/homebrew/opt/postgresql@16/bin/initdb -D .pgdata -U postgres --auth=trust
+```
+
+```bash
+LC_ALL=en_US.UTF-8 /opt/homebrew/opt/postgresql@16/bin/pg_ctl -D .pgdata -o "-p 54329 -c shared_preload_libraries=pg_stat_statements" -l .pgdata/log.txt start
+```
+
+```bash
+/opt/homebrew/opt/postgresql@16/bin/psql -h 127.0.0.1 -p 54329 -U postgres -f infra/postgres/init.sql
+```
+
+Then use port 54329 in the `.env` URLs. `LC_ALL` matters: without a valid locale, Postgres 16 on
+recent macOS refuses to start ("postmaster became multithreaded during startup"). `.pgdata/` is
+git-ignored. Redis is not needed until the realtime tasks.
+
 ---
 
 ## 5. Environment variables
@@ -591,6 +619,11 @@ Put your own email in `ADMIN_EMAILS` to get the admin role when you sign up.
 ```bash
 pnpm db:migrate && pnpm seed
 ```
+
+Both run as `DATABASE_MIGRATE_URL` (the schema owner) and are safe to repeat: migrations already
+applied are skipped, and the seed never resets a match in progress or an existing account. The
+seed creates the demo fan only when `DEMO_FAN_EMAIL` and `DEMO_FAN_PASSWORD` are set, and promotes
+`ADMIN_EMAILS` accounts that exist.
 
 ```bash
 pnpm dev

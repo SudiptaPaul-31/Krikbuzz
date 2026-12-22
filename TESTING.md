@@ -160,15 +160,23 @@ Root scripts (SETUP §3.2) map to: `pnpm test` → all four projects; `pnpm test
 
 ### 3.4 Database isolation
 
-`test/setup/per-file.ts` creates `test_<random>` schema, runs migrations into it, sets the
-connection `search_path`, and drops it after the file. Files run in parallel against one Postgres
-container without sharing rows. Redis isolation: each file gets a key prefix
+`apps/server/test/db/harness.ts` creates a `krikbuzz_t_<random>` **database** owned by
+`krikbuzz_migrate`, runs the migrations into it, opens one pool per role (migrate, app, ai), and
+drops it (`WITH (FORCE)`) after the file. Files run in parallel against one Postgres without
+sharing rows. A database rather than a schema per file, because the generated migrations name
+`public` explicitly and the `citext` extension and grants are per database.
+
+The harness needs `TEST_DATABASE_ADMIN_URL`, a superuser URL for a Postgres 16 server (CI's
+service container, or a local one). It creates the three roles if they are missing, with the same
+local-only passwords as `infra/postgres/init.sql`. Without the variable the database suites are
+skipped, and each skipped test's name says which variable to set. Redis isolation: each file gets a key prefix
 (`t:<random>:`) through the key builder in `redis/keys.ts`, flushed with `SCAN`+`DEL` afterwards.
 
 ### 3.5 Environment for tests
 
 ```dotenv
 NODE_ENV=test
+TEST_DATABASE_ADMIN_URL=postgres://postgres:postgres_local@localhost:5432/postgres
 AI_ENABLED=false               # gateway returns 'disabled' unless a test injects the fake client
 JWT_SECRET=test-secret-at-least-thirty-two-characters-long
 BALL_INTERVAL_MS=2500          # irrelevant: tests drive the simulator with step()

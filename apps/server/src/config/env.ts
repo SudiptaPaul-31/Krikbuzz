@@ -122,3 +122,41 @@ export function loadConfig(source: Record<string, string | undefined>): Config {
     pushEnabled: Boolean(env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY),
   };
 }
+
+// ---------------------------------------------------------------------------
+// Database scripts (`pnpm db:migrate`, `pnpm seed`): only the variables they use, so a migration
+// never needs app secrets such as JWT_SECRET.
+// ---------------------------------------------------------------------------
+
+const adminEmails = z
+  .string()
+  .default('')
+  .transform((s) => [
+    ...new Set(
+      s
+        .split(',')
+        .map((e) => e.trim().toLowerCase())
+        .filter(Boolean),
+    ),
+  ]);
+
+const DbScriptSchema = z.object({
+  /** Schema owner (krikbuzz_migrate locally, the host's admin user in production). */
+  DATABASE_MIGRATE_URL: postgresUrl,
+  ADMIN_EMAILS: adminEmails,
+  DEMO_FAN_EMAIL: optional(z.email()),
+  DEMO_FAN_PASSWORD: optional(z.string().min(8)),
+  OVERS_PER_INNINGS: int(1, 50).default(CRICKET.DEFAULT_OVERS_PER_INNINGS),
+});
+
+export type DbScriptConfig = z.output<typeof DbScriptSchema>;
+
+export function loadDbScriptConfig(source: Record<string, string | undefined>): DbScriptConfig {
+  const parsed = DbScriptSchema.safeParse(source);
+  if (!parsed.success) {
+    throw new ConfigError(
+      parsed.error.issues.map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`),
+    );
+  }
+  return parsed.data;
+}

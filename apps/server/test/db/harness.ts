@@ -1,0 +1,113 @@
+// Fresh database per test file (DATABASE.md §12): created from TEST_DATABASE_ADMIN_URL (a
+// superuser URL; CI's Postgres service or a local throwaway), migrated as krikbuzz_migrate, and
+// dropped afterwards. Without the variable, database suites are skipped and say so.
+import { randomBytes } from 'node:crypto';
+import pg from 'pg';
+import { runMigrations } from '../../src/db/migrate.js';
+
+export const ADMIN_URL = process.env.TEST_DATABASE_ADMIN_URL;
+export const hasTestDatabase = Boolean(ADMIN_URL);
+export const SKIP_REASON =
+  'set TEST_DATABASE_ADMIN_URL to a Postgres 16 superuser URL to run database tests';
+
+// The same local-only passwords as infra/postgres/init.sql: test databases are throwaway.
+const ROLES = [
+  { name: 'krikbuzz_migrate', password: 'migrate_local', extra: 'CREATEROLE' },
+  { name: 'krikbuzz_app', password: 'app_local', extra: '' },
+  { name: 'krikbuzz_ai_ro', password: 'ai_ro_local', extra: '' },
+] as const;
+
+export interface TestDatabase {
+  name: string;
+  /** Connection string for a role on this database. */
+  urlFor(role: 'krikbuzz_migrate' | 'krikbuzz_app' | 'krikbuzz_ai_ro'): string;
+  migrate: pg.Pool;
+  app: pg.Pool;
+  ai: pg.Pool;
+  drop(): Promise<void>;
+}
+
+function withDatabase(url: string, database: string, user?: string, password?: string): string {
+  const u = new URL(url);
+  u.pathname = `/${database}`;
+  if (user) {
+    u.username = user;
+    u.password = password ?? '';
+  }
+  return u.toString();
+}
+
+async function adminQuery(sql: string): Promise<void> {
+  const client = new pg.Client({ connectionString: ADMIN_URL });
+  await client.connect();
+  try {
+    await client.query(sql);
+  } finally {
+    await client.end();
+  }
+}
+
+async function ensureRoles(): Promise<void> {
+  for (const role of ROLES) {
+    // Several test files may race to create the same role: ignore "already exists".
+    try {
+      await adminQuery(
+        `DO $$ BEGIN
+           IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '${role.name}') THEN
+             CREATE ROLE ${role.name} LOGIN PASSWORD '${role.password}' ${role.extra};
+           END IF;
+         END $$`,
+      );
+    } catch (err) {
+      if ((err as { code?: string }).code !== '23505') throw err;
+    }
+  }
+  await adminQuery(`ALTER ROLE krikbuzz_app SET statement_timeout = '5s';
+    ALTER ROLE krikbuzz_app SET lock_timeout = '2s';
+    ALTER ROLE krikbuzz_ai_ro SET statement_timeout = '2s';
+    ALTER ROLE krikbuzz_ai_ro SET default_transaction_read_only = on;`);
+}
+
+/** Creates, migrates and returns a new database. Call `drop()` in afterAll. */
+export async function createTestDatabase(): Promise<TestDatabase> {
+  if (!ADMIN_URL) throw new Error(SKIP_REASON);
+  await ensureRoles();
+  const name = `krikbuzz_t_${randomBytes(6).toString('hex')}`;
+  await adminQuery(`CREATE DATABASE ${name} OWNER krikbuzz_migrate`);
+  const adminOnDb = new pg.Client({ connectionString: withDatabase(ADMIN_URL, name) });
+  await adminOnDb.connect();
+  await adminOnDb.query('ALTER SCHEMA public OWNER TO krikbuzz_migrate');
+  await adminOnDb.end();
+
+  const urlFor: TestDatabase['urlFor'] = (role) => {
+    const password = ROLES.find((r) => r.name === role)?.password;
+    return withDatabase(ADMIN_URL, name, role, password);
+  };
+  await runMigrations(urlFor('krikbuzz_migrate'));
+
+  const migrate = new pg.Pool({ connectionString: urlFor('krikbuzz_migrate'), max: 2 });
+  const app = new pg.Pool({ connectionString: urlFor('krikbuzz_app'), max: 2 });
+  const ai = new pg.Pool({ connectionString: urlFor('krikbuzz_ai_ro'), max: 2 });
+
+  return {
+    name,
+    urlFor,
+    migrate,
+    app,
+    ai,
+    async drop() {
+      await Promise.all([migrate.end(), app.end(), ai.end()]);
+      await adminQuery(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
+    },
+  };
+}
+
+/** Runs `fn` and returns the Postgres error code it failed with (or 'ok'). */
+export async function pgCode(fn: () => Promise<unknown>): Promise<string> {
+  try {
+    await fn();
+    return 'ok';
+  } catch (err) {
+    return (err as { code?: string }).code ?? String(err);
+  }
+}

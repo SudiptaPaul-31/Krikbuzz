@@ -136,7 +136,7 @@ Run at the end of each day against the **live URL**. A failed gate is fixed befo
 - **Done when:** pages render in both themes with no raw hex values in components (`grep -r '#[0-9a-fA-F]\{6\}' apps/web/components` is empty). Also wires Next's handler into `apps/server` so one port serves pages and `/api/*`.
 - **Commit:** `feat(web): add Next.js shell with DESIGN.md tokens, Archivo and icon set`
 
-#### [ ] 0.5 Database schema, migrations and seed
+#### [x] 0.5 Database schema, migrations and seed
 - **Implements:** DATABASE §4 (all DDL), §8.1 (roles), §9.1–9.2; ARCHITECTURE §6.
 - **Steps:**
   1. `docker-compose.yml` with `postgres:16` and `redis:7` services.
@@ -145,7 +145,7 @@ Run at the end of each day against the **live URL**. A failed gate is fixed befo
   4. `db/client.ts` with the `app` and `ai` pools (and the dedicated `leader` client for later).
   5. `db/seed.ts`: 2 teams, 22 fictional players (5 bowlers each), the `demo` match and its `match_state`, demo fan, `ADMIN_EMAILS` promotion. Idempotent.
   6. `pnpm db:migrate`, `pnpm seed` scripts.
-- **Tests:** migrations from zero + `drizzle-kit check`; constraint suite (each invalid ball combination → `23514`); bucket parity (SQL vs TS, runs 0–36); `krikbuzz_ai_ro` gets `42501` on `users`.
+- **Tests:** migrations from zero + `drizzle-kit check`; constraint suite (each invalid ball combination → `23514`); bucket parity (SQL vs TS, runs 0–36); `krikbuzz_ai_ro` gets `42501` on `users`. (`bucketOf` / `pointsFor` were added to `packages/shared` here for the parity test.)
 - **Done when:** a fresh database migrates and seeds twice in a row without error.
 - **Commit:** `feat(db): add schema, constraints, roles and idempotent seed`
 

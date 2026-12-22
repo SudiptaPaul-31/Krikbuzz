@@ -671,6 +671,7 @@ All configuration comes from environment variables, parsed once by `config/env.t
 | `INSTANCE_ID` | no | hostname | Leader lock value, logs |
 | `LOG_LEVEL` | no | `info` | `debug` for local troubleshooting (DEBUGGING §3.1) |
 | `TRUST_PROXY_HOPS` | no | 0 | Exact number of proxies in front of the app (1 on Railway, 1 behind the local nginx); Express `trust proxy`, so per-IP limits see the real client (§13.1) |
+| `TEST_DATABASE_ADMIN_URL` | tests only | — | Superuser URL for database tests; each test file creates and drops its own database (TESTING §3.4). Never set in production |
 | `HEALTH_TOKEN` | no | — | Access to `/api/health/details` for the uptime monitor |
 | `SIGNUP_RATE_LIMIT` | no | 30 | Signups per minute per IP, 1–1000 |
 

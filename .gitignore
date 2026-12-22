@@ -48,3 +48,6 @@ Thumbs.db
 .turbo/
 .cache/
 .eslintcache
+
+# Local Postgres without Docker (SETUP.md §4.5)
+.pgdata/
