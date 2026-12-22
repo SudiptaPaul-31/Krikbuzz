@@ -95,6 +95,11 @@ jobs:
       - name: Build
         run: pnpm build
 
+      # Production runs the bundled release step without a shell (.railway/railway.ts), so run
+      # exactly that: the bundle must find its SQL files and stay idempotent.
+      - name: Release step from the build
+        run: node apps/server/dist/release.js && node apps/server/dist/release.js
+
       - name: No secrets in the built output
         run: |
           if grep -rqF -- "$JWT_SECRET" apps/web/.next apps/server/dist; then

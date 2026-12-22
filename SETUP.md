@@ -719,9 +719,10 @@ it, and it stops working on 1 Jan 2027, before the app must stay up.
 3. **runtime:** a fresh `node:22-slim` with only `node_modules`, the built packages and the web
    build, running as the non-root `node` user: `node --enable-source-maps apps/server/dist/main.js`.
 
-The server bundle has three entry points (`apps/server/tsup.config.ts`): `main.js`,
-`db/migrate.js` (with the SQL files copied next to it) and `seed-cli.js`. The release step runs the
-last two with plain `node`, because the image has no `tsx`. `.dockerignore` keeps `.env*`, `.git`,
+The server bundle's entry points (`apps/server/tsup.config.ts`) are `main.js` (the app),
+`release.js` (the release step: roles, migrations, seed), and the single steps `db/roles.js`,
+`db/migrate.js` (with the SQL files copied next to it) and `seed-cli.js`. All run with plain `node`,
+because the image has no `tsx`. `.dockerignore` keeps `.env*`, `.git`,
 `node_modules` and build output out of the build context.
 
 Test it locally before a deploy (Docker Desktop, or Colima: `brew install colima docker
@@ -758,7 +759,7 @@ The `app` service in `.railway/railway.ts` builds `infra/Dockerfile` from `Sudip
 
 | Setting | Value |
 |---|---|
-| Pre-deploy (release) | `node apps/server/dist/db/roles.js && node apps/server/dist/db/migrate.js && node apps/server/dist/seed-cli.js` |
+| Pre-deploy (release) | `node apps/server/dist/release.js`: database roles, then migrations, then seed, in one process |
 | Start | `node --enable-source-maps apps/server/dist/main.js` |
 | Healthcheck | `/api/health`, 120 s timeout |
 | Restart policy | Always |
@@ -768,7 +769,8 @@ The `app` service in `.railway/railway.ts` builds `infra/Dockerfile` from `Sudip
 
 The pre-deploy command runs in its own container from the new image, with the service's variables
 and the private network, before new instances start. If it fails, the deploy stops and the old
-version keeps serving.
+version keeps serving. Railway runs it **without a shell**, so `a && b` does not chain: that is why
+the three steps live in one entry point.
 
 ### 7.5 Production variables
 

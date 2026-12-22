@@ -37,6 +37,6 @@ COPY --from=build /app/apps/server ./apps/server
 COPY --from=build --chown=node:node /app/apps/web ./apps/web
 USER node
 EXPOSE 3000
-# The release step runs `node apps/server/dist/db/migrate.js && node apps/server/dist/seed-cli.js`
-# in this image before new instances start (railway.json).
+# The release step runs `node apps/server/dist/release.js` (roles, migrations, seed) in this image
+# before new instances start (.railway/railway.ts).
 CMD ["node", "--enable-source-maps", "apps/server/dist/main.js"]

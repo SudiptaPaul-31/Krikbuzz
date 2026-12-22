@@ -34,8 +34,8 @@ export default defineRailway(() => {
     },
     // Runs in its own container from the new image, before new instances start; a failure stops
     // the deploy and the old version keeps serving.
-    preDeploy:
-      'node apps/server/dist/db/roles.js && node apps/server/dist/db/migrate.js && node apps/server/dist/seed-cli.js',
+    // One command: Railway runs it without a shell, so `a && b` would not chain.
+    preDeploy: 'node apps/server/dist/release.js',
     start: 'node --enable-source-maps apps/server/dist/main.js',
     healthcheck: '/api/health',
     // The submitted live link: pages, /api and wss://…/ws all come from this one origin.
@@ -50,6 +50,8 @@ export default defineRailway(() => {
     },
     env: {
       NODE_ENV: 'production',
+      // Railway would assign 8080; pin the port the image EXPOSEs and the domain targets.
+      PORT: '3000',
       PUBLIC_ORIGIN: 'https://${{RAILWAY_PUBLIC_DOMAIN}}',
       TRUST_PROXY_HOPS: '1',
       LOG_LEVEL: 'info',

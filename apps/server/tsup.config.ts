@@ -5,6 +5,7 @@ export default defineConfig({
   // The release step (roles + migrate + seed) runs from the built image, which has no tsx or dev deps.
   entry: {
     main: 'src/main.ts',
+    release: 'src/release.ts',
     'db/roles': 'src/db/roles.ts',
     'db/migrate': 'src/db/migrate.ts',
     'seed-cli': 'src/seed-cli.ts',
