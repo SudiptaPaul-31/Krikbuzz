@@ -406,8 +406,8 @@ The repo's [docker-compose.yml](docker-compose.yml) has two parts:
 ### 4.3 `infra/nginx.conf` (two instances, WebSocket upgrade)
 
 [infra/nginx.conf](infra/nginx.conf) stands in for Railway's edge: round-robin over `app1` and
-`app2`, WebSocket upgrade headers, `proxy_read_timeout 1h` for live sockets, a retry on the other
-instance when one is stopped, and Docker's DNS re-read every 5 s, so a restarted container is found
+`app2`, WebSocket upgrade headers, `proxy_read_timeout 1h` for live sockets, a 2 s connect timeout and a retry on
+the other instance when one is stopped, and Docker's DNS re-read every 5 s, so a restarted container is found
 on its new address.
 
 ### 4.4 Start the services

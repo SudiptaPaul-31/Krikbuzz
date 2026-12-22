@@ -9,14 +9,22 @@ if (!base) {
 }
 const count = Number(countArg);
 const seqs = [];
+let opened = false;
 const ws = new WebSocket(`${base}?matchId=demo&types=ball`);
 const timer = setTimeout(
   () => {
-    console.error(`only ${seqs.length} of ${count} balls in ${timeoutArg} s: ${seqs.join(', ')}`);
+    console.error(
+      opened
+        ? `only ${seqs.length} of ${count} balls in ${timeoutArg} s: ${seqs.join(', ')}`
+        : `no connection to ${base} in ${timeoutArg} s`,
+    );
     process.exit(1);
   },
   Number(timeoutArg) * 1000,
 );
+ws.onopen = () => {
+  opened = true;
+};
 ws.onerror = () => {
   console.error(`could not connect to ${base}`);
   process.exit(1);
