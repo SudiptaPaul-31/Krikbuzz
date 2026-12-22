@@ -17,6 +17,9 @@ export type ConnectionStatus = 'connecting' | 'replaying' | 'live' | 'reconnecti
 /** A match event other than a ball (over end, state, innings end …), or this fan's own result. */
 export type MatchEvent = Exclude<MatchMessage, BallMessage> | PredictionResultMessage;
 
+/** The ball an event belongs after: commentary carries its ball's `seq`, the rest `atSeq`. */
+export const eventSeq = (e: MatchEvent): number => (e.type === 'commentary' ? e.seq : e.atSeq);
+
 export interface FeedHandlers {
   onSnapshot(snapshot: SnapshotMessage): void;
   /** Called once per ball, in seq order, with no gaps. */
@@ -190,7 +193,7 @@ export class MatchFeed {
         this.o.handlers.onChat?.(msg);
         return;
       default:
-        if (msg.atSeq > this.lastSeq) this.held.push(msg);
+        if (eventSeq(msg) > this.lastSeq) this.held.push(msg);
         else this.o.handlers.onEvent(msg);
     }
   }
@@ -222,8 +225,8 @@ export class MatchFeed {
     }
     for (const seq of this.pending.keys()) if (seq <= this.lastSeq) this.pending.delete(seq);
     if (this.held.length > 0) {
-      const ready = this.held.filter((e) => e.atSeq <= this.lastSeq);
-      this.held = this.held.filter((e) => e.atSeq > this.lastSeq);
+      const ready = this.held.filter((e) => eventSeq(e) <= this.lastSeq);
+      this.held = this.held.filter((e) => eventSeq(e) > this.lastSeq);
       for (const e of ready) this.o.handlers.onEvent(e);
     }
   }

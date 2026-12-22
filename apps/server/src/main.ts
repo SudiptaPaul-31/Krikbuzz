@@ -8,6 +8,9 @@ import { createBreaker } from './ai/breaker.js';
 import { createBudget } from './ai/budget.js';
 import { createClaudeClient, createGateway } from './ai/llm.js';
 import { loadPrompts } from './ai/prompts.js';
+import { createAiRepo } from './ai/repo.js';
+import { createCommentator } from './ai/agents/commentator.js';
+import { createPresence } from './redis/presence.js';
 import { composeApi } from './compose.js';
 import { ConfigError, loadConfig } from './config/env.js';
 import { createDatabase, createLeaderClient } from './db/client.js';
@@ -112,6 +115,24 @@ async function main(): Promise<void> {
     'claude gateway ready',
   );
 
+  // Fans connected on every instance (the commentator's gate), and the commentator itself: the
+  // leader queues each ball after publishing it and never waits for the line (AGENTS §5.1).
+  const hubRef: { current?: Hub } = {};
+  const presence = createPresence({
+    redis,
+    instanceId: config.instanceId,
+    local: () => hubRef.current?.size ?? 0,
+    logger,
+  });
+  const commentator = createCommentator({
+    gateway,
+    prompt: prompts.commentator,
+    repo: createAiRepo(database.db),
+    publish: (id, message) => bus.publish(id, message),
+    fansConnected: () => presence.total(),
+    logger,
+  });
+
   // The simulator (ARCHITECTURE §3.3, §8): every instance runs an elector; only the leader bowls.
   const matchId = DEFAULT_MATCH_ID;
   const simRepo = createSimRepo(database.db);
@@ -135,8 +156,10 @@ async function main(): Promise<void> {
     },
     // Called after the ball's transaction committed: persist, then publish (ARCHITECTURE §7.1).
     onBall: (r) => {
-      for (const msg of ballMessages(matchId, roster, r, Date.now())) bus.publish(matchId, msg);
+      const messages = ballMessages(matchId, roster, r, Date.now());
+      for (const msg of messages) bus.publish(matchId, msg);
       stateRef.publish?.();
+      if (messages[0]?.type === 'ball') commentator.enqueue(messages[0]);
       if (r.scored.length > 0) lbRef.scored?.(r);
     },
     onReset: (r) => {
@@ -188,7 +211,6 @@ async function main(): Promise<void> {
     );
 
   // The hub needs the services composeApi builds; health reads its socket count lazily.
-  const hubRef: { current?: Hub } = {};
   const {
     app: api,
     auth,
@@ -274,6 +296,7 @@ async function main(): Promise<void> {
     userIdFor: async (token) => (await auth.resolve(`Bearer ${token}`))?.id ?? null,
   });
   hubRef.current = hub;
+  const stopPresence = presence.start();
   const web = await createWebHandlers({
     dev: config.env.NODE_ENV === 'development',
     port: config.env.PORT,
@@ -300,6 +323,7 @@ async function main(): Promise<void> {
     // instance takes over within one election round. Then close every socket with 1001, so fans
     // reconnect to another instance with their `since` and miss nothing.
     watchdog.stop();
+    stopPresence();
     hub.close();
     ws.close();
     const handover = elector
@@ -308,6 +332,8 @@ async function main(): Promise<void> {
     server.close((err) => {
       if (err) logger.error({ err }, 'error while closing server');
       void handover
+        // Let queued commentary finish (each job is bounded by its 3 s timeout) before the bus closes.
+        .then(() => Promise.race([commentator.idle(), new Promise((r) => setTimeout(r, 4_000))]))
         .then(() => Promise.allSettled([control.close(), bus.close()]))
         .then(() => Promise.allSettled([database.close(), redis?.quit()]))
         .then(() => process.exit(err ? 1 : 0));

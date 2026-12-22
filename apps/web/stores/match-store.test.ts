@@ -80,4 +80,33 @@ describe('match store', () => {
     expect(s.getSnapshot().connection).toEqual({ status: 'live', caughtUp: null });
     vi.useRealTimers();
   });
+
+  it('commentary fills its ball row once; a later line for it, or for a gone ball, is ignored', () => {
+    const s = createMatchStore();
+    s.handlers.onSnapshot(snapshot(5));
+    s.handlers.onBall(ball(6));
+    s.handlers.onEvent({
+      type: 'commentary',
+      matchId: 'demo',
+      seq: 6,
+      text: 'Four!',
+      source: 'llm',
+    });
+    s.handlers.onEvent({
+      type: 'commentary',
+      matchId: 'demo',
+      seq: 6,
+      text: 'Again',
+      source: 'template',
+    });
+    s.handlers.onEvent({
+      type: 'commentary',
+      matchId: 'demo',
+      seq: 999,
+      text: 'Nope',
+      source: 'llm',
+    });
+    const row = s.getSnapshot().balls.find((b) => b.seq === 6);
+    expect(row?.commentary).toBe('Four!');
+  });
 });

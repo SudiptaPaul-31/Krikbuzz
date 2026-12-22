@@ -57,6 +57,16 @@ export function createMatchStore(opts: { setTimeout?: typeof setTimeout } = {}) 
       set({ balls });
     },
     onEvent(e: MatchEvent) {
+      if (e.type === 'commentary') {
+        // The line arrives after its ball (API §5.3): fill that row once, if it is still shown.
+        const at = view.balls.findIndex((b) => b.seq === e.seq);
+        if (at >= 0 && view.balls[at]!.commentary === null) {
+          const balls = view.balls.slice();
+          balls[at] = { ...balls[at]!, commentary: e.text };
+          set({ balls });
+        }
+        return;
+      }
       if (e.type === 'state') {
         if (!view.state || e.state.lastSeq >= view.state.lastSeq) set({ state: e.state });
         return;

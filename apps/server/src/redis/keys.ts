@@ -29,6 +29,8 @@ export const keys = {
   llmBreaker: () => 'llm:breaker:claude',
   /** STRING, PX 30 s: held by the one instance sending the half-open probe. */
   llmBreakerProbe: () => 'llm:breaker:claude:probe',
+  /** Open WebSockets per instance: field = instance id, value = "count:updatedAtMs". */
+  wsSockets: () => 'ws:sockets',
 } as const;
 
 /** Pub/sub channels. Not keys: ioredis does not apply keyPrefix to channels. */

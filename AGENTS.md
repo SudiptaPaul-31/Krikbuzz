@@ -177,6 +177,14 @@ honestly.
 **Delivery:** `UPDATE balls … WHERE commentary IS NULL` (DATABASE §5.6), then a `commentary`
 WebSocket message (API §5.3).
 **Gate:** skipped (template used) when no sockets are connected or the daily commentator budget is spent.
+Sockets are counted across instances: each one writes its count to the `ws:sockets` hash every 5 s,
+and entries older than 15 s are ignored (`redis/presence.ts`).
+**Queue:** `ai/agents/commentator.ts`, concurrency 4, fed by the leader's `onBall` after the
+ball's messages are published. When 16 jobs are already waiting (Claude is slow), a new ball gets
+its template at once outside the queue, so no line waits behind a stuck call. On shutdown the
+server waits up to 4 s for queued lines. The log line records the source and why a template was
+used (`no_fans`, `budget`, `timeout`, `verifier_fail` with the invented tokens, …), never the
+model's text.
 
 ### 5.2 Moderator (PRD M5)
 

@@ -180,8 +180,21 @@ export interface ChatRemovedMessage {
 export type ChatEventMessage = ChatWireMessage | ChatRemovedMessage;
 
 /** Match events published by the leader and fanned out by every hub. */
+/**
+ * API §5.3: the AI or template line for a ball, sent after the ball itself. It carries the ball's
+ * `seq` (not `atSeq`) because it belongs to that ball rather than following it.
+ */
+export interface CommentaryMessage {
+  type: 'commentary';
+  matchId: string;
+  seq: number;
+  text: string;
+  source: 'llm' | 'template';
+}
+
 export type MatchMessage =
   | BallMessage
+  | CommentaryMessage
   | OverEndMessage
   | PredictionWindowMessage
   | InningsEndMessage

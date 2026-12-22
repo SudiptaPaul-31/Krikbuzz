@@ -3,6 +3,7 @@ import type { BallMessage, ServerMessage } from '@krikbuzz/shared';
 import { ball, matchState } from './fixtures';
 import {
   backoffDelay,
+  eventSeq,
   MatchFeed,
   storageKey,
   type ConnectionStatus,
@@ -52,7 +53,7 @@ function setup(
     handlers: {
       onSnapshot: () => void got.snapshots++,
       onBall: (b) => void got.balls.push(b.seq),
-      onEvent: (e) => void got.events.push(`${e.type}@${e.atSeq}`),
+      onEvent: (e) => void got.events.push(`${e.type}@${eventSeq(e)}`),
       onChat: (m) => void got.chat.push(`${m.type}:${m.id}`),
       onStatus: (s: ConnectionStatus, n?: number) => void got.statuses.push(n ? `${s}:${n}` : s),
     },
@@ -171,6 +172,24 @@ describe('MatchFeed', () => {
     expect(t.got.events).toEqual([]);
     t.last().send(ball(11));
     expect(t.got.events).toEqual(['state@11']);
+  });
+
+  it('commentary waits for its own ball (it carries seq, not atSeq)', () => {
+    const t = setup();
+    t.feed.start();
+    t.last().open();
+    t.snapshot(10);
+    t.last().send({
+      type: 'commentary',
+      matchId: 'demo',
+      seq: 10,
+      text: 'Old line.',
+      source: 'template',
+    });
+    t.last().send({ type: 'commentary', matchId: 'demo', seq: 11, text: 'Four!', source: 'llm' });
+    expect(t.got.events).toEqual(['commentary@10']);
+    t.last().send(ball(11));
+    expect(t.got.events).toEqual(['commentary@10', 'commentary@11']);
   });
 
   it('a personal prediction result also waits for the ball that settled it', () => {

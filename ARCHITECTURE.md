@@ -331,8 +331,9 @@ All keys are built in `redis/keys.ts`. Redis holds nothing that cannot be rebuil
 | `lb:{id}:applied:{game}:{inn}:{over}` | string | 7 d | Idempotency marker for applying an over's points |
 | `rl:chat:{userId}` | ZSET | 10 s | Sliding window, 5 / 10 s |
 | `rl:ask:{userId}`, `rl:login:{ip}`, `rl:signup:{ip}` | ZSET | window | Other limits |
-| `llm:budget:{yyyy-mm-dd}` | counter | 48 h | Daily LLM call budget |
-| `llm:breaker:{provider}` | hash | 30 s | Circuit-breaker state shared across instances |
+| `llm:budget:{budget}:{yyyy-mm-dd}` | counter | 48 h | Daily Claude calls per budget (commentator, moderator, ask, summary), IST date |
+| `llm:breaker:claude`, `llm:breaker:claude:probe` | hash, string | 1 d, 30 s | Circuit-breaker state shared across instances; the half-open probe lock |
+| `ws:sockets` | hash | entries stale after 15 s | Open WebSockets per instance (`count:updatedAtMs`), summed for the commentator's connected-fan gate |
 
 ### 6.4 Migrations and seed
 

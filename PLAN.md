@@ -313,11 +313,12 @@ Run at the end of each day against the **live URL**. A failed gate is fixed befo
 - **Commit:** `feat(ai): add versioned v1 prompts and output schemas`
 - **Notes:** The five v1 files were generated from the AGENTS §5 text blocks, and a test keeps them identical. `ai/prompts.ts` checks each header against its file name, picks the newest version per agent (v10 beats v2), and is called in `main.ts`, so a bad prompt fails the boot; the versions are logged with "claude gateway ready". The build copies the prompts to `dist/ai/prompts`. `packages/shared/src/schemas/ai.ts` has `ModerationResult`, `AskAnswer` and `InningsSummary`; gateway tests send each one as a structured-output format and show that a summary with two highlights is `invalid_output` (the SDK can't put "exactly 3" in the API schema, so our own validation catches it).
 
-#### [ ] 3.4 Commentator
+#### [x] 3.4 Commentator
 - **Implements:** PRD M6a; AGENTS §5.1.
 - **Steps:** leader-only `p-queue` (concurrency 4), connected-fan gate, call → verify → template fallback, `UPDATE … WHERE commentary IS NULL`, `commentary` broadcast.
 - **Tests:** with the fake client hanging for 10 s, ball fan-out latency is unchanged (this is the M6a proof); invented number → template; budget spent → template.
 - **Commit:** `feat(ai): add off-path commentary with verification`
+- **Notes:** `ai/agents/commentator.ts` (p-queue, concurrency 4; past 16 waiting, templates are written outside the queue), `ai/repo.ts` (`UPDATE … WHERE commentary IS NULL … RETURNING`), `redis/presence.ts` (socket counts per instance in `ws:sockets`, summed by the leader). `CommentaryMessage` added to the shared wire types and the bus. The web feed orders it by its ball's `seq` and the store fills that row's commentary once; the skeleton-and-crossfade row comes with the match UI in 4.1. Tests: grounded line → `llm`; invented number, invented name, > 20 words, two lines → template; budget spent, AI off, no fans → template with no request; refusal and API error → template; first writer wins; the concurrency cap and the backlog bypass; the M6a proof (200 balls through the bus with Claude hanging: all arrive, `inFlight` stays 4, p99 within 5 ms of AI-off); a database test writes back through the app role and a replay carries the line. Locally with two instances, a socket on the follower got every ball's commentary 1–3 ms after the ball, and the leader's skip reason switched from `no_fans` to `disabled` once that socket connected.
 
 #### [ ] 3.5 Moderator and re-checker
 - **Implements:** PRD M5 gate 4; AGENTS §5.2–5.3.

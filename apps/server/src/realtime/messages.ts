@@ -6,6 +6,7 @@ import type { ChatEventMessage, MatchMessage, PredictionResultMessage } from '@k
 export type {
   BallMessage,
   ChatEventMessage,
+  CommentaryMessage,
   GameStartMessage,
   InningsEndMessage,
   MatchMessage,
@@ -35,6 +36,7 @@ export type MatchMessageType = BusMessage['type'];
 
 const TYPES: ReadonlySet<string> = new Set<MatchMessageType>([
   'ball',
+  'commentary',
   'over_end',
   'prediction_window',
   'innings_end',
