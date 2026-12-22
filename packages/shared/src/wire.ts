@@ -1,0 +1,137 @@
+// The wire shapes the server sends and the browser reads (API.md §3.4, §3.5, §5.3). Types only:
+// one definition for both sides, so the client can't drift from the contract.
+import type { Bucket, ExtraType, Innings, PlayerRef, WicketKind } from './schemas/common.js';
+import type { Score } from './scoring/state.js';
+
+export interface TeamRef {
+  id: string;
+  name: string;
+  shortName: string;
+}
+
+/** API §3.4 Ball, without `ts` (stamped by whoever sends it). */
+export interface WireBall {
+  type: 'ball';
+  seq: number;
+  matchId: string;
+  game: number;
+  innings: Innings;
+  over: number;
+  ball: number;
+  display: string;
+  batter: PlayerRef;
+  bowler: PlayerRef;
+  runsBat: number;
+  extras: { type: ExtraType; runs: number };
+  isLegal: boolean;
+  wicket: { kind: WicketKind; playerOut: PlayerRef; fielder: PlayerRef | null } | null;
+  score: Score;
+  commentary: string | null;
+}
+
+/** A ball as sent: `ts` is the server's send time (API §3.4). */
+export type BallMessage = WireBall & { ts: number };
+
+export interface BatterLine extends PlayerRef {
+  runs: number;
+  balls: number;
+}
+
+export interface BowlerLine extends PlayerRef {
+  overs: string;
+  runs: number;
+  wickets: number;
+}
+
+/** API §3.5 Match state. */
+export interface MatchState {
+  game: number;
+  innings: Innings;
+  battingTeam: TeamRef;
+  bowlingTeam: TeamRef;
+  score: Score;
+  requiredRate: number | null;
+  striker: BatterLine;
+  nonStriker: BatterLine;
+  bowler: BowlerLine | null;
+  lastSeq: number;
+  simulator: 'running' | 'paused';
+}
+
+export interface OverEndMessage {
+  type: 'over_end';
+  matchId: string;
+  game: number;
+  innings: Innings;
+  over: number;
+  runs: number;
+  wickets: number;
+  bucket: Bucket;
+  score: Score;
+  atSeq: number;
+}
+
+export interface PredictionWindowMessage {
+  type: 'prediction_window';
+  matchId: string;
+  game: number;
+  innings: Innings;
+  over: number;
+  status: 'open' | 'locked';
+  atSeq: number;
+}
+
+export interface InningsEndMessage {
+  type: 'innings_end';
+  matchId: string;
+  game: number;
+  innings: Innings;
+  score: Score;
+  /** The chase target for innings 2, or null after the second innings. */
+  target: number | null;
+  atSeq: number;
+}
+
+export interface GameStartMessage {
+  type: 'game_start';
+  matchId: string;
+  game: number;
+  battingTeam: TeamRef;
+  bowlingTeam: TeamRef;
+  atSeq: number;
+}
+
+/** The live state after a ball: batter and bowler figures for the scoreboard header. */
+export interface StateMessage {
+  type: 'state';
+  matchId: string;
+  state: MatchState;
+  /** Equals `state.lastSeq`. */
+  atSeq: number;
+}
+
+export interface SnapshotMessage {
+  type: 'snapshot';
+  matchId: string;
+  state: MatchState;
+  recentBalls: BallMessage[];
+  lastSeq: number;
+}
+
+export interface PongMessage {
+  type: 'pong';
+  t: number;
+  serverTs: number;
+}
+
+/** Match events published by the leader and fanned out by every hub. */
+export type MatchMessage =
+  | BallMessage
+  | OverEndMessage
+  | PredictionWindowMessage
+  | InningsEndMessage
+  | GameStartMessage
+  | StateMessage;
+
+/** Everything a fan's socket can receive so far. Later tasks add commentary, chat and more. */
+export type ServerMessage = MatchMessage | SnapshotMessage | PongMessage;

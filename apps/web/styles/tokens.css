@@ -20,6 +20,8 @@
   /* Night has no separate accent-ink: accent reads well as text on the dark canvas. */
   --accent-ink: #ffc83d;
   --on-accent: #14120a;
+  /* Text on four, six and wicket fills: on-accent at night, white by day (DESIGN.md chips). */
+  --on-outcome: #14120a;
   --wicket: #ff4a3d;
   --four: #3dd68c;
   --six: #4fb3ff;
@@ -38,6 +40,7 @@
   --accent: #ffc83d;
   --accent-ink: #8a6200;
   --on-accent: #14120a;
+  --on-outcome: #ffffff;
   --wicket: #d92d20;
   --four: #12865a;
   --six: #1f6fd1;
@@ -57,6 +60,7 @@
     --accent: #ffc83d;
     --accent-ink: #8a6200;
     --on-accent: #14120a;
+    --on-outcome: #ffffff;
     --wicket: #d92d20;
     --four: #12865a;
     --six: #1f6fd1;

@@ -1,0 +1,126 @@
+// The match page's state (ARCHITECTURE §14.2): what the feed has delivered, kept immutable so
+// React can subscribe to narrow slices with useSyncExternalStore. No cricket rule lives here:
+// the score comes from the latest ball, batter and bowler figures from the server's `state`.
+import type {
+  BallMessage,
+  GameStartMessage,
+  InningsEndMessage,
+  MatchState,
+  OverEndMessage,
+  Score,
+  SnapshotMessage,
+} from '@krikbuzz/shared';
+import type { ConnectionStatus, FeedHandlers, MatchEvent } from '@/lib/ws-client';
+
+/** Balls kept in memory: enough for the feed and the current over. */
+export const MAX_BALLS = 300;
+/** How long "Caught up N balls" shows before the pill returns to Live (DESIGN.md). */
+export const CAUGHT_UP_MS = 3_000;
+
+export type FeedEvent = OverEndMessage | InningsEndMessage | GameStartMessage;
+
+export interface MatchView {
+  connection: { status: ConnectionStatus; caughtUp: number | null };
+  /** Latest live state from the server; null until the snapshot arrives. */
+  state: MatchState | null;
+  /** Ascending by seq, newest last, at most MAX_BALLS. */
+  balls: readonly BallMessage[];
+  /** Over ends, innings ends and game starts, ascending by atSeq. */
+  events: readonly FeedEvent[];
+}
+
+const initial: MatchView = {
+  connection: { status: 'connecting', caughtUp: null },
+  state: null,
+  balls: [],
+  events: [],
+};
+
+export function createMatchStore(opts: { setTimeout?: typeof setTimeout } = {}) {
+  const later = opts.setTimeout ?? setTimeout;
+  let view = initial;
+  const listeners = new Set<() => void>();
+  let caughtUpTimer: ReturnType<typeof setTimeout> | undefined;
+
+  const set = (next: Partial<MatchView>) => {
+    view = { ...view, ...next };
+    for (const l of listeners) l();
+  };
+
+  const handlers: FeedHandlers = {
+    onSnapshot(s: SnapshotMessage) {
+      set({ state: s.state, balls: s.recentBalls.slice(-MAX_BALLS), events: [] });
+    },
+    onBall(ball) {
+      const balls = view.balls.length >= MAX_BALLS ? view.balls.slice(1) : view.balls.slice();
+      balls.push(ball);
+      set({ balls });
+    },
+    onEvent(e: MatchEvent) {
+      if (e.type === 'state') {
+        if (!view.state || e.state.lastSeq >= view.state.lastSeq) set({ state: e.state });
+        return;
+      }
+      if (e.type === 'over_end' || e.type === 'innings_end' || e.type === 'game_start') {
+        const oldest = view.balls[0]?.seq ?? 0;
+        set({ events: [...view.events.filter((x) => x.atSeq >= oldest), e] });
+      }
+    },
+    onStatus(status, caughtUp) {
+      clearTimeout(caughtUpTimer);
+      set({ connection: { status, caughtUp: caughtUp ?? null } });
+      if (caughtUp) {
+        caughtUpTimer = later(() => {
+          if (view.connection.status === 'live') {
+            set({ connection: { status: 'live', caughtUp: null } });
+          }
+        }, CAUGHT_UP_MS);
+      }
+    },
+  };
+
+  return {
+    handlers,
+    getSnapshot: () => view,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+}
+
+export type MatchStore = ReturnType<typeof createMatchStore>;
+
+/** The newest ball, or null before any. */
+export const latestBall = (v: MatchView): BallMessage | null => v.balls.at(-1) ?? null;
+
+/** The scoreboard now: the latest ball's score if it is newer than the state, else the state's. */
+export function currentScore(v: MatchView): Score | null {
+  const ball = latestBall(v);
+  if (ball && (!v.state || ball.seq > v.state.lastSeq)) return ball.score;
+  return v.state?.score ?? null;
+}
+
+/** Deliveries of the over in progress (or just finished), oldest first. */
+export function currentOver(v: MatchView): BallMessage[] {
+  const last = latestBall(v);
+  if (!last) return [];
+  return v.balls.filter(
+    (b) => b.game === last.game && b.innings === last.innings && b.over === last.over,
+  );
+}
+
+export type FeedItem = { kind: 'ball'; ball: BallMessage } | { kind: 'event'; event: FeedEvent };
+
+/** Newest first; an event sits above the ball it follows. */
+export function feedItems(v: MatchView, limit = 60): FeedItem[] {
+  const items: FeedItem[] = [];
+  let e = v.events.length - 1;
+  for (let i = v.balls.length - 1; i >= 0 && items.length < limit; i--) {
+    const ball = v.balls[i]!;
+    while (e >= 0 && v.events[e]!.atSeq >= ball.seq)
+      items.push({ kind: 'event', event: v.events[e--]! });
+    items.push({ kind: 'ball', ball });
+  }
+  return items.slice(0, limit);
+}

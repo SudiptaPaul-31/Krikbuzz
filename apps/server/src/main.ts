@@ -13,7 +13,7 @@ import { resetGame, writeBall } from './sim/ball-writer.js';
 import { createInProcessBus, createRedisBus } from './realtime/bus.js';
 import { createHub, type Hub } from './realtime/hub.js';
 import { createWsUpgrade } from './realtime/upgrade.js';
-import { ballMessages, resetMessages } from './sim/events.js';
+import { ballMessages, resetMessages, stateMessage } from './sim/events.js';
 import { createSimControl } from './sim/control.js';
 import { createSimRepo } from './sim/repo.js';
 import { createSimulator } from './sim/simulator.js';
@@ -67,6 +67,9 @@ async function main(): Promise<void> {
   const matchId = DEFAULT_MATCH_ID;
   const simRepo = createSimRepo(database.db);
   const roster = await simRepo.loadRoster(matchId);
+  // After each ball the leader also publishes the live state (batter and bowler figures) for the
+  // scoreboard header; the matches service is built further down, so it is reached by a ref.
+  const stateRef: { publish?: () => void } = {};
   const simulator = createSimulator({
     matchId,
     instanceId: config.instanceId,
@@ -82,10 +85,12 @@ async function main(): Promise<void> {
     // Called after the ball's transaction committed: persist, then publish (ARCHITECTURE §7.1).
     onBall: (r) => {
       for (const msg of ballMessages(matchId, roster, r, Date.now())) bus.publish(matchId, msg);
+      stateRef.publish?.();
     },
     onReset: (r) => {
       logger.info({ game: r.game, voided: r.voided }, 'game reset by admin');
       for (const msg of resetMessages(matchId, roster, r)) bus.publish(matchId, msg);
+      stateRef.publish?.();
     },
     onStatus: (status, epoch) => {
       simRepo
@@ -155,6 +160,21 @@ async function main(): Promise<void> {
     bus: () => ({ up: bus.up, lastSeq: busLastSeq }),
     sockets: () => hubRef.current?.size ?? 0,
   });
+
+  // Reads are serialised so states go out in order; a read that finishes behind a newer one is
+  // dropped, so fans never see the header step backwards.
+  let lastStateSeq = -1;
+  let stateChain = Promise.resolve();
+  stateRef.publish = () => {
+    stateChain = stateChain
+      .then(async () => {
+        const detail = await matches.detail(matchId);
+        if (!detail || detail.state.lastSeq < lastStateSeq) return;
+        lastStateSeq = detail.state.lastSeq;
+        bus.publish(matchId, stateMessage(matchId, detail.state));
+      })
+      .catch((err: unknown) => logger.warn({ err }, 'could not publish match state'));
+  };
 
   // The WebSocket hub (ARCHITECTURE §7): subscribe, then replay, then flush.
   const hub = createHub({

@@ -1,0 +1,105 @@
+// The sticky scoreboard header (DESIGN.md Scoreboard header): team and connection, score and
+// rates, the batters and bowler, and the over strip. Collapsing on scroll comes with the full
+// match centre.
+import type { BallMessage, MatchState, Score } from '@krikbuzz/shared';
+import type { ConnectionStatus } from '@/lib/ws-client';
+import { ConnectionPill } from './ConnectionPill';
+import { OverStrip } from './OverStrip';
+
+interface ScoreHeaderProps {
+  state: MatchState | null;
+  score: Score | null;
+  over: BallMessage[];
+  recent: BallMessage[];
+  connection: { status: ConnectionStatus; caughtUp: number | null };
+}
+
+export function ScoreHeader({ state, score, over, recent, connection }: ScoreHeaderProps) {
+  return (
+    <header className="sticky top-0 z-10 flex flex-col gap-3 border-b border-hairline bg-surface px-4 pt-3 pb-4 sm:px-6">
+      <div className="flex items-center justify-between gap-2">
+        <span className="type-label text-muted">
+          {state
+            ? `${state.battingTeam.shortName} v ${state.bowlingTeam.shortName}`
+            : 'Krikbuzz Live'}
+        </span>
+        <ConnectionPill
+          status={connection.status}
+          caughtUp={connection.caughtUp}
+          overs={score?.overs ?? null}
+        />
+      </div>
+
+      {state && score ? (
+        <>
+          <div className="flex items-end justify-between gap-4">
+            <p
+              className="flex items-baseline gap-2"
+              aria-label={`${state.battingTeam.name} ${score.runs} for ${score.wickets} after ${score.overs} overs`}
+            >
+              <span className="type-score">
+                {score.runs}/{score.wickets}
+              </span>
+              <span className="type-title text-muted">{score.overs} ov</span>
+            </p>
+            <dl className="type-small grid grid-cols-[auto_auto] gap-x-2 text-right text-muted">
+              {score.target !== null ? (
+                <>
+                  <dt className="type-label self-center">Target</dt>
+                  <dd className="text-ink">{score.target}</dd>
+                  {state.requiredRate !== null ? (
+                    <>
+                      <dt className="type-label self-center">RRR</dt>
+                      <dd className="text-ink">{state.requiredRate.toFixed(2)}</dd>
+                    </>
+                  ) : null}
+                </>
+              ) : (
+                <>
+                  <dt className="type-label self-center">CRR</dt>
+                  <dd className="text-ink">{score.runRate.toFixed(2)}</dd>
+                </>
+              )}
+            </dl>
+          </div>
+
+          <ul className="type-small flex flex-col gap-0.5" aria-label="At the crease">
+            <li>
+              {state.striker.name}
+              <span className="text-accent-ink" aria-label=" on strike">
+                *
+              </span>{' '}
+              <span className="text-muted">
+                {state.striker.runs} ({state.striker.balls})
+              </span>
+            </li>
+            <li>
+              {state.nonStriker.name}{' '}
+              <span className="text-muted">
+                {state.nonStriker.runs} ({state.nonStriker.balls})
+              </span>
+            </li>
+            {state.bowler ? (
+              <li>
+                {state.bowler.name}{' '}
+                <span
+                  className="text-muted"
+                  aria-label={`${state.bowler.wickets} for ${state.bowler.runs} in ${state.bowler.overs} overs`}
+                >
+                  {state.bowler.wickets}-{state.bowler.runs} ({state.bowler.overs})
+                </span>
+              </li>
+            ) : null}
+          </ul>
+
+          <OverStrip over={over} recent={recent} />
+        </>
+      ) : (
+        <div className="flex flex-col gap-3" aria-label="Loading the score">
+          <span className="h-11 w-40 rounded-chip bg-surface-2 animate-skeleton" />
+          <span className="h-12 w-56 rounded-chip bg-surface-2 animate-skeleton" />
+        </div>
+      )}
+    </header>
+  );
+}

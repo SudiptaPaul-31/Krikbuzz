@@ -6,3 +6,4 @@ export * from './schemas/ws.js';
 export * from './constants.js';
 export * from './predictions/buckets.js';
 export * from './scoring/index.js';
+export * from './wire.js';

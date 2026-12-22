@@ -8,17 +8,17 @@ import {
   runRate,
   type Innings,
   type MatchStatus,
+  type BatterLine,
+  type BowlerLine,
+  type MatchState,
   type PlayerRef,
   type Score,
+  type TeamRef,
 } from '@krikbuzz/shared';
 import { toScoredBall } from '../balls/mapper.js';
 import type { MatchesRepo, MatchRow, MatchStateRow } from './repo.js';
 
-export interface TeamRef {
-  id: string;
-  name: string;
-  shortName: string;
-}
+export type { BatterLine, BowlerLine, MatchState, TeamRef };
 
 /** The parts of a match that never change: cached once per match. */
 export interface Directory {
@@ -37,31 +37,6 @@ export interface MatchSummary {
   status: MatchStatus;
   score: Score | null;
   lastSeq: number;
-}
-
-export interface BatterLine extends PlayerRef {
-  runs: number;
-  balls: number;
-}
-
-export interface BowlerLine extends PlayerRef {
-  overs: string;
-  runs: number;
-  wickets: number;
-}
-
-export interface MatchState {
-  game: number;
-  innings: Innings;
-  battingTeam: TeamRef;
-  bowlingTeam: TeamRef;
-  score: Score;
-  requiredRate: number | null;
-  striker: BatterLine;
-  nonStriker: BatterLine;
-  bowler: BowlerLine | null;
-  lastSeq: number;
-  simulator: 'running' | 'paused';
 }
 
 export interface MatchDetail {

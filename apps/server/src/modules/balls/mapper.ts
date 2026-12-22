@@ -7,29 +7,12 @@ import type {
   Score,
   ScoredBall,
   WicketKind,
+  WireBall,
 } from '@krikbuzz/shared';
 import type { balls } from '../../db/schema.js';
 
 export type BallRow = typeof balls.$inferSelect;
-
-export interface WireBall {
-  type: 'ball';
-  seq: number;
-  matchId: string;
-  game: number;
-  innings: Innings;
-  over: number;
-  ball: number;
-  display: string;
-  batter: PlayerRef;
-  bowler: PlayerRef;
-  runsBat: number;
-  extras: { type: ExtraType; runs: number };
-  isLegal: boolean;
-  wicket: { kind: WicketKind; playerOut: PlayerRef; fielder: PlayerRef | null } | null;
-  score: Score;
-  commentary: string | null;
-}
+export type { WireBall };
 
 /** Looks a player up by id; the roster provides it (names never change mid-match). */
 export type PlayerLookup = (id: string) => PlayerRef;

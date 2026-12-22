@@ -23,6 +23,7 @@
   --color-accent: var(--accent);
   --color-accent-ink: var(--accent-ink);
   --color-on-accent: var(--on-accent);
+  --color-on-outcome: var(--on-outcome);
   --color-wicket: var(--wicket);
   --color-four: var(--four);
   --color-six: var(--six);
@@ -122,5 +123,65 @@
 @media (forced-colors: active) {
   :focus-visible {
     outline-color: CanvasText;
+  }
+}
+
+/* Motion (DESIGN.md Motion). Everything here becomes an instant swap under reduced motion. */
+@keyframes krik-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+@keyframes krik-chip-in {
+  from {
+    opacity: 0;
+    transform: translateX(8px);
+  }
+}
+@keyframes krik-boundary {
+  from {
+    transform: scale(0.85);
+  }
+}
+@keyframes krik-breath {
+  50% {
+    opacity: 0.4;
+  }
+}
+@keyframes krik-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+@keyframes krik-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@utility animate-row-in {
+  animation: krik-row-in var(--duration-base) var(--ease-krik-out);
+}
+@utility animate-chip-in {
+  animation: krik-chip-in var(--duration-base) var(--ease-krik-out);
+}
+@utility animate-boundary {
+  animation: krik-boundary var(--duration-slow) var(--ease-krik-out);
+}
+/* The LIVE dot: the only ambient animation. */
+@utility animate-breath {
+  animation: krik-breath 2s ease-in-out infinite;
+}
+/* Skeletons pulse at most three times, then hold. */
+@utility animate-skeleton {
+  animation: krik-pulse 1.2s ease-in-out 3;
+}
+@utility animate-spin-slow {
+  animation: krik-spin 1s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-breath,
+  .animate-spin-slow {
+    animation: none !important;
   }
 }

@@ -4,9 +4,9 @@ import { applyBall, type Delivery, type InningsState } from '@krikbuzz/shared';
 import { describe, expect, it } from 'vitest';
 import { KOLKATA, MUMBAI } from '../../src/db/seed-data.js';
 import type { BallRow } from '../../src/modules/balls/mapper.js';
-import type { MatchMessage } from '../../src/realtime/messages.js';
+import { isMatchMessage, type MatchMessage } from '../../src/realtime/messages.js';
 import type { ResetGameResult, WriteBallResult } from '../../src/sim/ball-writer.js';
-import { ballMessages, resetMessages } from '../../src/sim/events.js';
+import { ballMessages, resetMessages, stateMessage } from '../../src/sim/events.js';
 import { createRoster } from '../../src/sim/roster.js';
 
 const roster = createRoster([KOLKATA, MUMBAI]);
@@ -170,5 +170,27 @@ describe('resetMessages', () => {
         atSeq: 812,
       },
     ]);
+  });
+});
+
+describe('stateMessage', () => {
+  it('wraps the live state with atSeq = its lastSeq, and passes the bus shape check', () => {
+    const state = {
+      game: 2,
+      innings: 1 as const,
+      battingTeam: { id: 'MUM', name: 'Mumbai Monsoons', shortName: 'MUM' },
+      bowlingTeam: { id: 'KOL', name: 'Kolkata Comets', shortName: 'KOL' },
+      score: { runs: 41, wickets: 2, overs: '3.4', runRate: 11.18, target: null },
+      requiredRate: null,
+      striker: { id: 'p7', name: 'Arjun Rao', runs: 22, balls: 14 },
+      nonStriker: { id: 'p2', name: 'Dev Iyer', runs: 9, balls: 8 },
+      bowler: { id: 'q3', name: 'Kabir Sen', overs: '1.4', runs: 14, wickets: 1 },
+      lastSeq: 1842,
+      simulator: 'running' as const,
+    };
+    const msg = stateMessage('demo', state);
+    expect(msg).toEqual({ type: 'state', matchId: 'demo', state, atSeq: 1842 });
+    expect(isMatchMessage(JSON.parse(JSON.stringify(msg)), 'demo')).toBe(true);
+    expect(isMatchMessage(msg, 'other')).toBe(false);
   });
 });

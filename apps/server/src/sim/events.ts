@@ -1,7 +1,7 @@
 // Turns a committed ball (or an admin reset) into the messages fans receive (API.md §5.3), in the
 // order they must arrive: the ball, then the prediction window it moves, then over, innings and
 // game changes. Pure: the caller publishes the result after the transaction has committed.
-import { bucketOf, type Innings } from '@krikbuzz/shared';
+import { bucketOf, type Innings, type MatchState, type StateMessage } from '@krikbuzz/shared';
 import { toWireBall, type PlayerLookup } from '../modules/balls/mapper.js';
 import type { MatchMessage, TeamRef } from '../realtime/messages.js';
 import type { ResetGameResult, WriteBallResult } from './ball-writer.js';
@@ -119,4 +119,9 @@ function gameStart(
     bowlingTeam: teamRef(roster, bowling),
     atSeq,
   };
+}
+
+/** The live state after a ball, for the scoreboard header (API §5.3 `state`). */
+export function stateMessage(matchId: string, state: MatchState): StateMessage {
+  return { type: 'state', matchId, state, atSeq: state.lastSeq };
 }

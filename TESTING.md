@@ -151,7 +151,7 @@ export default [
       testTimeout: 15_000,
     },
   },
-  { test: { name: 'web', root: 'apps/web', include: ['src/**/*.test.{ts,tsx}'], environment: 'jsdom' } },
+  { test: { name: 'web', root: 'apps/web', include: ['lib/**/*.test.ts', 'stores/**/*.test.ts'], environment: 'node' } },
 ];
 ```
 

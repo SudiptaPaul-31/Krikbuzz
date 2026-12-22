@@ -622,7 +622,7 @@ WebSocket message; this section covers only how the API layer is built.
 
 | Store | Holds | Notes |
 |---|---|---|
-| `match-store` | `ballsBySeq` (Map), `orderedSeqs`, `lastSeq`, `connection` state, `commentaryBySeq`, derived `scoreboard` and `scorecard` | Derived data computed with `applyBall` from `packages/shared` and memoised per `lastSeq` |
+| `match-store` | Recent balls (ascending, last 300), over-end / innings / game events, the latest Match `state`, `connection` state | The score comes from the newest ball; batter and bowler figures come from the server's `state` message (API §5.3), because a wire ball doesn't carry enough to rerun `applyBall` in the browser. The full scorecard tab will fold an innings' balls with the shared `buildScorecard` |
 | `session-store` | Token, user, theme, announce-every-ball setting | Token in `localStorage`; sent as `Authorization: Bearer` and as WS `token` |
 | `prediction-store` | Current window, my predictions, results, leaderboard | |
 | `chat-store` | Messages (capped at 500 in memory), composer state, 429 countdown | |
@@ -631,7 +631,8 @@ Components subscribe to narrow selectors so a new ball re-renders the header and
 
 ### 14.3 Design system implementation
 
-- DESIGN.md tokens become CSS variables in `styles/tokens.css` under `:root[data-theme="night"]` / `[data-theme="day"]`, mapped into Tailwind's theme. Components never contain hex values.
+- DESIGN.md tokens become CSS variables in `styles/tokens.css` under `:root[data-theme="night"]` / `[data-theme="day"]`, mapped into Tailwind's theme. Components never contain hex values. One derived token, `on-outcome`, holds the text colour on four, six and wicket fills (on-accent at night, white by day, as DESIGN.md's chip table says).
+- Wire types (`WireBall`, `MatchState`, every WebSocket message) live in `packages/shared/src/wire.ts`, so the server and browser read one definition.
 - Archivo variable font via `next/font/local`; `tabular-nums` on `body`.
 - Icons only from the 8 Phosphor icons in DESIGN.md, wrapped in `ui/Icon.tsx` so nothing else can be imported (lint rule).
 - Motion through CSS transitions keyed on cricket events, all disabled under `prefers-reduced-motion`.

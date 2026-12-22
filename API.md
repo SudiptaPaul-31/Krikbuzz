@@ -790,6 +790,7 @@ Every message has `type`. Only `ball` has an integer `seq`; other match events c
 | `leaderboard` | After each over is scored | no |
 | `chat` / `chat_removed` | New or retracted chat message | no |
 | `innings_end` / `innings_summary` / `game_start` | Innings and game-loop changes | no |
+| `state` | After every ball (and an admin reset): the live Match state for the scoreboard header | no |
 | `pong` | Reply to a client `ping` | yes |
 
 **`ball`** — the Ball object (§3.4).
@@ -801,6 +802,17 @@ Every message has `type`. Only `ball` has an integer `seq`; other match events c
 ```
 
 After a snapshot, continue with `since = lastSeq` on reconnect.
+
+**`state`**
+
+```json
+{ "type": "state", "matchId": "demo", "state": { …Match state (§3.5) }, "atSeq": 1842 }
+```
+
+Published by the leader right after each ball's messages, so the header's batter and bowler
+figures stay current without a REST call per ball. `atSeq` equals `state.lastSeq`. A `ball`
+carries the score but not batter or bowler figures, and working those out needs the full innings
+state, which only the server has. Not sent during a `since` replay: the next live ball brings one.
 
 **`commentary`**
 

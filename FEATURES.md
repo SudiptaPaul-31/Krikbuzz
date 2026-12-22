@@ -457,6 +457,7 @@ ARCHITECTURE §7; API §5).
    document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && reconnectNow());
    ```
 10. **Connection pill** reads the state: Live / Reconnecting / Caught up N balls (3 s) / Offline.
+11. **As built** (`apps/web/lib/ws-client.ts`, `MatchFeed`): the first connection has no `since` and gets a `snapshot`; every reconnect sends `since=lastSeq`. Balls ahead of `lastSeq + 1` wait in a pending map while a REST fill runs (a failed fill closes the socket so the replay path takes over). Events wait until the ball they follow (`atSeq`) is applied. Replay is over after 300 ms with no ball, which yields "Caught up N balls". A socket silent for 30 s is replaced; 4400 and 4404 stop retrying. The store (`stores/match-store.ts`) takes the score from the newest ball and batter and bowler figures from the leader's `state` message (API §5.3).
 
 ### Tests
 - Strictly increasing seq per client over 5 minutes.
