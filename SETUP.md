@@ -811,8 +811,10 @@ one URL is the submitted live link: pages, `/api/*` and `wss://…/ws` all come 
 git push
 ```
 
-Railway builds the image, runs the release step (roles, migrations, seed), then starts the service
-once `/api/health` answers. Check:
+Railway waits for the commit's CI checks to pass (the deploy trigger has `checkSuites` on), then
+builds the image, runs the release step (roles, migrations, seed), and starts the service once
+`/api/health` answers. A red CI run never deploys. Commits outside the watch paths show as skipped.
+Railway's GitHub app is installed with access to this repository only. Check:
 
 ```bash
 curl -s https://krikbuzz.up.railway.app/api/health
