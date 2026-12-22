@@ -554,7 +554,9 @@ docker compose up            # 2 instances behind nginx, prod-like
 - New SQL goes through `repo.ts`, uses the query shapes in DATABASE.md §5, and comes with an `EXPLAIN` check if it touches `balls`, `predictions` or `chat_messages`.
 - Prompt changes create a new `prompts/<agent>.v<N+1>.md`; never edit a released version. Run `pnpm eval:ai` (after asking, since it costs money) and paste the results in the PR.
 - Update README.md in the same commit as the change, following its "Keeping this README current" table: progress and requirement status, setup steps, env variables, decisions, results (only from real runs) and the changelog.
-- Commit small with Conventional Commits (`feat(ws): buffer live balls during replay`). Do not push or open PRs unless asked.
+- Build PLAN.md tasks one at a time, in order. When a task is done and its checks pass, commit and push to `origin main` (https://github.com/SudiptaPaul-31/Krikbuzz) before starting the next one.
+- Commit messages are short Conventional Commits (`feat(ws): buffer live balls during replay`). Never put PLAN task numbers (like `0.1`) in a message, and never add `Co-Authored-By` or other AI attribution lines.
+- Don't open PRs unless asked.
 
 ## B5. Don't
 

@@ -16,7 +16,7 @@ they win and this plan is corrected.
 
 - Work through tasks **in order of their IDs** unless §3 says two can run in parallel.
 - A task is finished only when its **Done when** line is true and its tests pass in CI.
-- One task ≈ one to three commits, using the commit message given (Conventional Commits).
+- One task ≈ one to three commits, using the commit message given (Conventional Commits). After each task: commit and push to GitHub. Messages never include the task number or a co-author line.
 - At the end of each day: deploy, run the day's **gate** (§4), update the README Progress table and changelog, and tick the task boxes here.
 - If a day slips, apply the **cut lines** in §6 instead of working past midnight.
 
@@ -476,7 +476,7 @@ Drop from the bottom first. Never drop anything above the line.
 
 ## 9. Working agreements
 
-- **Branching:** short-lived branches merged into `main`; `main` always deployable.
+- **Branching:** commit straight to `main` and push after each task; `main` always deployable.
 - **Commits:** small, frequent, Conventional Commits; the history should show the build growing day by day (graders score commits).
 - **Reviews:** before merging, run `/code-review` on non-trivial changes.
 - **Spending:** live AI evals and load tests against production are run deliberately, not on every push.
