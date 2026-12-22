@@ -94,7 +94,7 @@ Updated as work lands. ✅ done · 🚧 in progress · ⬜ not started. Task-lev
 | Tue 22 Dec | Scoring engine, simulator, `/balls`, WebSocket with replay, 50-client load test | ✅ the live match bowls itself and streams over `/ws` with gap-free replay; REST `/api/matches` and `/balls`; realtime suite (ordering, reconnects, replay race ×20, two instances); 50 clients × 5 min on the live site: 0 missed, 0 duplicates, p99 278 ms; the match page shows the live score, batters, bowler, over strip and ball feed, and catches up after a dropped connection |
 | Wed 23 Dec | Predictions + leaderboard; chat with rate limit and moderation | ✅ built ahead of schedule on 22 Dec; Day 3 gate passed on the live site: prediction for an over in progress → 409 `OVER_LOCKED`, duplicate → 409 `PREDICTION_EXISTS`, own result and leaderboard broadcast after the over (10 and 3 points), 7 chats → 5 × 201 + 2 × 429, abusive message → 422 `abuse`. Claude moderation follows on Day 4 |
 | Thu 24 Dec | Claude gateway, commentary, Ask the match, innings summary | 🚧 started 22 Dec: gateway, verifier and templates, prompts, commentary, chat moderation, Ask the match, innings summary |
-| Fri 25 Dec | Full mobile UI, accessibility pass, 2 instances with Redis | ⬜ |
+| Fri 25 Dec | Full mobile UI, accessibility pass, 2 instances with Redis | 🚧 started 22 Dec: full match centre UI (all five tabs, sign-in, admin, match list) |
 | Sat 26 Dec | PWA offline scorecard, wicket push, voice Ask, E2E, 1,000-client load test | ⬜ |
 | Sun 27 Dec | Freeze, final docs and results, submit | ⬜ |
 
@@ -109,7 +109,7 @@ Updated as work lands. ✅ done · 🚧 in progress · ⬜ not started. Task-lev
 | M5 | Realtime chat, 5 msgs / 10 s (429), AI moderation (422) | 🚧 | Chat with 429 and local-filter 422 (`apps/server/test/contract/chat.test.ts`, 66 filter fixtures); Claude moderation with 422, timeout → publish then re-check removal (`test/contract/chat-moderation.test.ts`); live Claude verdicts once a key is set, measured by `eval-moderation` (3.8) |
 | M6a | AI commentary that never blocks the feed | 🚧 | Feed isolation: 200 balls with Claude hanging all arrive, p99 fan-out within 5 ms of AI off (`apps/server/test/ai/commentator.test.ts`); verified line or template for every ball, live on the site with templates; Claude lines once a key is set, measured by the evals (3.8) |
 | M6b | Ask the match: no invented numbers, refuses what the data can't answer | 🚧 built; eval pending | 20-question eval |
-| M7 | Responsive mobile UI with loading, empty and error states; accessible | ⬜ | Playwright + axe |
+| M7 | Responsive mobile UI with loading, empty and error states; accessible | 🚧 match centre built | Playwright + axe (to come) |
 | G1 | 2 server instances via Redis pub/sub | ⬜ | Two-instance test |
 | G2 | AI innings summary with 3 highlights | 🚧 built; eval pending | Schema + number check |
 | Bonus | Wicket push, offline scorecard, voice Ask | ⬜ | Demo steps below |
@@ -541,6 +541,7 @@ Results are only ever copied from real runs. A _TBD_ is better than an estimate.
 
 | Date | Change |
 |---|---|
+| 22 Dec 2026 | Match centre UI: collapsing scoreboard, Live / Scorecard / Predict / Chat / Ask tabs with arrow keys, prediction countdown, lock and result toast, leaderboard with your pinned row, chat with 422 and 429 lines, Ask with voice input, chat rail from 1024 px; sign-in, sign-up, admin simulator controls and the match list |
 | 22 Dec 2026 | AI eval suites (`pnpm eval:ai`): 20 Ask questions, 60 moderation lines, 200 commentary balls and 10 innings summaries on deterministic seed games (`pnpm seed:game`), with offline, recorded and live modes and `reports/ai-eval.md`. Live results come after a paid run |
 | 22 Dec 2026 | Innings summary: after each innings the leader writes a summary and three highlights from the innings' facts (Claude when it passes the verifier, otherwise a template), stores it once, broadcasts `innings_summary`, and serves it at `GET /api/matches/:id/summary` |
 | 22 Dec 2026 | Ask the match: `POST /api/matches/:id/ask` plans with 13 read-only tools over one snapshot, words the answer from those facts only, and falls back to a template or a refusal |

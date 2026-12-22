@@ -350,11 +350,12 @@ Run at the end of each day against the **live URL**. A failed gate is fixed befo
 
 ### P4 — Product UI, accessibility and scale-out (Day 5, Fri 25 Dec)
 
-#### [ ] 4.1 Full match centre UI
+#### [x] 4.1 Full match centre UI
 - **Implements:** PRD M7, §12; DESIGN components.
 - **Steps:** header collapse on scroll; tabs with arrow keys; Live (feed, over-end rows, summary cards, commentary fade-in); Scorecard (both innings via `scorecard.ts`); Predict (countdown bar, three buttons, selected/locked states, result toast); Leaderboard (pinned "you" row, scope toggle); Chat (composer, counter, inline 429 countdown and 422 message); Ask (suggestion pills, answer with "As of" tag); login, signup, admin pages; match list.
 - **Done when:** every panel matches the DESIGN.md spec at 390 px in both themes.
 - **Commit:** one per tab, e.g. `feat(web): add predict tab with lock countdown and results`
+- **Done 22 Dec:** all five tabs, the collapsing header, sign-in, sign-up, admin controls and the match list, checked in the browser at 390 × 844 (night) and 1280 × 800 (day, chat in the right rail) against a local server: a prediction scored and its toast showed on another tab, 422 and 429 lines in chat, Ask answered and fell back with AI off. Committed in four pieces rather than one per tab, because the match centre imports every panel. Accessibility (axe) and the remaining states are 4.2–4.4.
 
 #### [ ] 4.2 Loading, empty and error states
 - **Implements:** PRD §12 states table; DESIGN states table.
