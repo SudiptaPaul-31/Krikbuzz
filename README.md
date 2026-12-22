@@ -7,14 +7,14 @@ ball reaches every fan in under a second, fans who lose their connection get eve
 back in order, and fans can predict the next over, chat with each other and ask questions that an
 AI answers only from the match's real data.
 
-> **Project status: building. Monorepo, shared package, server, web shell and database schema in place. Sign-up, login and role guards work, with rate limits shared through Redis. Every push runs CI against real Postgres and Redis. Next up is the first production deploy.**
+> **Project status: building. Live at <https://krikbuzz.up.railway.app> (Railway, Singapore) with sign-up, login and role guards, Postgres and Redis. Every push runs CI against real Postgres and Redis. Next up is the scoring engine and the live ball feed.**
 > The design documents are done; the build follows the plan in [Progress](#progress).
 > Sections marked _TBD_ are filled in as each part ships.
 
 | | |
 |---|---|
-| Live app | _TBD (added on Day 1 deploy)_ |
-| Demo fan login | _TBD_ |
+| Live app | <https://krikbuzz.up.railway.app> |
+| Demo fan login | `fan@krikbuzz.demo` / `ku33h5a9u31onbgb` (fan role; admin on request) |
 | Deadline | Sun 27 Dec 2026, 11:59 PM IST (target: submit by 8 PM) |
 | Stays live until | 31 Jan 2027 |
 
@@ -90,7 +90,7 @@ Updated as work lands. ✅ done · 🚧 in progress · ⬜ not started. Task-lev
 | Day | Milestone | Status |
 |---|---|---|
 | Mon 21 Dec | Design docs: PRD, DESIGN, ARCHITECTURE, DATABASE, API, AGENTS, README, PLAN | ✅ |
-| Mon 21 Dec | Repo, monorepo, CI; Postgres + Redis; schema; health, signup, login; first deploy | 🚧 repo, monorepo scaffold, shared package, server skeleton (`/api/health`), web shell, database schema and seed, signup/login/roles, CI done |
+| Mon 21 Dec | Repo, monorepo, CI; Postgres + Redis; schema; health, signup, login; first deploy | ✅ live on Railway, Day 1 gate passed on the public URL |
 | Tue 22 Dec | Scoring engine, simulator, `/balls`, WebSocket with replay, 50-client load test | ⬜ |
 | Wed 23 Dec | Predictions + leaderboard; chat with rate limit and moderation | ⬜ |
 | Thu 24 Dec | Claude gateway, commentary, Ask the match, innings summary | ⬜ |
@@ -266,7 +266,7 @@ demos. A pause resumes by itself after 60 seconds so the live match can't be lef
 Everything is on one address. Full reference: [API.md](API.md).
 
 ```bash
-BASE=https://<live-domain>
+BASE=https://krikbuzz.up.railway.app
 ```
 
 ```bash
@@ -282,7 +282,7 @@ curl -s "$BASE/api/matches/demo/balls?since=0&limit=5"
 ```
 
 ```bash
-npx wscat -c "wss://<live-domain>/ws?matchId=demo&since=0"
+npx wscat -c "wss://krikbuzz.up.railway.app/ws?matchId=demo&since=0"
 ```
 
 | Method | Path | Auth | Purpose |
@@ -405,15 +405,25 @@ Targets: p99 under 300 ms at 50 clients and under 1 s at 1,000; zero missed or d
 
 ## Deployment
 
-1. Create a Postgres and a Redis instance in the same region as the app (Singapore or Mumbai), on plans that never sleep.
-2. Create the app service from the repo's Dockerfile with **2 replicas**.
-3. Set the environment variables from [Configuration](#configuration) in the host's secret store, including `ANTHROPIC_API_KEY`.
-4. Set the release command to `pnpm db:migrate` so migrations run before new servers start.
-5. Point an uptime monitor at `/api/health` and `/api/health/details` every 5 minutes.
-6. Set spending limits on the host and on the Anthropic Console.
+Production runs on **Railway** in Singapore: one app service built from
+[`infra/Dockerfile`](infra/Dockerfile), managed Postgres 16 and Redis, all declared in
+[`.railway/railway.ts`](.railway/railway.ts) (Railway Infrastructure as Code; no secrets in git).
 
-Submit the single site address (pages, API and `/ws` together). Full guide:
-[ARCHITECTURE.md §18](ARCHITECTURE.md).
+1. `railway init --name krikbuzz`, then `railway config apply` creates the services, region, build and
+   deploy settings and variables. Railway generates `JWT_SECRET`, `HEALTH_TOKEN` and the demo fan
+   password; set `APP_DB_PASSWORD`, `AI_RO_DB_PASSWORD` and `ADMIN_EMAILS` with
+   `railway variable set`.
+2. Every deploy runs the release step `node apps/server/dist/release.js` before new servers start:
+   it creates or updates the database roles, applies migrations and seeds, all idempotent. Postgres
+   has no public address.
+3. Railway starts the server once `/api/health` answers; a failed release or health check keeps the
+   previous version serving.
+4. One replica for now; two from the Redis-bus task (PLAN 4.5).
+5. Point an uptime monitor at `/api/health` and `/api/health/details` (header `X-Health-Token`)
+   every 5 minutes, and set spending limits on Railway and the Anthropic Console.
+
+The single site address serves pages, the API and `/ws` together. Full guide:
+[SETUP.md §7](SETUP.md), architecture in [ARCHITECTURE.md §18](ARCHITECTURE.md).
 
 ---
 
@@ -526,6 +536,7 @@ Results are only ever copied from real runs. A _TBD_ is better than an estimate.
 
 | Date | Change |
 |---|---|
+| 22 Dec 2026 | First production deploy: <https://krikbuzz.up.railway.app> on Railway (Singapore) from a multi-stage non-root Docker image; project declared in `.railway/railway.ts`; release step creates DB roles, migrates and seeds in one shell-free command (also run in CI); `GET /api/health/details` for operators; error logs no longer include query parameters or Postgres details (a failed query had logged emails and a password hash); `next.config` is plain JS so production needs no TypeScript; Day 1 gate passed on the live URL |
 | 22 Dec 2026 | CI: GitHub Actions on every push and PR (format, lint, typecheck, migrate + seed twice, all tests against Postgres 16 and Redis 7 service containers, build, secret check on the build output, gitleaks, `pnpm audit`); database and Redis tests can't be skipped in CI; Next's bundled PostCSS lifted to 8.5.35 to clear two high-severity advisories |
 | 22 Dec 2026 | Auth: `POST /api/auth/signup`, `/login`, `GET /me`; bcrypt cost 12 over SHA-256, HS256 tokens (24 h) checked against the database on every request, `requireRole`; Redis sliding-window limits (signup per IP, login per IP and per account) with an in-memory fallback; demo fan seed fixed to match login hashing; 47 new tests |
 | 22 Dec 2026 | Database: Drizzle schema matching DATABASE.md, three migrations (functions, tables, triggers/storage/grants), three roles, idempotent seed (2 teams, 22 fictional players, demo match, demo fan, admins); 58 database tests for constraints, roles and bucket parity |

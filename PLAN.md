@@ -168,7 +168,7 @@ Run at the end of each day against the **live URL**. A failed gate is fixed befo
 - **Notes:** also runs the format check, migrate + seed twice, and a secret grep on the build output. Database and Redis suites fail instead of skipping when `CI=true`. Current action majors (the Node 20 ones no longer run). gitleaks has a small allowlist (`.gitleaks.toml`) for empty env placeholders; the audit needed a pnpm override for Next's bundled PostCSS.
 - **Commit:** `ci: run lint, typecheck, tests, gitleaks and audit on every push`
 
-#### [ ] 0.8 First production deploy
+#### [x] 0.8 First production deploy
 - **Implements:** ARCHITECTURE §3.2, §18.1, §18.3; PRD §15.
 - **Steps:**
   1. `infra/Dockerfile` (multi-stage, non-root, `node:22-slim`).
@@ -176,6 +176,7 @@ Run at the end of each day against the **live URL**. A failed gate is fixed befo
   3. Create the app service (1 replica for now), set env from the host secret store, release command `pnpm db:migrate && pnpm seed`.
   4. Put the URL in README; add the demo fan login.
 - **Done when:** Day 1 gate passes on the public URL.
+- **Notes:** live at <https://krikbuzz.up.railway.app> (Railway Hobby, Singapore). The project is declared in `.railway/railway.ts` (Infrastructure as Code) instead of `railway.json`, which Railway has deprecated, new services can't use, and which stops working on 1 Jan 2027. The release step is one command, `node apps/server/dist/release.js` (roles → migrations → seed), because Railway runs it without a shell; it also creates the app roles, so Postgres needs no public address. CI runs the built release step. `GET /api/health/details` added so the gate has an admin route. Found and fixed on the way: `next.config.ts` needs TypeScript at runtime (now `.mjs`), Railway's default `PORT` 8080 (pinned to 3000), and error logs that included query parameters (emails, a password hash). Pushes deploy only once Railway's GitHub app has access to the repo.
 - **Commit:** `chore(deploy): add Dockerfile and first production deploy`
 
 ---
