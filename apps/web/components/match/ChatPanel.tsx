@@ -143,13 +143,13 @@ export function ChatPanel({
                 }`}
               >
                 {m.removed ? (
-                  <p className="type-small italic text-faint">Message removed by moderation</p>
+                  <p className="type-small italic text-muted">Message removed by moderation</p>
                 ) : (
                   <>
                     <p className="flex items-baseline justify-between gap-2">
                       <span className="type-small font-semibold text-ink">{m.user.name}</span>
                       <time
-                        className="type-small text-faint"
+                        className="type-small text-muted"
                         dateTime={new Date(m.ts).toISOString()}
                       >
                         {time(m.ts)}

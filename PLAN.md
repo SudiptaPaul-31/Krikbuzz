@@ -363,11 +363,12 @@ Run at the end of each day against the **live URL**. A failed gate is fixed befo
 - **Commit:** `feat(web): add loading, empty and error states for every panel`
 - **Done 22 Dec:** `?state=loading|empty|error` on the match page (`apps/web/lib/forced-state.ts`) forces every panel at once; all 18 cells checked in the browser at 390 × 844 against the DESIGN.md copy. Added the feed's Retry button and moved Predict's server message into the countdown's place. The switch changes only what that browser shows, so it also works on the live site.
 
-#### [ ] 4.3 Accessibility and motion
+#### [x] 4.3 Accessibility and motion
 - **Implements:** DESIGN Accessibility and Motion; ARCHITECTURE §14.3.
 - **Steps:** `lib/announcer.ts` (wickets, boundaries, over ends; "announce every ball" setting); landmarks; focus rings; `aria-describedby` errors; reduced-motion handling; `forced-colors` checks.
 - **Tests:** Playwright + axe on every route at 390 × 844 → 0 violations.
 - **Commit:** `feat(web): add live announcements and accessibility pass`
+- **Done 22 Dec:** `lib/announcer.ts` with an "Announce every ball" switch in a new header settings menu; wicket moment (header tint, "Wicket" line, 60 ms vibration unless reduced motion) and a boundary sweep; forced-colours edges on chips and selected controls. 26 Playwright specs (`apps/web/e2e/`: axe on every route, every match tab signed in and out, all 18 panel states, keyboard tabs and focus ring, the settings switch, reduced motion) pass in both themes at 390 × 844, 3 runs out of 3, and now run in CI against the built app. axe found and I fixed: an `aria-label` on a plain `div`, faint chat times and removed-message text, faint disabled button text, and a red-on-red "Wicket" label. Playwright is pinned to 1.61.0 so it uses the Chromium build already installed here. Score-digit rolling and the leaderboard row slide from DESIGN Motion are not built yet.
 
 #### [ ] 4.4 Performance
 - **Steps:** Lighthouse CI config; fix until mobile Performance ≥ 90 and Accessibility 100.

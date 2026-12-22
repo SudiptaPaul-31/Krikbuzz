@@ -176,8 +176,8 @@ export function PredictPanel({
                     chosen
                       ? 'bg-accent text-on-accent'
                       : pick
-                        ? 'bg-surface-2 text-faint'
-                        : 'bg-surface-2 text-ink hover:brightness-110 active:scale-[0.98] disabled:text-faint'
+                        ? 'bg-surface-2 text-muted'
+                        : 'bg-surface-2 text-ink hover:brightness-110 active:scale-[0.98] disabled:text-muted'
                   }`}
                 >
                   <span className="type-title">{range}</span>

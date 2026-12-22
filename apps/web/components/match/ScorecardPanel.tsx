@@ -56,7 +56,11 @@ export function ScorecardPanel({ matchId, store }: { matchId: string; store: Mat
 
   if (forced === 'loading' || !state || (history === null && !failed && !forced)) {
     return (
-      <div className="flex flex-col gap-2 px-4 py-4 sm:px-6" aria-label="Loading the scorecard">
+      <div
+        role="status"
+        className="flex flex-col gap-2 px-4 py-4 sm:px-6"
+        aria-label="Loading the scorecard"
+      >
         {[0, 1, 2, 3, 4, 5].map((i) => (
           <span key={i} className="h-6 rounded-chip bg-surface-2 animate-skeleton" />
         ))}

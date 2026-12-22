@@ -1,6 +1,6 @@
 # Every push and pull request (ARCHITECTURE.md §18.2, SETUP.md §8.2).
 # install → format → lint → typecheck → migrate + seed twice → tests against real Postgres and
-# Redis → build → bundle secret check → gitleaks → audit. No step calls Claude: AI_ENABLED=false.
+# Redis → build → bundle secret check → browser tests → gitleaks → audit. No step calls Claude: AI_ENABLED=false.
 name: CI
 
 on:
@@ -109,6 +109,30 @@ jobs:
             echo "::error::Something that looks like an Anthropic API key is in the build output"; exit 1
           fi
           echo "Build output is clean."
+
+      # Browser tests (TESTING.md §6.8): the built app on a phone viewport, both themes, axe 0.
+      - name: Install Playwright Chromium
+        run: pnpm --filter @krikbuzz/web exec playwright install --with-deps chromium
+
+      - name: Start the built app
+        env:
+          PORT: '3000'
+          PUBLIC_ORIGIN: http://localhost:3000
+          BALL_INTERVAL_MS: '1500'
+        run: |
+          nohup node apps/server/dist/main.js > server.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:3000/api/health && exit 0
+            sleep 1
+          done
+          cat server.log; exit 1
+
+      - name: Browser tests (Playwright + axe)
+        run: BASE_URL=http://localhost:3000 pnpm test:e2e
+
+      - name: Server log on failure
+        if: failure()
+        run: tail -n 200 server.log || true
 
       - name: Secrets scan
         uses: gitleaks/gitleaks-action@v3

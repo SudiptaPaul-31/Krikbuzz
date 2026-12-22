@@ -22,9 +22,9 @@ type Action =
   | { action: 'force'; runs: number };
 
 const primary =
-  'type-title h-12 rounded-control bg-accent px-5 font-semibold text-on-accent hover:brightness-95 active:scale-[0.98] disabled:bg-surface-2 disabled:text-faint';
+  'type-title h-12 rounded-control bg-accent px-5 font-semibold text-on-accent hover:brightness-95 active:scale-[0.98] disabled:bg-surface-2 disabled:text-muted';
 const secondary =
-  'type-title h-12 rounded-control border border-hairline px-5 text-ink hover:bg-surface-2 active:scale-[0.98] disabled:text-faint';
+  'type-title h-12 rounded-control border border-hairline px-5 text-ink hover:bg-surface-2 active:scale-[0.98] disabled:text-muted';
 
 export function SimulatorControls() {
   const session = useSession();

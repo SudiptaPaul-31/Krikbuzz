@@ -2,9 +2,12 @@
 // rates, the batters and bowler, and the over strip. After 80px of scroll it collapses to one
 // 56px row: score, overs, the last three chips and the pill.
 import type { BallMessage, MatchState, Score } from '@krikbuzz/shared';
+import { dismissalLine } from '@/lib/delivery';
+import { useMoment } from '@/lib/use-moment';
 import type { ConnectionStatus } from '@/lib/ws-client';
 import { ConnectionPill } from './ConnectionPill';
 import { DeliveryChip } from './DeliveryChip';
+import { HeaderMenu } from './HeaderMenu';
 import { OverStrip } from './OverStrip';
 
 interface ScoreHeaderProps {
@@ -24,6 +27,18 @@ export function ScoreHeader({
   connection,
   collapsed = false,
 }: ScoreHeaderProps) {
+  const moment = useMoment(recent.at(-1));
+  const wash = moment?.kind === 'wicket' ? 'bg-wicket-wash' : 'bg-surface';
+  // The 2px rule that sweeps the bottom edge once on a boundary or a wicket.
+  const sweep = moment ? (
+    <span
+      key={moment.ball.seq}
+      aria-hidden="true"
+      className={`animate-sweep pointer-events-none absolute inset-x-0 bottom-0 h-0.5 ${
+        moment.kind === 'wicket' ? 'bg-wicket' : moment.kind === 'six' ? 'bg-six' : 'bg-four'
+      }`}
+    />
+  ) : null;
   const pill = (
     <ConnectionPill
       status={connection.status}
@@ -33,7 +48,9 @@ export function ScoreHeader({
   );
   if (collapsed && state && score) {
     return (
-      <header className="flex h-14 items-center gap-3 border-b border-hairline bg-surface px-4 sm:px-6">
+      <header
+        className={`relative flex h-14 items-center gap-3 border-b border-hairline px-4 transition-colors duration-(--duration-slow) sm:px-6 ${wash}`}
+      >
         <p
           className="type-title flex items-baseline gap-1.5"
           aria-label={`${state.battingTeam.name} ${score.runs} for ${score.wickets} after ${score.overs} overs`}
@@ -51,18 +68,24 @@ export function ScoreHeader({
           ))}
         </ol>
         {pill}
+        {sweep}
       </header>
     );
   }
   return (
-    <header className="flex flex-col gap-3 border-b border-hairline bg-surface px-4 pt-3 pb-4 sm:px-6">
+    <header
+      className={`relative flex flex-col gap-3 border-b border-hairline px-4 pt-3 pb-4 transition-colors duration-(--duration-slow) sm:px-6 ${wash}`}
+    >
       <div className="flex items-center justify-between gap-2">
         <span className="type-label text-muted">
           {state
             ? `${state.battingTeam.shortName} v ${state.bowlingTeam.shortName}`
             : 'Krikbuzz Live'}
         </span>
-        {pill}
+        <div className="flex items-center gap-1">
+          {pill}
+          <HeaderMenu />
+        </div>
       </div>
 
       {state && score ? (
@@ -98,6 +121,13 @@ export function ScoreHeader({
             </dl>
           </div>
 
+          {moment?.kind === 'wicket' ? (
+            <p className="type-small animate-fade-in" aria-hidden="true">
+              <span className="type-label mr-2 text-ink">Wicket</span>
+              {dismissalLine(moment.ball)}
+            </p>
+          ) : null}
+
           <ul className="type-small flex flex-col gap-0.5" aria-label="At the crease">
             <li>
               {state.striker.name}
@@ -130,11 +160,12 @@ export function ScoreHeader({
           <OverStrip over={over} recent={recent} />
         </>
       ) : (
-        <div className="flex flex-col gap-3" aria-label="Loading the score">
+        <div role="status" className="flex flex-col gap-3" aria-label="Loading the score">
           <span className="h-11 w-40 rounded-chip bg-surface-2 animate-skeleton" />
           <span className="h-12 w-56 rounded-chip bg-surface-2 animate-skeleton" />
         </div>
       )}
+      {sweep}
     </header>
   );
 }
