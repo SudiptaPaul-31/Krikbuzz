@@ -522,7 +522,7 @@ bad input is a 400, not a 409. `created_at` is the transaction's start time, not
 the tests check the lock order directly instead (`apps/server/test/contract/predictions.test.ts`):
 inserts that arrive while a transaction holds the row `FOR UPDATE` and moves `last_ball_over`
 block, then all fail with `OVER_LOCKED`; a ball waits while an insert holds `FOR SHARE`; and 50
-inserts racing the over's first ball each get 201 or `OVER_LOCKED`, with exactly the 201s stored.
+inserts racing the over's first ball (20 rounds, `test/concurrency/predictions.test.ts`) each get accepted or `OVER_LOCKED`, with exactly the accepted ones stored.
 
 ### 5.4 Leaderboard (Postgres fallback and Redis rebuild)
 

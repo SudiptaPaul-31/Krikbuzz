@@ -1,5 +1,5 @@
 // POST /api/matches/:id/predictions and GET …/predictions/me (API §4.4) on a real database, with
-// balls from the real ball writer, plus the over lock under concurrency (DATABASE §5.3).
+// balls from the real ball writer. The races live in test/concurrency/predictions.test.ts.
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { pino } from 'pino';
@@ -22,7 +22,6 @@ import {
 
 const logger = pino({ level: 'silent' });
 const keysOf = (o: object) => Object.keys(o).sort();
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 describe.skipIf(!hasTestDatabase)(`predictions routes (${SKIP_REASON})`, () => {
   let t: TestDatabase;
@@ -220,87 +219,5 @@ describe.skipIf(!hasTestDatabase)(`predictions routes (${SKIP_REASON})`, () => {
       expect(bad.status).toBe(400);
       expect(bad.body.error.code).toBe('VALIDATION_FAILED');
     });
-  });
-
-  describe('the over lock under concurrency (DATABASE §5.3)', () => {
-    it('inserts that arrive while a ball holds the row wait, then see the new over and fail', async () => {
-      const target = await toOverStart();
-      const tokens = await Promise.all(Array.from({ length: 20 }, signup));
-      const client = await t.migrate.connect();
-      try {
-        await client.query('BEGIN');
-        await client.query(`SELECT 1 FROM match_state WHERE match_id = 'demo' FOR UPDATE`);
-        await client.query(`UPDATE match_state SET last_ball_over = $1 WHERE match_id = 'demo'`, [
-          target.over,
-        ]);
-        let settled = 0;
-        const pending = tokens.map((tok) =>
-          predict(tok, { ...target, bucket: '6-10' }).then((r) => {
-            settled++;
-            return r;
-          }),
-        );
-        await sleep(300);
-        expect(settled).toBe(0); // blocked behind the "ball"
-        await client.query('COMMIT');
-        const results = await Promise.all(pending);
-        expect(results.map((r) => r.body.error?.code)).toEqual(tokens.map(() => 'OVER_LOCKED'));
-      } finally {
-        // Put the over back so the real ball writer stays consistent.
-        await client.query(`UPDATE match_state SET last_ball_over = $1 WHERE match_id = 'demo'`, [
-          target.over - 1,
-        ]);
-        client.release();
-      }
-    });
-
-    it('a ball waits for an insert that holds the row first', async () => {
-      await toOverStart();
-      const client = await t.migrate.connect();
-      try {
-        await client.query('BEGIN');
-        await client.query(`SELECT 1 FROM match_state WHERE match_id = 'demo' FOR SHARE`);
-        let done = false;
-        const ball = bowl().then(() => {
-          done = true;
-        });
-        await sleep(300);
-        expect(done).toBe(false);
-        await client.query('COMMIT');
-        await ball;
-        expect(done).toBe(true);
-      } finally {
-        client.release();
-      }
-    });
-
-    it('50 inserts racing the over’s first ball: each is accepted or locked, never both or neither', async () => {
-      for (let round = 0; round < 3; round++) {
-        const target = await toOverStart();
-        const tokens = await Promise.all(Array.from({ length: 50 }, signup));
-        const requests = tokens.map(async (tok, i) => {
-          await sleep(i % 10); // spread across the commit instant
-          return predict(tok, { ...target, bucket: '0-5' });
-        });
-        const ball = sleep(4).then(() => bowl());
-        const results = await Promise.all(requests);
-        await ball;
-        for (const r of results) {
-          expect([201, 409]).toContain(r.status);
-          if (r.status === 409) expect(r.body.error.code).toBe('OVER_LOCKED');
-        }
-        const accepted = results.filter((r) => r.status === 201).length;
-        const stored = await t.migrate.query<{ n: number }>(
-          `SELECT count(*)::int AS n FROM predictions p JOIN match_state s USING (match_id)
-            WHERE p.match_id = 'demo' AND p.game_no = s.game_no
-              AND p.innings = $1 AND p.over = $2 AND p.user_id = ANY($3::uuid[])`,
-          [target.innings, target.over, tokens.map((tok) => userIds.get(tok))],
-        );
-        expect(stored.rows[0]!.n).toBe(accepted);
-        // The over has started: nobody else gets in.
-        const after = await predict(await signup(), { ...target, bucket: '0-5' });
-        expect(after.body.error.code).toBe('OVER_LOCKED');
-      }
-    }, 60_000);
   });
 });

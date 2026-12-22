@@ -369,7 +369,8 @@ connect one client to each, and compare sequences.
 
 - Use real parallelism: `Promise.all` over separate pooled connections, plus a barrier so all requests are in flight before the commit.
 - Repeat each race test 20 times in CI (`it.each(range(20))`), because a race that passes once proves little.
-- Assert against the **database**, not only responses: every accepted prediction's `created_at` precedes the over's first ball commit; no ball for that over precedes any accepted row.
+- Assert against the **database**, not only responses: the stored rows are exactly the accepted ones. `created_at` is the transaction's start, not its commit, so it can't order a prediction against a ball; the lock order is tested directly instead (inserts queued behind a held `FOR UPDATE` all fail once it commits; a ball waits behind a held `FOR SHARE`). Removing `FOR SHARE` from the insert fails that test.
+- Check the race really races: the prediction suite records how many of the 50 inserts each round accepted and fails if no round landed on both sides of the ball (typical: 25–34 of 50).
 
 ### 6.6 AI (recorded)
 
