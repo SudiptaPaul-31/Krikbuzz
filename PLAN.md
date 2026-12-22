@@ -208,10 +208,11 @@ Run at the end of each day against the **live URL**. A failed gate is fixed befo
 - **Notes:** the delivery is decided inside the transaction from the locked snapshot (a `decide` callback), and the PRNG state is saved in the same commit, so a crash between deciding and writing can't skip or repeat a delivery. The over in progress is read from that over's balls rather than stored. Innings and game changes are written into `match_state` by the same ball that ends them. Fixed on the way: the database test harness raced when several test files set up roles at once (now serialized with an advisory lock).
 - **Commit:** `feat(sim): add fenced single-transaction ball writer`
 
-#### [ ] 1.4 Simulator, leader election, watchdog, admin control
+#### [x] 1.4 Simulator, leader election, watchdog, admin control
 - **Implements:** ARCHITECTURE §3.3, §8.2–8.4; API §4.9.
 - **Steps:** `jobs/leader.ts` (Redis `SET NX PX`, Lua renew, Postgres epoch, advisory-lock fallback); `sim/simulator.ts` (drift-free `setTimeout` chain from the scheduled time, `BALL_INTERVAL_MS`); `sim/watchdog.ts`; `modules/admin/routes.ts` with `start|pause|resume|step|speed|reset|force`, 60 s auto-resume, forwarding via `sim:control` when not leader.
 - **Tests:** `step` produces exactly one ball; pause auto-resumes; fan → 403; interval drift over 200 ticks < 50 ms total; two electors → exactly one leader.
+- **Notes:** election runs every 1 s, not 3 s, and a new leader schedules from the previous leader's last ball: with both, four graceful handovers at 2.5 s per ball left at most 2.84 s between balls (with 3 s rounds and a fresh schedule it measured 3.3 s at 1 s per ball, and could reach ~5.5 s at 2.5 s). The delivery for `force` is a bowled wicket or the given runs off the bat. `reset` is its own fenced transaction (`resetGame`). `/api/health/details` now fills `leader`, `match` and this instance's `simulator`. Found and fixed: the control channel's `redis.duplicate()` connection was used before it was ready, so forwarded admin commands would never have been answered.
 - **Commit:** `feat(sim): add leader-elected simulator with watchdog and admin controls`
 
 #### [ ] 1.5 Bus

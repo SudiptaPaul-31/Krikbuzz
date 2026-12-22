@@ -90,7 +90,7 @@ Why one origin and not Vercel + API: Vercel cannot hold WebSockets or run a fore
 
 Only one instance may bowl balls. Leadership is a Redis lock **plus a fencing token in Postgres**, so a paused or partitioned old leader can never write a ball after a new leader takes over.
 
-1. Every instance runs a `LeaderElector` loop every 3 s: `SET sim:leader:demo <instanceId> NX PX 10000`.
+1. Every instance runs a `LeaderElector` loop every 1 s: `SET sim:leader:demo <instanceId> NX PX 10000`. (1 s, not 3 s: after a graceful handover, such as a deploy, the follower takes over within a second, so the gap between balls stays under the brief's 3 s; measured at 2.84 s worst case over four handovers at 2.5 s per ball.)
 2. On acquiring, it takes a fencing token from Postgres, the system of record:
    `UPDATE matches SET leader_epoch = leader_epoch + 1 WHERE id = $matchId RETURNING leader_epoch` → `epoch`.
 3. Renewal uses a Lua compare-and-extend (`if GET == instanceId then PEXPIRE`), never a blind `SET`.
@@ -103,7 +103,7 @@ Only one instance may bowl balls. Leadership is a Redis lock **plus a fencing to
    ```
    Zero rows means a newer leader has bumped the epoch: the transaction rolls back and this instance stops its workers immediately.
 5. On losing the lock (renew fails), the instance stops all leader workers before doing anything else.
-6. A new leader resumes from `match_state` and `matches.last_seq` in Postgres; there is no in-memory state to hand over.
+6. A new leader resumes from `match_state` and `matches.last_seq` in Postgres; there is no in-memory state to hand over. It schedules its first ball one interval after the previous leader's last ball (or at once if that has passed, never as a catch-up burst).
 7. **Redis outage fallback:** if Redis is unreachable for more than 10 s, instances elect through a Postgres session advisory lock (`pg_try_advisory_lock(hashtext('sim:demo'))` on a dedicated connection) instead, and take a new epoch exactly as in step 2. The match keeps bowling without Redis, and the epoch fence still guarantees one writer when Redis returns and the electors switch back.
 
 Takeover completes within ~10 s; the simulator watchdog (§8.4) covers the case where the leader is alive but stuck.

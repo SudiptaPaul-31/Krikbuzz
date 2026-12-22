@@ -4,6 +4,8 @@ import type { Router } from 'express';
 import type { Db } from './db/client.js';
 import { createApiApp } from './http/app.js';
 import { createAuthMiddleware, type AuthMiddleware } from './http/middleware/require-auth.js';
+import type { SimulatorPort } from './modules/admin/port.js';
+import { adminRoutes } from './modules/admin/routes.js';
 import { createAuthRepo } from './modules/auth/repo.js';
 import { authRoutes } from './modules/auth/routes.js';
 import { createAuthService } from './modules/auth/service.js';
@@ -27,6 +29,10 @@ export interface ApiDeps {
   healthToken?: string | undefined;
   instanceId?: string;
   version?: string;
+  /** Admin simulator controls; the route is mounted only when given. */
+  simulator?: { port: SimulatorPort; matchId: string };
+  /** Leader status for /api/health/details. */
+  leader?: () => { isLeader: boolean; status: string };
   /** Tests inject a limiter (e.g. a fresh in-memory one); default is Redis with fallback. */
   limiter?: RateLimiter;
   /** Extra routers after the module routers (tests mount guarded probe routes here). */
@@ -54,6 +60,7 @@ export function composeApi(deps: ApiDeps) {
       healthRoutes({
         auth,
         service: createHealthService({ repo: createHealthRepo(deps.db), redis: deps.redis }),
+        leader: deps.leader,
         healthToken: deps.healthToken,
         instanceId: deps.instanceId ?? 'local',
         version: deps.version ?? 'dev',
@@ -64,6 +71,16 @@ export function composeApi(deps: ApiDeps) {
         limiter,
         signupPerMinute: deps.signupPerMinute,
       }),
+      ...(deps.simulator
+        ? [
+            adminRoutes({
+              auth,
+              limiter,
+              simulator: deps.simulator.port,
+              matchId: deps.simulator.matchId,
+            }),
+          ]
+        : []),
       ...(deps.extraRouters?.(auth) ?? []),
     ],
   });

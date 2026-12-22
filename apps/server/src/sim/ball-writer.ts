@@ -288,3 +288,81 @@ async function toInningsState(
     overDeliveries,
   };
 }
+
+export interface ResetGameResult {
+  /** The new game number. */
+  game: number;
+  battingTeam: string;
+  bowlingTeam: string;
+  /** Open predictions of the abandoned game that were voided. */
+  voided: number;
+  next: InningsState;
+}
+
+/**
+ * Admin `reset` (API §4.9): abandons the current game and starts the next loop. Same fence and
+ * lock order as a ball (matches → match_state → predictions); no seq is used, since no ball is
+ * written. The side that bowled first in the abandoned game bats first in the next one.
+ */
+export async function resetGame(
+  db: Db,
+  input: Pick<WriteBallInput, 'matchId' | 'epoch' | 'roster'>,
+): Promise<ResetGameResult> {
+  const { matchId, epoch, roster } = input;
+  return db.transaction(async (tx) => {
+    const fenced = await tx.execute<{ game_no: number; overs: number }>(sql`
+      UPDATE matches SET game_no = game_no + 1, updated_at = now()
+       WHERE id = ${matchId} AND leader_epoch = ${epoch}
+      RETURNING game_no, overs_per_innings AS overs`);
+    const head = fenced.rows[0];
+    if (!head) throw new NotLeaderError(matchId, epoch);
+
+    const locked = await tx.execute<StateRow>(sql`
+      SELECT * FROM match_state WHERE match_id = ${matchId} FOR UPDATE`);
+    const row = locked.rows[0];
+    if (!row) throw new LedgerError(`No match_state for ${matchId}.`);
+    if (row.game_no !== head.game_no - 1) {
+      throw new LedgerError(`Game ${row.game_no} in match_state, ${head.game_no - 1} in matches.`);
+    }
+
+    const voidedRes = await tx.execute(sql`
+      UPDATE predictions SET status = 'void', resolved_at = now()
+       WHERE match_id = ${matchId} AND game_no = ${row.game_no} AND status = 'open'`);
+
+    const battingFirst = row.innings === 1 ? row.bowling_team_id : row.batting_team_id;
+    const next = roster.startInnings({
+      game: head.game_no,
+      innings: 1,
+      battingTeam: battingFirst,
+      oversPerInnings: head.overs,
+    });
+    await tx
+      .update(matchState)
+      .set({
+        gameNo: next.game,
+        innings: 1,
+        battingTeamId: next.battingTeam,
+        bowlingTeamId: next.bowlingTeam,
+        runs: 0,
+        wickets: 0,
+        legalBalls: 0,
+        lastBallOver: -1,
+        target: null,
+        strikerId: next.strikerId,
+        nonStrikerId: next.nonStrikerId,
+        bowlerId: null,
+        lastOverBowlerId: null,
+        nextBatterOrder: next.nextBatterOrder,
+        updatedAt: sql`now()`,
+      })
+      .where(eq(matchState.matchId, matchId));
+
+    return {
+      game: next.game,
+      battingTeam: next.battingTeam,
+      bowlingTeam: next.bowlingTeam,
+      voided: voidedRes.rowCount ?? 0,
+      next,
+    };
+  });
+}

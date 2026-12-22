@@ -359,7 +359,7 @@ ARCHITECTURE §3.3, §7.1, §8; DATABASE §5.1).
      }, Math.max(0, due - clock.now()));
    }
    ```
-6. **Leader election** (`jobs/leader.ts`): every 3 s `SET sim:leader:demo <id> NX PX 10000` → on success take a new epoch from Postgres (`UPDATE matches SET leader_epoch = leader_epoch + 1 … RETURNING`) and start leader workers; renew with the Lua compare-and-`PEXPIRE`; on failure stop workers first. If Redis is unreachable > 10 s, use `pg_try_advisory_lock` on the `DATABASE_LEADER_URL` connection.
+6. **Leader election** (`jobs/leader.ts`): every 1 s `SET sim:leader:demo <id> NX PX 10000` → on success take a new epoch from Postgres (`UPDATE matches SET leader_epoch = leader_epoch + 1 … RETURNING`) and start leader workers; renew with the Lua compare-and-`PEXPIRE`; on failure stop workers first. If Redis is unreachable > 10 s, use `pg_try_advisory_lock` on the `DATABASE_LEADER_URL` connection.
 7. **Watchdog** (`sim/watchdog.ts`): no committed ball for `2 × interval + 1 s` → restart the loop; twice → release leadership.
 8. **Shutdown:** on `SIGTERM` stop the timer, await the in-flight write, release the lock.
 

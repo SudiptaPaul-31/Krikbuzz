@@ -321,12 +321,18 @@ Auth: admin token, or header `X-Health-Token: <HEALTH_TOKEN>` (for the uptime mo
   "uptimeSec": 86400,
   "leader": { "instanceId": "app-2", "epoch": 14 },
   "match": { "id": "demo", "lastSeq": 1842, "lastBallAgeMs": 1210 },
+  "simulator": { "isLeader": false, "status": "stopped" },
   "sockets": { "thisInstance": 37 },
   "fanoutMs": { "p50": 3, "p95": 9, "p99": 21 },
   "dependencies": { "postgres": "ok", "redis": "ok" },
   "llm": { "breaker": "closed", "budgetRemaining": { "commentator": 2140, "moderator": 4870, "ask": 1990, "summary": 396 } }
 }
 ```
+
+`leader.instanceId` is the holder of the Redis leader lock (`null` while instances elect through
+the Postgres fallback); `leader.epoch` is the current fencing epoch. `simulator` is this
+instance's own simulator: `running`, `paused` or `stopped` (followers are always `stopped`).
+`match` is `null` if the match head can't be read within 1 s.
 
 Errors: 401, 403.
 

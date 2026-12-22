@@ -7,7 +7,7 @@ ball reaches every fan in under a second, fans who lose their connection get eve
 back in order, and fans can predict the next over, chat with each other and ask questions that an
 AI answers only from the match's real data.
 
-> **Project status: building. Live at <https://krikbuzz.up.railway.app> (Railway, Singapore) with sign-up, login and role guards, Postgres and Redis. Every push runs CI against real Postgres and Redis. The cricket scoring engine is done and fully tested; next up is the ball simulator and the live feed.**
+> **Project status: building. Live at <https://krikbuzz.up.railway.app> (Railway, Singapore) with sign-up, login and role guards, Postgres and Redis. Every push runs CI against real Postgres and Redis. The simulated match bowls a ball every 2.5 s, around the clock, with leader election and admin controls; next up is the realtime feed that sends those balls to fans.**
 > The design documents are done; the build follows the plan in [Progress](#progress).
 > Sections marked _TBD_ are filled in as each part ships.
 
@@ -91,7 +91,7 @@ Updated as work lands. ✅ done · 🚧 in progress · ⬜ not started. Task-lev
 |---|---|---|
 | Mon 21 Dec | Design docs: PRD, DESIGN, ARCHITECTURE, DATABASE, API, AGENTS, README, PLAN | ✅ |
 | Mon 21 Dec | Repo, monorepo, CI; Postgres + Redis; schema; health, signup, login; first deploy | ✅ live on Railway, Day 1 gate passed on the public URL |
-| Tue 22 Dec | Scoring engine, simulator, `/balls`, WebSocket with replay, 50-client load test | 🚧 scoring engine, outcome model and ball writer done |
+| Tue 22 Dec | Scoring engine, simulator, `/balls`, WebSocket with replay, 50-client load test | 🚧 the live match bowls itself: scoring engine, simulator, leader election, admin controls |
 | Wed 23 Dec | Predictions + leaderboard; chat with rate limit and moderation | ⬜ |
 | Thu 24 Dec | Claude gateway, commentary, Ask the match, innings summary | ⬜ |
 | Fri 25 Dec | Full mobile UI, accessibility pass, 2 instances with Redis | ⬜ |
@@ -536,6 +536,7 @@ Results are only ever copied from real runs. A _TBD_ is better than an estimate.
 
 | Date | Change |
 |---|---|
+| 22 Dec 2026 | Simulator live: leader election (Redis lock + Postgres epoch, advisory-lock fallback), drift-free 2.5 s tick loop, watchdog, and admin `POST /api/matches/:id/simulate` (pause with 60 s auto-resume, resume, step, speed, reset, force); `/api/health/details` reports the leader and how old the last ball is |
 | 22 Dec 2026 | Ball writer: one fenced transaction per delivery (seq, snapshot, ball, over scoring, innings voids, game rollover); a stale leader epoch writes nothing; tested over 3 full games against Postgres |
 | 22 Dec 2026 | Simulator roster and seeded outcome model (`apps/server/src/sim`): PRD weights with last-over and high-required-rate boosts, PRNG state that resumes exactly from `rng_state`, bowler rotation that never repeats an over |
 | 22 Dec 2026 | Scoring engine in `packages/shared/src/scoring`: `applyBall` (legal balls, wides, no-balls, byes, strike rotation, new batter at the dismissed end, innings end on overs, all out or target mid-over, run out on a wide, result and margin) and `buildScorecard`; 100% branch coverage, enforced in CI |

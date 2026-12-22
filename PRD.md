@@ -231,7 +231,7 @@ Only deliveries use `type: "ball"`, and every `ball` message has an integer `seq
 **G1: two instances**
 
 - Each instance subscribes to `match:*` on Redis and fans out locally. A plain WebSocket needs no sticky sessions.
-- Only one instance runs the simulator. It holds `SET sim:leader:demo <instanceId> NX PX 10000` and renews every 3 s; if it dies, another instance takes over within 10 s and continues from `matches.last_seq`.
+- Only one instance runs the simulator. It holds `SET sim:leader:demo <instanceId> NX PX 10000` and renews every second; if it dies, another instance takes over within 10 s and continues from `matches.last_seq`.
 - Rate limits and the leaderboard live in Redis so both instances agree.
 - Proof: `docker-compose up` starts 2 instances behind nginx; a test connects one client to each directly and asserts identical seq sequences.
 

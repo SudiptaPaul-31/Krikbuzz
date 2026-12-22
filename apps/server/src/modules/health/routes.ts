@@ -4,6 +4,7 @@
 // an admin token or the X-Health-Token header. Fields for the leader, match, sockets, fan-out and
 // LLM arrive with the features that own them (additive only).
 import { createHash, timingSafeEqual } from 'node:crypto';
+import { DEFAULT_MATCH_ID } from '@krikbuzz/shared';
 import { Router, type RequestHandler } from 'express';
 import type { AuthMiddleware } from '../../http/middleware/require-auth.js';
 import { requireRole } from '../../http/middleware/require-role.js';
@@ -20,6 +21,10 @@ export interface HealthDeps {
   instanceId: string;
   version: string;
   startedAt?: number;
+  /** This instance's simulator role; absent until the simulator is wired in. */
+  leader?: (() => { isLeader: boolean; status: string }) | undefined;
+  /** The live match whose head is reported. */
+  matchId?: string;
 }
 
 const digest = (value: string) => createHash('sha256').update(value).digest();
@@ -46,7 +51,13 @@ export function healthRoutes(deps?: HealthDeps): Router {
   };
 
   const details: RequestHandler = async (_req, res) => {
-    const dependencies = await deps.service.dependencies();
+    const matchId = deps.matchId ?? DEFAULT_MATCH_ID;
+    const self = deps.leader?.();
+    const [dependencies, head, lockHolder] = await Promise.all([
+      deps.service.dependencies(),
+      deps.service.match(matchId),
+      self?.isLeader ? Promise.resolve(deps.instanceId) : deps.service.leaderInstance(matchId),
+    ]);
     const healthy = dependencies.postgres === 'ok' && dependencies.redis !== 'down';
     res
       .status(healthy ? 200 : 503)
@@ -57,6 +68,12 @@ export function healthRoutes(deps?: HealthDeps): Router {
         version: deps.version,
         uptimeSec: Math.floor((Date.now() - startedAt) / 1000),
         dependencies,
+        // API §4.1. A stalled match shows as a growing lastBallAgeMs (ARCHITECTURE §8.4).
+        leader: { instanceId: lockHolder, epoch: head?.epoch ?? null },
+        match: head
+          ? { id: matchId, lastSeq: head.lastSeq, lastBallAgeMs: head.lastBallAgeMs }
+          : null,
+        ...(self ? { simulator: self } : {}),
       });
   };
 

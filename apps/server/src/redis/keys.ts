@@ -15,4 +15,14 @@ export type RateLimitScope =
 export const keys = {
   /** ZSET sliding window, e.g. `rl:login:ip:203.0.113.9`. */
   rateLimit: (scope: RateLimitScope, id: string) => `rl:${scope}:${id}`,
+  /** STRING owner instance id, PX 10 s: the simulator leader lock (ARCHITECTURE §3.3). */
+  simLeader: (matchId: string) => `sim:leader:${matchId}`,
+} as const;
+
+/** Pub/sub channels. Not keys: ioredis does not apply keyPrefix to channels. */
+export const channels = {
+  /** Admin simulator commands, read by the leader (ARCHITECTURE §8.3). */
+  simControl: (matchId: string) => `sim:control:${matchId}`,
+  /** Replies to one instance's forwarded commands. */
+  simControlReply: (instanceId: string) => `sim:control:reply:${instanceId}`,
 } as const;

@@ -1,12 +1,19 @@
 // Composition root: read config, build every dependency once, start the one http.Server.
 import { inspect } from 'node:util';
+import { DEFAULT_MATCH_ID } from '@krikbuzz/shared';
 import { composeApi } from './compose.js';
 import { ConfigError, loadConfig } from './config/env.js';
-import { createDatabase } from './db/client.js';
+import { createDatabase, createLeaderClient } from './db/client.js';
+import { createLeaderElector } from './jobs/leader.js';
 import { warmPasswords } from './modules/auth/passwords.js';
 import { createLogger } from './observability/logger.js';
 import { createRedis, waitForRedis } from './redis/client.js';
 import { createHttpServer } from './server.js';
+import { resetGame, writeBall } from './sim/ball-writer.js';
+import { createSimControl } from './sim/control.js';
+import { createSimRepo } from './sim/repo.js';
+import { createSimulator } from './sim/simulator.js';
+import { createWatchdog } from './sim/watchdog.js';
 import { createWebHandlers } from './web.js';
 
 const SHUTDOWN_GRACE_MS = 10_000;
@@ -41,6 +48,60 @@ async function main(): Promise<void> {
   }
   await warmPasswords();
 
+  // The simulator (ARCHITECTURE §3.3, §8): every instance runs an elector; only the leader bowls.
+  const matchId = DEFAULT_MATCH_ID;
+  const simRepo = createSimRepo(database.db);
+  const roster = await simRepo.loadRoster(matchId);
+  const simulator = createSimulator({
+    matchId,
+    instanceId: config.instanceId,
+    logger,
+    roster,
+    intervalMs: config.env.BALL_INTERVAL_MS,
+    write: (decide, epoch) => writeBall(database.db, { matchId, epoch, roster, decide }),
+    reset: (epoch) => resetGame(database.db, { matchId, epoch, roster }),
+    loadHead: async () => {
+      const head = await simRepo.head(matchId);
+      return { lastSeq: head?.lastSeq ?? 0, lastBallAt: head?.updatedAt.getTime() ?? null };
+    },
+    // Task 1.5 publishes committed balls on the bus here.
+    onBall: (r) => logger.debug({ seq: r.ball.seq, events: r.events.map((e) => e.type) }, 'ball'),
+    onReset: (r) => logger.info({ game: r.game, voided: r.voided }, 'game reset by admin'),
+    onNotLeader: () => void elector.relinquish('fenced out by a newer leader'),
+  });
+  const elector = createLeaderElector({
+    matchId,
+    instanceId: config.instanceId,
+    logger,
+    redis,
+    advisoryClient: () =>
+      createLeaderClient(config.env.DATABASE_LEADER_URL, `krikbuzz-leader:${config.instanceId}`),
+    takeEpoch: () => simRepo.takeEpoch(matchId),
+    onElected: (epoch) => simulator.lead(epoch),
+    onDemoted: () => simulator.halt(),
+  });
+  const watchdog = createWatchdog({
+    target: simulator,
+    logger,
+    giveUp: () => elector.relinquish('simulator stalled'),
+  });
+  const control = createSimControl({
+    matchId,
+    instanceId: config.instanceId,
+    logger,
+    simulator,
+    publisher: redis,
+    subscriber: redis?.duplicate(),
+  });
+  await control
+    .start()
+    .catch((err: unknown) =>
+      logger.warn(
+        { err },
+        'simulator control channel unavailable; admin commands work on the leader only',
+      ),
+    );
+
   const { app: api } = composeApi({
     logger,
     db: database.db,
@@ -56,6 +117,8 @@ async function main(): Promise<void> {
     healthToken: config.env.HEALTH_TOKEN,
     instanceId: config.instanceId,
     version: config.version,
+    simulator: { port: control, matchId },
+    leader: () => ({ isLeader: elector.isLeader, status: simulator.status }),
   });
   const web = await createWebHandlers({
     dev: config.env.NODE_ENV === 'development',
@@ -70,6 +133,8 @@ async function main(): Promise<void> {
   });
   server.listen(config.env.PORT, () => {
     logger.info({ port: config.env.PORT, env: config.env.NODE_ENV }, 'server listening');
+    elector.start();
+    watchdog.start();
   });
 
   let shuttingDown = false;
@@ -77,12 +142,19 @@ async function main(): Promise<void> {
     if (shuttingDown) return;
     shuttingDown = true;
     logger.info({ signal }, 'shutting down');
-    // Later tasks add: hand over the leader lock, close sockets with 1001, drain queues, close pools.
+    // Stop bowling first: finish the write in flight and release the leader lock, so another
+    // instance takes over within one election round. Later tasks add: close sockets with 1001,
+    // drain queues.
+    watchdog.stop();
+    const handover = elector
+      .stop()
+      .catch((err: unknown) => logger.error({ err }, 'leader handover failed'));
     server.close((err) => {
       if (err) logger.error({ err }, 'error while closing server');
-      void Promise.allSettled([database.close(), redis?.quit()]).then(() =>
-        process.exit(err ? 1 : 0),
-      );
+      void handover
+        .then(() => control.close())
+        .then(() => Promise.allSettled([database.close(), redis?.quit()]))
+        .then(() => process.exit(err ? 1 : 0));
     });
     server.closeIdleConnections();
     setTimeout(() => {

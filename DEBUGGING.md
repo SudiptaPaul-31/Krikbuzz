@@ -242,7 +242,7 @@ The first step where it's absent is the layer with the bug.
 |---|---|---|---|
 | No new balls, `lastBallAgeMs` growing | Leader crashed or stuck; paused by admin; Postgres down | Details `leader`; logs `leader_*`, `sim_paused`; `dependencies` | Paused auto-resumes in 60 s. Otherwise runbook §17.1 |
 | Two instances both think they're leader | Redis lock expired during a stall | Logs show `NotLeader` on one | Expected and safe: the Postgres epoch fence rejects the old leader's writes. If you ever see two balls with the same `seq` or a gap, that is an **S1** fencing bug |
-| Leader flaps every few seconds | Renew failing (Redis latency > 3 s, clock issues, event loop blocked) | Logs `leader_renew_failed`; event loop lag metric | Fix Redis latency or the blocking code; renew is every 3 s with a 10 s TTL |
+| Leader flaps every few seconds | Renew failing (Redis latency > 3 s, clock issues, event loop blocked) | Logs `leader_renew_failed`; event loop lag metric | Fix Redis latency or the blocking code; renew is every 1 s with a 10 s TTL |
 | Balls arrive in bursts | Drift-free scheduler catching up after a stall | Intervals between `created_at` | Expected after a stall; look for what blocked the event loop (§16) |
 | Same bowler two overs in a row | Roster rotation bug | Query `bowler_id` by over | Unit test in `roster.ts` first |
 | Score impossible (e.g. 11 wickets) | Engine bug, or `match_state` drifted from `balls` | §11.3 "recompute snapshot" query | Fix `applyBall` with a failing test; recompute `match_state` from `balls` |
