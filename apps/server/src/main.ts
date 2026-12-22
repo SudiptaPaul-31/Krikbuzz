@@ -55,6 +55,13 @@ async function main(): Promise<void> {
     max: 10,
     applicationName: `krikbuzz-app:${config.instanceId}`,
   });
+  // Ask's tools read through the read-only role (DATABASE §8.1–8.2): no access to users, chat or
+  // predictions, read-only transactions, a 2 s statement timeout.
+  const aiDatabase = createDatabase({
+    url: config.env.DATABASE_AI_RO_URL,
+    max: 3,
+    applicationName: `krikbuzz-ai:${config.instanceId}`,
+  });
   const redis = config.env.REDIS_URL
     ? createRedis({ url: config.env.REDIS_URL, logger })
     : undefined;
@@ -225,6 +232,7 @@ async function main(): Promise<void> {
     publishChat: (matchId, message) => bus.publish(matchId, message),
     llm: () => gateway.status(),
     moderator: createModerator({ gateway, prompt: prompts.moderator, logger }),
+    ask: { aiDb: aiDatabase.db, gateway, prompts },
     trustProxyHops: config.env.TRUST_PROXY_HOPS,
     jwt: {
       secret: config.env.JWT_SECRET,
@@ -337,7 +345,7 @@ async function main(): Promise<void> {
         // Let queued commentary finish (each job is bounded by its 3 s timeout) before the bus closes.
         .then(() => Promise.race([commentator.idle(), new Promise((r) => setTimeout(r, 4_000))]))
         .then(() => Promise.allSettled([control.close(), bus.close()]))
-        .then(() => Promise.allSettled([database.close(), redis?.quit()]))
+        .then(() => Promise.allSettled([database.close(), aiDatabase.close(), redis?.quit()]))
         .then(() => process.exit(err ? 1 : 0));
     });
     server.closeIdleConnections();

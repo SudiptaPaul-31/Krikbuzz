@@ -19,6 +19,12 @@ import { createAuthService } from './modules/auth/service.js';
 import { createTokens } from './modules/auth/tokens.js';
 import { createChatRepo } from './modules/chat/repo.js';
 import { chatRoutes } from './modules/chat/routes.js';
+import { createAnswerCache } from './ai/agents/ask/cache.js';
+import { createAskRepo } from './ai/agents/ask/repo.js';
+import type { Gateway } from './ai/llm.js';
+import type { Prompts } from './ai/prompts.js';
+import { askRoutes } from './modules/ask/routes.js';
+import { createAskService } from './modules/ask/service.js';
 import { createRecheckQueue } from './modules/chat/recheck.js';
 import { createChatService, type Moderator } from './modules/chat/service.js';
 import { createPredictionsRepo } from './modules/predictions/repo.js';
@@ -59,6 +65,11 @@ export interface ApiDeps {
   sockets?: () => number;
   /** The Claude gateway's status for /health/details. */
   llm?: () => Promise<unknown>;
+  /**
+   * Ask the match (AGENTS §5.4): the read-only pool, the gateway and the prompts. Without it the
+   * route is not mounted (tests that don't need it).
+   */
+  ask?: { aiDb: Db; gateway: Pick<Gateway, 'complete'>; prompts: Prompts };
   /** Claude's chat moderator (AGENTS §5.2); without it chat uses the local filter only. */
   moderator?: Moderator;
   /** Publishes chat events on the bus (main.ts); tests without sockets leave it out. */
@@ -146,6 +157,22 @@ export function composeApi(deps: ApiDeps) {
       predictionsRoutes({ service: predictions, auth, limiter }),
       leaderboardRoutes({ service: leaderboard, auth, limiter }),
       chatRoutes({ service: chat, auth, limiter }),
+      ...(deps.ask
+        ? [
+            askRoutes({
+              service: createAskService({
+                repo: createAskRepo(deps.ask.aiDb),
+                matches,
+                gateway: deps.ask.gateway,
+                prompts: deps.ask.prompts,
+                cache: createAnswerCache(),
+                logger: deps.logger,
+              }),
+              auth,
+              limiter,
+            }),
+          ]
+        : []),
       ...(deps.simulator
         ? [
             adminRoutes({

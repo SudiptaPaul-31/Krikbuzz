@@ -623,6 +623,11 @@ Auth: user. Rate limit: 10 / min / user.
 - Answers use only this match's stored ball-by-ball data for the current game, as of `asOfSeq`. Every number in `answer` appears in the data the server queried.
 - Questions the data cannot answer (career stats, other matches, weather, predictions of the result) get a **200** with a refusal in `answer`: *"I can only answer from this match's ball-by-ball data, and it doesn't cover that."*
 - If the AI providers are unavailable, a template answer built from the same data is returned when possible; otherwise **503** `AI_UNAVAILABLE`.
+  "When possible" means facts were already gathered, or the question clearly needs one lookup: the
+  score, the chase, top batters or bowlers, extras, the partnership, boundaries or the last balls.
+- The same question (ignoring case, spacing and trailing punctuation) about the same `asOfSeq` is
+  answered from a 10-second cache. Rate-limited questions still count.
+- `Cache-Control: no-store`. The question text is never logged.
 
 Errors: 400, 401, 404, 429, 503 `AI_UNAVAILABLE`.
 

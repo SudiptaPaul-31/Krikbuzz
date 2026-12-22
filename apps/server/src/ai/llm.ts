@@ -124,6 +124,11 @@ export interface AgentCall<T> {
   tools?: Tool[];
   /** A request-level deadline shared by several calls (Ask). */
   signal?: AbortSignal;
+  /**
+   * False for the follow-up rounds of one Ask question: the `ask` budget counts questions, not
+   * calls (AGENTS §4 step 2). Default true.
+   */
+  charge?: boolean;
   /** Extra fields for the log line, e.g. `{ seq }`. Never user text. */
   logFields?: Record<string, string | number | boolean | null>;
 }
@@ -256,7 +261,9 @@ export function createGateway(deps: {
     // 1. Kill switch.
     if (!client) return fail('disabled');
     // 2. Budget.
-    if (settings.budget && !(await deps.budget.take(settings.budget))) return fail('budget');
+    if (settings.budget && call.charge !== false && !(await deps.budget.take(settings.budget))) {
+      return fail('budget');
+    }
     // 3. Breaker.
     const admission = await deps.breaker.admit();
     if (admission === 'open') return fail('breaker_open');

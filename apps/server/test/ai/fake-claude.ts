@@ -89,3 +89,21 @@ export class FakeClaude implements ClaudeClient {
     },
   };
 }
+
+/** A planner turn that asks for tools: `[name, input]` pairs, each with its own id. */
+export function toolUse(...calls: Array<[string, Record<string, unknown>]>): ClaudeMessage {
+  const base = reply({ stopReason: 'tool_use' });
+  return {
+    ...base,
+    content: calls.map(([name, input], i) => ({
+      type: 'tool_use',
+      id: `toolu_${name}_${i}`,
+      name,
+      input,
+      caller: { type: 'direct' },
+    })),
+  } as unknown as ClaudeMessage;
+}
+
+/** A structured Ask answer. */
+export const answerReply = (answer: string) => reply({ text: JSON.stringify({ answer }) });

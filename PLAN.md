@@ -327,10 +327,11 @@ Run at the end of each day against the **live URL**. A failed gate is fixed befo
 - **Commit:** `feat(chat): add Claude moderation with async re-check`
 - **Notes:** `ai/agents/moderator.ts` (the `Moderator` interface now lives here; chat imports it) and `modules/chat/recheck.ts` (p-queue, 2 at once, 1,000 max). `ChatRepo.remove` flips `visible` → `removed` only. Contract tests on a real database with a scripted Claude: allowed → 201 `llm`; abuse the local filter misses → 422 with Claude's category, stored `blocked`, never published; an injection attempt reaches Claude only inside one pair of data tags (its block is a 422); a link never reaches Claude; timeout → 201 `llm_async`, then the re-check removes it, broadcasts `chat_removed` and the page no longer lists it; timeout then allow → stays visible; AI off → `local`, no call. Whether Claude itself resists the injection fixtures is measured by `eval-moderation` with live calls (task 3.8).
 
-#### [ ] 3.6 Ask the match
+#### [x] 3.6 Ask the match
 - **Implements:** PRD M6b; AGENTS §5.4; DATABASE §5.7; API §4.7.
 - **Steps:** `ask/tools.ts` (13 strict tools on the `ai` pool, `asOfSeq` snapshot, roster name matching); `planner.ts` (manual loop, ≤ 3 rounds, parallel tool execution, shared 4 s deadline, `cannot_answer`); `answerer.ts`; verifier → template; 10 s answer cache; 10/min/user limit.
 - **Commit:** `feat(ai): add Ask the match with SQL tools and grounded answers`
+- **Done 22 Dec:** the tools compute from one snapshot read through the read-only role, using the shared scorecard code, and are checked against the SQL in DATABASE §5.7 on a bowled game. Planner, answerer, verifier fallback, cache, refusal, 503 and the 10/min limit have contract tests with a scripted Claude. Real-model accuracy is measured by `eval-ask` (task 3.8).
 
 #### [ ] 3.7 Innings summary
 - **Implements:** PRD G2; AGENTS §5.5; API §4.8.
