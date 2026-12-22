@@ -8,7 +8,7 @@ import { AppError } from '../../src/http/errors.js';
 import { inputOf, validate } from '../../src/http/validate.js';
 import { healthRoutes } from '../../src/modules/health/routes.js';
 import { createLogger } from '../../src/observability/logger.js';
-import { createHttpServer, placeholderWebHandler } from '../../src/server.js';
+import { createHttpServer, type RequestListener } from '../../src/server.js';
 
 const Body = z.object({ name: z.string().min(1) });
 
@@ -161,7 +161,44 @@ describe('request id and headers', () => {
 });
 
 describe('single http.Server', () => {
-  const server = createHttpServer(app, placeholderWebHandler);
+  // Stand-in for Next's handler: the routing, not Next, is under test here.
+  const web: RequestListener = (req, res) => {
+    const found = (req.url ?? '/').split('?')[0] === '/';
+    res
+      .writeHead(found ? 200 : 404, {
+        'Content-Type': found ? 'text/html; charset=utf-8' : 'text/plain; charset=utf-8',
+      })
+      .end(found ? '<!doctype html><title>web</title>' : 'Not found');
+  };
+  const upgrades: string[] = [];
+  const server = createHttpServer(app, web, (req, socket) => {
+    upgrades.push(req.url ?? '');
+    socket.destroy();
+  });
+
+  async function upgradeTo(path: string): Promise<void> {
+    await new Promise<void>((resolve) => server.listen(0, resolve));
+    const { port } = server.address() as { port: number };
+    const { request: httpRequest } = await import('node:http');
+    await new Promise<void>((resolve) => {
+      const req = httpRequest({
+        port,
+        path,
+        headers: { Connection: 'Upgrade', Upgrade: 'websocket' },
+      });
+      req.on('error', () => resolve());
+      req.on('close', () => resolve());
+      req.end();
+    });
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+
+  it('sends WebSocket upgrades outside /ws and /api to the web handler', async () => {
+    await upgradeTo('/_next/webpack-hmr');
+    await upgradeTo('/ws?matchId=demo');
+    await upgradeTo('/api/health');
+    expect(upgrades).toEqual(['/_next/webpack-hmr']);
+  });
 
   it('routes /api/* to Express', async () => {
     const res = await request(server).get('/api/health');

@@ -122,18 +122,18 @@ Run at the end of each day against the **live URL**. A failed gate is fixed befo
   4. `modules/health/routes.ts`: `GET /api/health` → `res.type('application/json').send('{"status":"ok"}')`.
   5. `main.ts`: one `http.Server`; Express for `/api/*`; Next handler for everything else; graceful `SIGTERM` stub. (Built with a placeholder web handler at `/`; the Next handler replaces it in 0.4, once `apps/web` exists.)
 - **Tests:** contract test asserting the health body is byte-equal to `{"status":"ok"}`; unknown route → 404 envelope; bad JSON → 400 envelope.
-- **Done when:** `pnpm dev` serves `/api/health` and the Next page on the same port.
+- **Done when:** `pnpm dev` serves `/api/health` and the Next page on the same port. (The Next page arrived with 0.4; 0.3 shipped a placeholder at `/`.)
 - **Commit:** `feat(server): bootstrap express with error envelope and exact health route`
 
-#### [ ] 0.4 Web skeleton with design tokens
+#### [x] 0.4 Web skeleton with design tokens
 - **Implements:** DESIGN.md tokens, typography, icons; ARCHITECTURE §14.3.
 - **Steps:**
   1. Next.js App Router app in `apps/web`, Tailwind 4.
   2. `styles/tokens.css`: every DESIGN.md token as CSS variables under `[data-theme="night"]` and `[data-theme="day"]`; Tailwind theme maps to them.
-  3. Archivo variable font via `next/font/local`; `tabular-nums` on `body`.
+  3. Archivo variable font via `next/font/local` (self-hosted from `@fontsource-variable/archivo`); `tabular-nums` on `body`.
   4. `components/ui/Icon.tsx` exporting only the 8 Phosphor icons; lint rule banning other icon imports.
   5. Placeholder routes: `/`, `/match/[id]`, `/login`, `/signup`, `/admin`, `/offline`.
-- **Done when:** pages render in both themes with no raw hex values in components (`grep -r '#[0-9a-fA-F]\{6\}' apps/web/components` is empty).
+- **Done when:** pages render in both themes with no raw hex values in components (`grep -r '#[0-9a-fA-F]\{6\}' apps/web/components` is empty). Also wires Next's handler into `apps/server` so one port serves pages and `/api/*`.
 - **Commit:** `feat(web): add Next.js shell with DESIGN.md tokens, Archivo and icon set`
 
 #### [ ] 0.5 Database schema, migrations and seed

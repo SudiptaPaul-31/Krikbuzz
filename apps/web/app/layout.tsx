@@ -1,0 +1,45 @@
+import type { Metadata, Viewport } from 'next';
+import localFont from 'next/font/local';
+import type { ReactNode } from 'react';
+import '../styles/globals.css';
+
+// Archivo variable (SIL OFL), self-hosted from @fontsource-variable/archivo: one file with the
+// weight and width axes, so width can do the work of a second font (DESIGN.md Typography).
+const archivo = localFont({
+  src: '../node_modules/@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2',
+  variable: '--font-archivo',
+  weight: '100 900',
+  style: 'normal',
+  display: 'swap',
+  preload: true,
+  declarations: [{ prop: 'font-stretch', value: '62% 125%' }],
+  fallback: ['system-ui', '-apple-system', 'Segoe UI', 'sans-serif'],
+});
+
+export const metadata: Metadata = {
+  title: { default: 'Krikbuzz Live', template: '%s · Krikbuzz Live' },
+  description: 'Live cricket match centre: ball by ball, predictions, chat and answers.',
+};
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+  colorScheme: 'dark light',
+};
+
+export default function RootLayout({ children }: { children: ReactNode }) {
+  return (
+    <html lang="en" className={archivo.variable}>
+      <body>
+        <a
+          href="#main"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-control focus:bg-accent focus:px-4 focus:py-3 focus:text-on-accent"
+        >
+          Skip to content
+        </a>
+        {children}
+      </body>
+    </html>
+  );
+}

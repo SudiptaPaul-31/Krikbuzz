@@ -326,27 +326,32 @@ export default defineConfig({
 
 ### 3.6 Web app
 
-```bash
-pnpm create next-app@latest apps/web --ts --tailwind --app --eslint --no-src-dir --import-alias "@/*" --use-pnpm --skip-install
-```
+`apps/web` is in the repo (Next.js 15 App Router, React 19, Tailwind CSS 4). It has no dev server
+of its own: `apps/server` hosts it on the same port through Next's request handler
+(ARCHITECTURE §3.1), so `pnpm dev` starts one process that serves `/api/*` and every page.
 
-Rename it to `@krikbuzz/web` in `apps/web/package.json`, delete the generated ESLint config (the
-root config covers it), then:
+| Piece | Files |
+|---|---|
+| Scripts | `build` (`next build`), `typecheck`, `dev:standalone` (`next dev -p 3001`, UI-only work without the API) |
+| Config | `next.config.ts` (`output: 'standalone'`, `transpilePackages: ['@krikbuzz/shared']`, lint left to the repo root), `postcss.config.mjs`, `tsconfig.json`, `global.d.ts` (CSS imports for TypeScript 6) |
+| Tokens | `styles/tokens.css`: every DESIGN.md colour per theme, the only file with hex values. `styles/globals.css`: maps them into Tailwind (`bg-canvas`, `text-ink`, `rounded-card` …), removes Tailwind's default palette, defines the `type-score` … `type-label` utilities |
+| Font | Archivo variable (weight and width axes) from `@fontsource-variable/archivo`, self-hosted through `next/font/local` in `app/layout.tsx`; no request to Google |
+| Icons | `components/ui/Icon.tsx`: the 8 DESIGN.md icons, imported one by one from `@phosphor-icons/react/dist/ssr/*`. ESLint rejects icon imports anywhere else |
+| Pages | Placeholders: `/`, `/match/[id]`, `/login`, `/signup`, `/admin`, `/offline`, plus `not-found` |
 
-```bash
-pnpm --filter @krikbuzz/web add @krikbuzz/shared@workspace:* zustand @phosphor-icons/react @serwist/next
-```
+Theme: night by default, day when the OS prefers light, unless `<html data-theme="night|day">`
+pins one (the header menu sets it in a later task).
 
-```bash
-pnpm --filter @krikbuzz/web add -D serwist @playwright/test @axe-core/playwright vitest
-```
+Two things that are easy to break:
 
-Add `"typecheck": "tsc --noEmit"` and `"test:e2e": "playwright test"` to its scripts. In
-`next.config.ts` set `output: 'standalone'`.
+- `globals.css` starts with `@import 'tailwindcss' source('..')`. Tailwind looks for class names
+  from the process's working folder, which is `apps/server` under the custom server; without
+  `source('..')` no layout utilities are generated.
+- The server's `dev` script runs `tsx watch --exclude '../web/**'`. Next's compiled chunks load
+  into the server process, so without the exclude every page compile restarts the server.
 
-**Font:** download the Archivo variable font (SIL Open Font License, from Google Fonts) and place
-the `wdth,wght` variable `woff2` at `apps/web/app/fonts/Archivo-Variable.woff2`; load it with
-`next/font/local` (DESIGN.md Typography). Self-hosting avoids a third-party request on first load.
+Still to come, each with its task: `zustand`, `@serwist/next` + `serwist` (offline), `@playwright/test`
++ `@axe-core/playwright` (E2E), `vitest` (web unit tests).
 
 ### 3.7 Install and check
 

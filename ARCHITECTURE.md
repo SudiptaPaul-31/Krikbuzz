@@ -81,7 +81,7 @@ Why one origin and not Vercel + API: Vercel cannot hold WebSockets or run a fore
 
 | Environment | Shape | Purpose |
 |---|---|---|
-| Local dev | `pnpm dev`: Next dev server + `tsx watch` server, Postgres + Redis in Docker | Day-to-day work |
+| Local dev | `pnpm dev`: one `tsx watch` server process hosting Next in dev mode, Postgres + Redis in Docker | Day-to-day work |
 | Local prod-like | `docker compose up`: nginx + **2** app instances + Postgres + Redis | G1 proof, 2-instance tests, load tests |
 | CI | GitHub Actions with Postgres and Redis service containers | Unit, contract, realtime, concurrency tests |
 | Production | Railway (or Fly.io) in Singapore/Mumbai, 2 replicas, managed Postgres + Redis in the same region, never-sleep plan | The submitted live link, up until 31 Jan 2027 |

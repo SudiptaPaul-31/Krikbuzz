@@ -91,6 +91,7 @@ export default tseslint.config(
       '**/coverage/**',
       'reports/**',
       '**/*.md',
+      '**/next-env.d.ts',
     ],
   },
   js.configs.recommended,
@@ -244,10 +245,50 @@ export default tseslint.config(
     },
   },
 
-  // The web app runs in the browser.
+  // The web app runs in the browser. Icons come only from components/ui/Icon.tsx (DESIGN.md Icons).
   {
     files: ['apps/web/**'],
     languageOptions: { globals: { ...globals.browser } },
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: restrictedEverywhere,
+          patterns: [
+            {
+              group: [
+                '@phosphor-icons/*',
+                '@phosphor-icons/**',
+                'lucide-react',
+                'react-icons',
+                'react-icons/*',
+                '@heroicons/*',
+              ],
+              message:
+                'Use <Icon name="…" /> from components/ui/Icon.tsx: the 8 DESIGN.md icons only.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['apps/web/components/ui/Icon.tsx'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: restrictedEverywhere,
+          patterns: [
+            {
+              regex: '^@phosphor-icons/(?!react/dist/ssr/[A-Za-z]+$)',
+              message:
+                'Import each icon from @phosphor-icons/react/dist/ssr/<Name> (no full-pack import).',
+            },
+          ],
+        },
+      ],
+    },
   },
 
   prettier,

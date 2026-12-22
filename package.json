@@ -9,7 +9,7 @@
     "node": ">=22 <23"
   },
   "scripts": {
-    "dev": "pnpm --filter @krikbuzz/shared build && pnpm -r --parallel --filter \"./apps/*\" dev",
+    "dev": "pnpm --filter @krikbuzz/shared build && pnpm --filter @krikbuzz/server dev",
     "build": "pnpm --filter @krikbuzz/shared build && pnpm --filter @krikbuzz/web build && pnpm --filter @krikbuzz/server build",
     "start": "pnpm --filter @krikbuzz/server start",
     "lint": "eslint .",

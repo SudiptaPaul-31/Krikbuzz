@@ -538,7 +538,7 @@ behaviour they describe updates the document in the same commit.
 pnpm install                 # install workspace
 docker compose up -d postgres redis
 pnpm db:migrate && pnpm seed # schema + demo data
-pnpm dev                     # web + server with reload
+pnpm dev                     # server + web on one port, with reload
 pnpm lint && pnpm typecheck  # must pass before every commit
 pnpm test                    # unit + contract + realtime + concurrency
 pnpm test:e2e                # Playwright + axe (390 × 844)

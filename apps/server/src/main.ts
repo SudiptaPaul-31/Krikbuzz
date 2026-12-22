@@ -3,7 +3,8 @@ import { ConfigError, loadConfig } from './config/env.js';
 import { createApiApp } from './http/app.js';
 import { healthRoutes } from './modules/health/routes.js';
 import { createLogger } from './observability/logger.js';
-import { createHttpServer, placeholderWebHandler } from './server.js';
+import { createHttpServer } from './server.js';
+import { createWebHandlers } from './web.js';
 
 const SHUTDOWN_GRACE_MS = 10_000;
 
@@ -20,7 +21,7 @@ function readConfig() {
   }
 }
 
-function main(): void {
+async function main(): Promise<void> {
   const config = readConfig();
   const logger = createLogger({ level: config.env.LOG_LEVEL, instanceId: config.instanceId });
 
@@ -29,7 +30,11 @@ function main(): void {
     trustProxyHops: config.env.TRUST_PROXY_HOPS,
     routers: [healthRoutes()],
   });
-  const server = createHttpServer(api, placeholderWebHandler);
+  const web = await createWebHandlers({
+    dev: config.env.NODE_ENV === 'development',
+    port: config.env.PORT,
+  });
+  const server = createHttpServer(api, web.request, web.upgrade);
 
   server.on('error', (err: NodeJS.ErrnoException) => {
     const hint = err.code === 'EADDRINUSE' ? `port ${config.env.PORT} is already in use` : err.code;
@@ -63,4 +68,7 @@ function main(): void {
   );
 }
 
-main();
+main().catch((err: unknown) => {
+  process.stderr.write(`Failed to start: ${err instanceof Error ? err.message : String(err)}\n`);
+  process.exit(1);
+});

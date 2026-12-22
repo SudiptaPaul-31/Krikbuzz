@@ -1,0 +1,72 @@
+/*
+ * DESIGN.md tokens as CSS custom properties. This file is the only place hex values are allowed;
+ * components use the Tailwind names mapped in globals.css (bg-canvas, text-ink, rounded-card …).
+ *
+ * Theme choice: night is the default. Day applies when the OS prefers light, unless the page
+ * pins a theme with <html data-theme="night|day"> (the header menu sets it later).
+ */
+
+:root,
+:root[data-theme='night'] {
+  color-scheme: dark;
+  --canvas: #0c0e0c;
+  --surface: #151815;
+  --surface-2: #1e221e;
+  --hairline: #2a2f2a;
+  --ink: #f2f0e8;
+  --muted: #9aa096;
+  --faint: #6b7168;
+  --accent: #ffc83d;
+  /* Night has no separate accent-ink: accent reads well as text on the dark canvas. */
+  --accent-ink: #ffc83d;
+  --on-accent: #14120a;
+  --wicket: #ff4a3d;
+  --four: #3dd68c;
+  --six: #4fb3ff;
+  --elevation-raised: 0 8px 24px rgb(0 0 0 / 0.35);
+}
+
+:root[data-theme='day'] {
+  color-scheme: light;
+  --canvas: #f5f2ea;
+  --surface: #ffffff;
+  --surface-2: #ece8dd;
+  --hairline: #ddd7c8;
+  --ink: #16150f;
+  --muted: #5e5b50;
+  --faint: #9c978a;
+  --accent: #ffc83d;
+  --accent-ink: #8a6200;
+  --on-accent: #14120a;
+  --wicket: #d92d20;
+  --four: #12865a;
+  --six: #1f6fd1;
+  --elevation-raised: 0 8px 24px rgb(22 21 15 / 0.12);
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme='night']) {
+    color-scheme: light;
+    --canvas: #f5f2ea;
+    --surface: #ffffff;
+    --surface-2: #ece8dd;
+    --hairline: #ddd7c8;
+    --ink: #16150f;
+    --muted: #5e5b50;
+    --faint: #9c978a;
+    --accent: #ffc83d;
+    --accent-ink: #8a6200;
+    --on-accent: #14120a;
+    --wicket: #d92d20;
+    --four: #12865a;
+    --six: #1f6fd1;
+    --elevation-raised: 0 8px 24px rgb(22 21 15 / 0.12);
+  }
+}
+
+:root {
+  /* Shapes and motion are theme-independent; they live in globals.css @theme as plain values. */
+  --duration-quick: 120ms;
+  --duration-base: 220ms;
+  --duration-slow: 420ms;
+}

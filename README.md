@@ -9,7 +9,7 @@ ball reaches every fan in under a second, fans who lose their connection get eve
 back in order, and fans can predict the next over, chat with each other and ask questions that an
 AI answers only from the match's real data.
 
-> **Project status: building. Monorepo scaffold, shared package and server skeleton in place; `/api/health` answers. Next up is the web app shell.**
+> **Project status: building. Monorepo, shared package, server and web shell in place: one port serves `/api/health` and the pages in both themes. Next up is the database schema.**
 > The design documents are done; the build follows the plan in [Progress](#progress).
 > Sections marked _TBD_ are filled in as each part ships.
 
@@ -92,7 +92,7 @@ Updated as work lands. ✅ done · 🚧 in progress · ⬜ not started. Task-lev
 | Day | Milestone | Status |
 |---|---|---|
 | Mon 21 Dec | Design docs: PRD, DESIGN, ARCHITECTURE, DATABASE, API, AGENTS, README, PLAN | ✅ |
-| Mon 21 Dec | Repo, monorepo, CI; Postgres + Redis; schema; health, signup, login; first deploy | 🚧 repo, monorepo scaffold, shared package and server skeleton (`/api/health`) done |
+| Mon 21 Dec | Repo, monorepo, CI; Postgres + Redis; schema; health, signup, login; first deploy | 🚧 repo, monorepo scaffold, shared package, server skeleton (`/api/health`) and web shell done |
 | Tue 22 Dec | Scoring engine, simulator, `/balls`, WebSocket with replay, 50-client load test | ⬜ |
 | Wed 23 Dec | Predictions + leaderboard; chat with rate limit and moderation | ⬜ |
 | Thu 24 Dec | Claude gateway, commentary, Ask the match, innings summary | ⬜ |
@@ -528,6 +528,7 @@ Results are only ever copied from real runs. A _TBD_ is better than an estimate.
 
 | Date | Change |
 |---|---|
+| 22 Dec 2026 | Web shell: Next.js 15 served by the API server on the same port, DESIGN.md tokens for night and day, Archivo variable font self-hosted, the 8-icon set with a lint guard, placeholder pages |
 | 22 Dec 2026 | Server skeleton: zod-checked config, pino logs with redaction, Express with the error envelope, request ids, 10 KB/415 body rules, exact `/api/health`, one `http.Server` with graceful shutdown; new `TRUST_PROXY_HOPS` setting; 25 tests |
 | 22 Dec 2026 | Shared package `@krikbuzz/shared`: common schemas, the 19 API error codes with their HTTP status, error envelope, contract constants; 38 unit tests |
 | 22 Dec 2026 | Monorepo scaffold: pnpm workspace, strict TypeScript, ESLint with architecture boundaries, Prettier, `.gitignore`, `.env.example` |
