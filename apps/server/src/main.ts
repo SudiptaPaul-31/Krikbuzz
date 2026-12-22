@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { createBreaker } from './ai/breaker.js';
 import { createBudget } from './ai/budget.js';
 import { createClaudeClient, createGateway } from './ai/llm.js';
+import { loadPrompts } from './ai/prompts.js';
 import { composeApi } from './compose.js';
 import { ConfigError, loadConfig } from './config/env.js';
 import { createDatabase, createLeaderClient } from './db/client.js';
@@ -72,6 +73,8 @@ async function main(): Promise<void> {
   // The Claude gateway (AGENTS §4). Off without AI_ENABLED or a credential: an API key, an
   // ANTHROPIC_AUTH_TOKEN, or locally an `ant auth login` profile. Every agent then uses templates.
   const env = config.env;
+  // Every agent's newest prompt, read once; a missing or malformed file stops the boot here.
+  const prompts = loadPrompts();
   const hasCredential = Boolean(
     env.ANTHROPIC_API_KEY ||
     process.env.ANTHROPIC_AUTH_TOKEN ||
@@ -104,6 +107,7 @@ async function main(): Promise<void> {
     {
       aiEnabled: aiOn,
       reason: aiOn ? undefined : env.AI_ENABLED ? 'no credential' : 'AI_ENABLED=false',
+      prompts: Object.fromEntries(Object.values(prompts).map((p) => [p.agent, p.version])),
     },
     'claude gateway ready',
   );

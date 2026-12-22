@@ -536,6 +536,7 @@ Results are only ever copied from real runs. A _TBD_ is better than an estimate.
 
 | Date | Change |
 |---|---|
+| 22 Dec 2026 | Versioned v1 prompts for all five agents, loaded at boot, and the shared output schemas for moderation, Ask answers and innings summaries |
 | 22 Dec 2026 | Grounding verifier (every number and name in AI output must come from the facts) and template fallbacks for commentary, Ask answers, summaries and refusals |
 | 22 Dec 2026 | Claude gateway: one module for every model call, with per-agent settings, daily budgets and a circuit breaker shared across instances, server-side refusal fallbacks, typed error handling and an `llm_call` log line; status on `/api/health/details` |
 | 22 Dec 2026 | Day 3 gate passed on the live site with two test fans (`Gate Check 1` and `2`, example.com addresses) |

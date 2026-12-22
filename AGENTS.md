@@ -129,7 +129,11 @@ The client is created once (`new Anthropic()` reading `ANTHROPIC_API_KEY` from t
 ## 5. Agents in detail
 
 Prompts live in `apps/server/src/ai/prompts/<agent>.v<N>.md` with a front-matter header
-(`agent`, `version`, `owner`, `eval`). The text below is version 1 of each. Prompts are frozen
+(`agent`, `version`, `owner`, `eval`; agents are `commentator`, `moderator`, `ask-planner`,
+`ask-answerer` and `summarizer`, and the re-checker uses the moderator's prompt).
+`ai/prompts.ts` reads them once at boot and uses the newest version of each; a missing or
+malformed file stops the server starting. A test checks that each v1 file is the text below,
+word for word. The text below is version 1 of each. Prompts are frozen
 strings: nothing time-varying (dates, ids, counts) goes in a system prompt, so the prefix can be
 cached and the eval results stay valid.
 

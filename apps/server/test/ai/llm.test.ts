@@ -1,6 +1,7 @@
 // The Claude gateway (AGENTS §3–§4, TESTING §6.6): request policy, every failure reason, the
 // breaker's open / half-open / close cycle, budgets and the log line. Fake client, fake clock.
 import { Writable } from 'node:stream';
+import { AskAnswer, InningsSummary, ModerationResult } from '@krikbuzz/shared';
 import { pino } from 'pino';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
@@ -142,6 +143,29 @@ describe('Claude gateway', () => {
       expect(body.output_config?.format).toMatchObject({ type: 'json_schema' });
       expect(body.tools).toEqual(tools);
       expect(options?.signal).toBe(signal);
+    });
+  });
+
+  describe('the shared output schemas', () => {
+    it.each([
+      ['moderator', ModerationResult, '{"allowed":false,"category":"spam"}'],
+      ['ask_answerer', AskAnswer, '{"answer":"As of 14.3 overs, 141/4."}'],
+      ['summarizer', InningsSummary, '{"summary":"s","highlights":["a","b","c"]}'],
+    ] as const)('%s: sent as a JSON schema, reply validated', async (agent, output, text) => {
+      t.claude.then({ reply: reply({ text }) });
+      const r = await t.gateway.complete({ ...call(agent), output: output as z.ZodType<unknown> });
+      expect(r).toMatchObject({ ok: true, value: JSON.parse(text) });
+      expect(t.claude.requests[0]!.body.output_config?.format).toMatchObject({
+        type: 'json_schema',
+      });
+    });
+
+    it('a summary with two highlights is invalid_output, though the API schema cannot say "exactly 3"', async () => {
+      t.claude.then({ reply: reply({ text: '{"summary":"s","highlights":["a","b"]}' }) });
+      expect(await t.gateway.complete({ ...call('summarizer'), output: InningsSummary })).toEqual({
+        ok: false,
+        reason: 'invalid_output',
+      });
     });
   });
 

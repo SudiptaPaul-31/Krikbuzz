@@ -18,5 +18,7 @@ export default defineConfig({
   // dist/db/migrate.js reads ./migrations next to itself, as src/db/migrate.ts does.
   onSuccess: async () => {
     await cp('src/db/migrations', 'dist/db/migrations', { recursive: true });
+    // dist/main.js reads the prompts from ./ai/prompts (src/ai/prompts.ts).
+    await cp('src/ai/prompts', 'dist/ai/prompts', { recursive: true });
   },
 });

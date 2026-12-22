@@ -308,9 +308,10 @@ Run at the end of each day against the **live URL**. A failed gate is fixed befo
 - **Commit:** `feat(ai): add grounding verifier and template fallbacks`
 - **Notes:** `ai/facts.ts` defines what each agent is given (one ball, one result shape per Ask tool, the innings facts pack) and the commentary event key. `ai/verifier.ts` checks numerals (with `/` scores and decimals split), ordinals, percentages and number words (one to twenty, the tens, century, double, hat-trick…), and capitalised words against the facts; a number word in the facts counts as its value. Templates: 49 commentary variants over 17 events, picked by the ball's seq so a replay shows the same line; a neutral `runs` event covers 5 or 7 off the bat, which only an admin-forced ball can produce; one answer sentence per tool, starting "As of N overs"; a summary with exactly three distinct highlights; fixed refusals. Tests run every commentary variant, every tool's answer and both summary shapes through the verifier.
 
-#### [ ] 3.3 Prompt files and schemas
+#### [x] 3.3 Prompt files and schemas
 - **Steps:** `ai/prompts/{commentator,moderator,ask-planner,ask-answerer,summarizer}.v1.md` copied from AGENTS §5 with headers; `packages/shared/src/schemas/ai.ts` (`ModerationResult`, `AskAnswer`, `InningsSummary`).
 - **Commit:** `feat(ai): add versioned v1 prompts and output schemas`
+- **Notes:** The five v1 files were generated from the AGENTS §5 text blocks, and a test keeps them identical. `ai/prompts.ts` checks each header against its file name, picks the newest version per agent (v10 beats v2), and is called in `main.ts`, so a bad prompt fails the boot; the versions are logged with "claude gateway ready". The build copies the prompts to `dist/ai/prompts`. `packages/shared/src/schemas/ai.ts` has `ModerationResult`, `AskAnswer` and `InningsSummary`; gateway tests send each one as a structured-output format and show that a summary with two highlights is `invalid_output` (the SDK can't put "exactly 3" in the API schema, so our own validation catches it).
 
 #### [ ] 3.4 Commentator
 - **Implements:** PRD M6a; AGENTS §5.1.
