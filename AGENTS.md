@@ -368,6 +368,12 @@ The single guarantee behind "the AI never invents a number". Pure, deterministic
 4. Report failures with the offending token, so eval output shows exactly what was invented.
 
 Ordinals ("3rd"), percentages and words like "double" count as numbers and need support in the facts.
+A number written as a word in the facts (a delivery's outcome `"four"`) supports it in either form.
+Decimals compare by value (`9.5` ≡ `9.50`), never by rounding (`6.55` does not support `6.6`).
+Sentence-initial common words come from a fixed list in `verifier.ts`; a capitalised word anywhere
+else must be a word of a name in the facts. Commentary is also checked for ≤ 20 words, one line
+and no emoji. Fact shapes for each agent live in `ai/facts.ts`, and every template is built from
+the same facts, so templates pass the same verifier (a test checks every variant).
 
 ---
 
