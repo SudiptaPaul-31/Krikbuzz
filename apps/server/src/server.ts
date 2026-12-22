@@ -1,12 +1,12 @@
 // One http.Server per instance (ARCHITECTURE.md §3.1): /api/* goes to Express, everything else to
-// the web handler. The WebSocket hub attaches to this same server's `upgrade` event later.
+// the web handler. Upgrades on /ws go to the WebSocket hub on this same server.
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { Duplex } from 'node:stream';
 
 export type RequestListener = (req: IncomingMessage, res: ServerResponse) => void;
 export type UpgradeListener = (req: IncomingMessage, socket: Duplex, head: Buffer) => void;
 
-/** The WebSocket hub's path (API.md §5); its handler attaches here in the realtime tasks. */
+/** The WebSocket hub's path (API.md §5). */
 export const WS_PATH = '/ws';
 
 export function isApiPath(url: string | undefined): boolean {
@@ -22,11 +22,16 @@ export function createHttpServer(
   api: RequestListener,
   web: RequestListener,
   webUpgrade?: UpgradeListener,
+  wsUpgrade?: UpgradeListener,
 ): Server {
   const server = createServer((req, res) => (isApiPath(req.url) ? api(req, res) : web(req, res)));
   server.on('upgrade', (req, socket, head) => {
     const path = pathOf(req.url);
-    // /ws belongs to the hub (not built yet) and /api never upgrades; Next gets the rest (dev HMR).
+    // /ws belongs to the hub and /api never upgrades; Next gets the rest (dev HMR).
+    if (path === WS_PATH && wsUpgrade) {
+      wsUpgrade(req, socket, head);
+      return;
+    }
     if (path === WS_PATH || isApiPath(req.url) || !webUpgrade) {
       socket.destroy();
       return;

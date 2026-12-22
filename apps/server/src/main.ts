@@ -11,6 +11,8 @@ import { createRedis, waitForRedis } from './redis/client.js';
 import { createHttpServer } from './server.js';
 import { resetGame, writeBall } from './sim/ball-writer.js';
 import { createInProcessBus, createRedisBus } from './realtime/bus.js';
+import { createHub, type Hub } from './realtime/hub.js';
+import { createWsUpgrade } from './realtime/upgrade.js';
 import { ballMessages, resetMessages } from './sim/events.js';
 import { createSimControl } from './sim/control.js';
 import { createSimRepo } from './sim/repo.js';
@@ -125,7 +127,14 @@ async function main(): Promise<void> {
       ),
     );
 
-  const { app: api } = composeApi({
+  // The hub needs the services composeApi builds; health reads its socket count lazily.
+  const hubRef: { current?: Hub } = {};
+  const {
+    app: api,
+    auth,
+    matches,
+    balls,
+  } = composeApi({
     logger,
     db: database.db,
     redis,
@@ -144,12 +153,32 @@ async function main(): Promise<void> {
     simulator: { port: control, matchId },
     leader: () => ({ isLeader: elector.isLeader, status: simulator.status }),
     bus: () => ({ up: bus.up, lastSeq: busLastSeq }),
+    sockets: () => hubRef.current?.size ?? 0,
   });
+
+  // The WebSocket hub (ARCHITECTURE §7): subscribe, then replay, then flush.
+  const hub = createHub({
+    logger,
+    bus,
+    balls,
+    state: async (id) => (await matches.detail(id))?.state ?? null,
+  });
+  const ws = createWsUpgrade({
+    logger,
+    hub,
+    allowedOrigins: new Set([new URL(config.env.PUBLIC_ORIGIN).origin]),
+    anyOrigin: config.env.NODE_ENV === 'development',
+    maxPerIp: config.env.WS_MAX_PER_IP,
+    trustProxyHops: config.env.TRUST_PROXY_HOPS,
+    matchExists: async (id) => (await matches.directory(id)) !== null,
+    userIdFor: async (token) => (await auth.resolve(`Bearer ${token}`))?.id ?? null,
+  });
+  hubRef.current = hub;
   const web = await createWebHandlers({
     dev: config.env.NODE_ENV === 'development',
     port: config.env.PORT,
   });
-  const server = createHttpServer(api, web.request, web.upgrade);
+  const server = createHttpServer(api, web.request, web.upgrade, ws.handle);
 
   server.on('error', (err: NodeJS.ErrnoException) => {
     const hint = err.code === 'EADDRINUSE' ? `port ${config.env.PORT} is already in use` : err.code;
@@ -168,9 +197,11 @@ async function main(): Promise<void> {
     shuttingDown = true;
     logger.info({ signal }, 'shutting down');
     // Stop bowling first: finish the write in flight and release the leader lock, so another
-    // instance takes over within one election round. Later tasks add: close sockets with 1001,
-    // drain queues.
+    // instance takes over within one election round. Then close every socket with 1001, so fans
+    // reconnect to another instance with their `since` and miss nothing.
     watchdog.stop();
+    hub.close();
+    ws.close();
     const handover = elector
       .stop()
       .catch((err: unknown) => logger.error({ err }, 'leader handover failed'));

@@ -408,7 +408,7 @@ ARCHITECTURE §7; API §5).
 
 ### Build steps — server
 
-1. **Upgrade** (`realtime/upgrade.ts`): on `server.on('upgrade')` for `/ws`: parse the query with zod (`matchId`, optional `since` non-negative integer, optional `types=ball`, optional `token`); per-IP connection cap; unknown match → accept then close 4404; bad params → close 4400; reject disallowed browser `Origin` with HTTP 403; allow no `Origin`.
+1. **Upgrade** (`realtime/upgrade.ts`): on `server.on('upgrade')` for `/ws`: parse the query with the shared `WsQuery` (`matchId`, optional `since` non-negative integer, optional `types=ball`, optional `token`; a repeated parameter is a 4400); per-IP connection cap (HTTP 429 before the handshake); unknown match → accept then close 4404; bad params → close 4400; reject disallowed browser `Origin` with HTTP 403; allow no `Origin`. The socket is paused (`ws.pause()`) until the hub has attached its listeners, so a `ping` sent on open is not lost.
 2. **Connection** (`realtime/connection.ts`):
    ```ts
    class Connection {
@@ -426,8 +426,8 @@ ARCHITECTURE §7; API §5).
    ```
 3. **Hub connect flow** (`realtime/hub.ts`), in this order:
    1. Register the connection in `match → Set<Connection>` **first** (state `replaying`).
-   2. If `since` is present: page `ballsSince(since, 500)` and send each ball (stamped `ts` now), updating `lastSent`; wait for `bufferedAmount < 256 KB` between pages.
-   3. If `since` is absent: send one `snapshot` (state + last 12 balls) and set `lastSent` to its `lastSeq`.
+   2. If `since` is present: set `lastSent = since` (a `since` ahead of the head means "only newer balls"), then page `balls.since(since, 500)` and send each ball (stamped `ts` now), updating `lastSent`; wait for `bufferedAmount < 256 KB` between pages.
+   3. If `since` is absent: send one `snapshot` (state + last 12 balls) and set `lastSent` to its `lastSeq`. With `types=ball`, skip the snapshot and only set `lastSent`.
    4. Drain the buffer: send ball messages with `seq > lastSent` and all non-ball messages; then `state = 'live'`.
 4. **Fan-out:** on each bus message, `const raw = JSON.stringify(msg)` once, then `conn.deliver(msg, raw)` for each connection of the match. Close with 4008 if `ws.bufferedAmount > 1 MB`.
 5. **Gap guard:** track `lastBroadcastSeq`; if a bus ball arrives with `seq > last + 1`, fetch the missing balls from Postgres and fan them out first. While the bus is disconnected, poll Postgres every 1 s.

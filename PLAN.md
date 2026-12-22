@@ -228,11 +228,12 @@ Run at the end of each day against the **live URL**. A failed gate is fixed befo
 - **Commit:** `feat(api): add matches and ball replay endpoints`
 - **Notes:** found that the simulator never wrote `matches.status`, so only the leader knew about a pause: it now records `live`/`paused` on every start and pause, fenced by epoch, and every instance reads it. Batter and bowler figures in the state come from the shared `buildScorecard` over the current innings' balls; `requiredRate` and its helpers in shared now take just the fields they read (`InningsProgress`). Player names come from a directory the matches service caches per match, since modules may not import the simulator's roster. Both new `balls` queries have an `EXPLAIN` test over 50,000 balls (no sequential scan). `ballIntervalMs` reports the configured interval, not a live admin speed change.
 
-#### [ ] 1.7 WebSocket hub
+#### [x] 1.7 WebSocket hub
 - **Implements:** PRD M3; ARCHITECTURE §7.2–7.5; API §5.
 - **Steps:** `realtime/upgrade.ts` (validate `matchId`, `since`, `types`, optional `token`; 4400 / 4404; no-Origin allowed; per-IP cap); `connection.ts` state machine (`replaying` with buffer → `live`); paged replay (500, backpressure); buffer flush of `seq > lastSent`; `snapshot` when no `since`; stringify once per message; 1 MB → 4008; `types=ball`; `ping`/`pong`; 25 s heartbeat; gap guard on bus messages; Postgres polling while the bus is down; graceful shutdown with 1001.
 - **Done when:** a manual `wscat` session replays from `since=0` and continues live without a gap.
 - **Commit:** `feat(ws): add hub with subscribe-then-replay and gap-free flush`
+- **Notes:** checked with two local instances at 1 ball/s: `since=0` replayed and continued live on both with no gap; stopping one instance closed its sockets with 1001 and the client reconnected to the other with its `since`, receiving balls 1–101 contiguous. Found and fixed: a `since` ahead of the latest ball let older balls through (the socket now counts `since` as already sent); a `ping` sent right after opening was lost because the hub wasn't listening yet (the upgrade pauses the socket until it is); `types=ball` without `since` received a `snapshot` (it now goes live without one). A disallowed browser `Origin` gets 403 and a full per-IP quota 429 before the handshake. `/api/health/details` gains `sockets.thisInstance`. 20 hub tests on real sockets (including a ball committed mid-replay delivered once, the bus gap fill and Postgres polling while the bus is down) and 4 connection unit tests (4008 at 1 MB backlog or 2,000 buffered messages).
 
 #### [ ] 1.8 Realtime test suite
 - **Implements:** API §10 WebSocket row; PRD §14.

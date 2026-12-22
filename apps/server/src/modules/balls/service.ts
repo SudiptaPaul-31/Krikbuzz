@@ -20,6 +20,17 @@ export function createBallsService(deps: {
 }) {
   const now = deps.now ?? Date.now;
   return {
+    /** The newest `n` balls, ascending, stamped now; null for an unknown match. */
+    async latest(matchId: string, n: number): Promise<TimedBall[] | null> {
+      const dir = await deps.matches.directory(matchId);
+      if (!dir) return null;
+      const ts = now();
+      return (await deps.repo.latest(matchId, n)).map((r) => ({
+        ...toWireBall(r, dir.player),
+        ts,
+      }));
+    },
+
     /** Null for an unknown match. */
     async since(matchId: string, since: number, limit: number): Promise<BallsPage | null> {
       const dir = await deps.matches.directory(matchId);

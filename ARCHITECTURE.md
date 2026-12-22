@@ -399,7 +399,8 @@ sequenceDiagram
 - Without `since`, the hub sends one `snapshot` (`state` + last 12 balls) and goes live.
 - Replay is paged (500 rows per query) and respects backpressure: the hub waits for `bufferedAmount` to drop below 256 KB between pages.
 - The per-socket buffer is capped at 2,000 messages; overflow closes the socket with 4008 and the client simply reconnects with its `since`.
-- `since` larger than the current `last_seq` is not an error: the socket goes live and receives balls above `since`.
+- `since` larger than the current `last_seq` is not an error: the socket goes live and receives balls above `since` (the hub counts `since` as already sent).
+- The upgrade pauses reading the socket until the hub has registered it, so a `ping` sent the moment the socket opens is answered, not dropped.
 
 ### 7.3 Hub internals
 
