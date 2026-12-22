@@ -1,8 +1,10 @@
 // Composition root: read config, build every dependency once, start the one http.Server.
+import { composeApi } from './compose.js';
 import { ConfigError, loadConfig } from './config/env.js';
-import { createApiApp } from './http/app.js';
-import { healthRoutes } from './modules/health/routes.js';
+import { createDatabase } from './db/client.js';
+import { warmPasswords } from './modules/auth/passwords.js';
 import { createLogger } from './observability/logger.js';
+import { createRedis, waitForRedis } from './redis/client.js';
 import { createHttpServer } from './server.js';
 import { createWebHandlers } from './web.js';
 
@@ -25,10 +27,31 @@ async function main(): Promise<void> {
   const config = readConfig();
   const logger = createLogger({ level: config.env.LOG_LEVEL, instanceId: config.instanceId });
 
-  const api = createApiApp({
+  const database = createDatabase({
+    url: config.env.DATABASE_URL,
+    max: 10,
+    applicationName: `krikbuzz-app:${config.instanceId}`,
+  });
+  const redis = config.env.REDIS_URL
+    ? createRedis({ url: config.env.REDIS_URL, logger })
+    : undefined;
+  if (redis && !(await waitForRedis(redis))) {
+    logger.warn('redis not ready after 3 s; starting with per-instance fallbacks');
+  }
+  await warmPasswords();
+
+  const { app: api } = composeApi({
     logger,
+    db: database.db,
+    redis,
     trustProxyHops: config.env.TRUST_PROXY_HOPS,
-    routers: [healthRoutes()],
+    jwt: {
+      secret: config.env.JWT_SECRET,
+      previousSecret: config.env.JWT_SECRET_PREVIOUS,
+      ttlSeconds: config.env.JWT_TTL_SECONDS,
+    },
+    adminEmails: config.env.ADMIN_EMAILS,
+    signupPerMinute: config.env.SIGNUP_RATE_LIMIT,
   });
   const web = await createWebHandlers({
     dev: config.env.NODE_ENV === 'development',
@@ -53,7 +76,9 @@ async function main(): Promise<void> {
     // Later tasks add: hand over the leader lock, close sockets with 1001, drain queues, close pools.
     server.close((err) => {
       if (err) logger.error({ err }, 'error while closing server');
-      process.exit(err ? 1 : 0);
+      void Promise.allSettled([database.close(), redis?.quit()]).then(() =>
+        process.exit(err ? 1 : 0),
+      );
     });
     server.closeIdleConnections();
     setTimeout(() => {

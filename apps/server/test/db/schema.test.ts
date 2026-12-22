@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runMigrations } from '../../src/db/migrate.js';
 import * as schema from '../../src/db/schema.js';
 import { seed } from '../../src/db/seed.js';
+import { hashPassword } from '../../src/modules/auth/passwords.js';
 import { createTestDatabase, hasTestDatabase, SKIP_REASON, type TestDatabase } from './harness.js';
 
 const run = promisify(execFile);
@@ -101,8 +102,8 @@ describe.skipIf(!hasTestDatabase)(`migrations and seed (${SKIP_REASON})`, () => 
        VALUES ('0190d6f2-7c3a-7b4e-9f00-000000000001', 'Boss@Example.com',
                '$2b$12$' || repeat('a', 53), 'Boss')`,
     );
-    const first = await seed(db, seedConfig);
-    const second = await seed(db, seedConfig);
+    const first = await seed(db, seedConfig, hashPassword);
+    const second = await seed(db, seedConfig, hashPassword);
     expect(first).toEqual({ demoFan: 'created', promotedAdmins: 1 });
     expect(second).toEqual({ demoFan: 'exists', promotedAdmins: 0 });
 
@@ -151,7 +152,7 @@ describe.skipIf(!hasTestDatabase)(`migrations and seed (${SKIP_REASON})`, () => 
 
   it('never resets a match that is being played', async () => {
     await t.migrate.query(`UPDATE match_state SET runs = 41, last_seq = 7 WHERE match_id = 'demo'`);
-    await seed(drizzle(t.migrate, { schema }), seedConfig);
+    await seed(drizzle(t.migrate, { schema }), seedConfig, hashPassword);
     const { rows } = await t.migrate.query(
       `SELECT runs, last_seq FROM match_state WHERE match_id = 'demo'`,
     );

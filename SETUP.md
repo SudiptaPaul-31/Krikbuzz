@@ -507,7 +507,7 @@ in §4.2 (`app1`, `app2`, `nginx`) are added with the Dockerfile.
 listens there. Either stop it while you work (`brew services stop postgresql@18`), or change the
 mapping to `"5433:5432"` and use port 5433 in your `.env` URLs.
 
-### 4.5 Without Docker (Homebrew Postgres 16)
+### 4.5 Without Docker (Homebrew Postgres 16 and Redis)
 
 Any Postgres 16 works. With `brew install postgresql@16`, run a private server for this project on
 its own port, so it never touches another Postgres you have:
@@ -526,7 +526,20 @@ LC_ALL=en_US.UTF-8 /opt/homebrew/opt/postgresql@16/bin/pg_ctl -D .pgdata -o "-p 
 
 Then use port 54329 in the `.env` URLs. `LC_ALL` matters: without a valid locale, Postgres 16 on
 recent macOS refuses to start ("postmaster became multithreaded during startup"). `.pgdata/` is
-git-ignored. Redis is not needed until the realtime tasks.
+git-ignored.
+
+Redis (rate limits from the auth task on; without `REDIS_URL` in development the limits are kept in
+memory per instance, which works but isn't shared):
+
+```bash
+brew install redis
+```
+
+```bash
+redis-server --port 63799 --bind 127.0.0.1 --save "" --appendonly no --daemonize yes
+```
+
+Then set `REDIS_URL=redis://127.0.0.1:63799`. Stop it with `redis-cli -p 63799 shutdown nosave`.
 
 ---
 

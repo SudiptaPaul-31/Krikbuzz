@@ -619,7 +619,7 @@ A scored over moves the board on every connected phone within a second.
 ### Build steps — server
 
 1. **Schemas:** `ChatBody { text }` (trim, strip control chars, 1–280), `ChatMessage`, WS `chat` / `chat_removed`.
-2. **Rate limiter** (`redis/scripts/rate-limit.lua`), shared by every limit:
+2. **Rate limiter** (`redis/rate-limit.ts`, built in the auth task; the script below is simplified: the real one also returns `remaining` and counts blocked attempts only when the caller passes `countBlocked`, which chat does), shared by every limit:
    ```lua
    -- KEYS[1]=key; ARGV: now_ms, window_ms, limit, member
    redis.call('ZREMRANGEBYSCORE', KEYS[1], 0, ARGV[1] - ARGV[2])

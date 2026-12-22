@@ -1,0 +1,59 @@
+// Wires modules into the /api app. main.ts calls it with real connections; contract tests call it
+// with a test database and Redis, so both run exactly the same routes and middleware.
+import type { Router } from 'express';
+import type { Db } from './db/client.js';
+import { createApiApp } from './http/app.js';
+import { createAuthMiddleware, type AuthMiddleware } from './http/middleware/require-auth.js';
+import { createAuthRepo } from './modules/auth/repo.js';
+import { authRoutes } from './modules/auth/routes.js';
+import { createAuthService } from './modules/auth/service.js';
+import { createTokens } from './modules/auth/tokens.js';
+import { healthRoutes } from './modules/health/routes.js';
+import type { Logger } from './observability/logger.js';
+import type { Redis } from './redis/client.js';
+import { createRedisRateLimiter, type RateLimiter } from './redis/rate-limit.js';
+
+export interface ApiDeps {
+  logger: Logger;
+  db: Db;
+  redis: Redis | undefined;
+  trustProxyHops: number;
+  jwt: { secret: string; previousSecret?: string | undefined; ttlSeconds: number };
+  adminEmails: ReadonlySet<string>;
+  signupPerMinute: number;
+  /** Tests inject a limiter (e.g. a fresh in-memory one); default is Redis with fallback. */
+  limiter?: RateLimiter;
+  /** Extra routers after the module routers (tests mount guarded probe routes here). */
+  extraRouters?: (auth: AuthMiddleware) => Router[];
+}
+
+export function composeApi(deps: ApiDeps) {
+  const limiter =
+    deps.limiter ?? createRedisRateLimiter({ redis: deps.redis, logger: deps.logger });
+  const tokens = createTokens(deps.jwt);
+  const authRepo = createAuthRepo(deps.db);
+  const auth = createAuthMiddleware({ tokens, repo: authRepo });
+  const authService = createAuthService({
+    repo: authRepo,
+    tokens,
+    adminEmails: deps.adminEmails,
+    hashKey: deps.jwt.secret,
+    logger: deps.logger,
+  });
+
+  const app = createApiApp({
+    logger: deps.logger,
+    trustProxyHops: deps.trustProxyHops,
+    routers: [
+      healthRoutes(),
+      authRoutes({
+        service: authService,
+        auth,
+        limiter,
+        signupPerMinute: deps.signupPerMinute,
+      }),
+      ...(deps.extraRouters?.(auth) ?? []),
+    ],
+  });
+  return { app, auth, tokens };
+}

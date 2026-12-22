@@ -4,6 +4,7 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as schema from '../../src/db/schema.js';
 import { seed } from '../../src/db/seed.js';
+import { hashPassword } from '../../src/modules/auth/passwords.js';
 import {
   createTestDatabase,
   hasTestDatabase,
@@ -45,13 +46,17 @@ describe.skipIf(!hasTestDatabase)(`database constraints (${SKIP_REASON})`, () =>
 
   beforeAll(async () => {
     t = await createTestDatabase();
-    await seed(drizzle(t.migrate, { schema }), {
-      DATABASE_MIGRATE_URL: 'unused',
-      ADMIN_EMAILS: [],
-      DEMO_FAN_EMAIL: undefined,
-      DEMO_FAN_PASSWORD: undefined,
-      OVERS_PER_INNINGS: 20,
-    });
+    await seed(
+      drizzle(t.migrate, { schema }),
+      {
+        DATABASE_MIGRATE_URL: 'unused',
+        ADMIN_EMAILS: [],
+        DEMO_FAN_EMAIL: undefined,
+        DEMO_FAN_PASSWORD: undefined,
+        OVERS_PER_INNINGS: 20,
+      },
+      hashPassword,
+    );
     await t.app.query(
       `INSERT INTO users (id, email, password_hash, name) VALUES ($1, 'a@example.com', $2, 'Asha')`,
       [USER_ID, BCRYPT_LIKE],

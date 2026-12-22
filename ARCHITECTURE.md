@@ -191,11 +191,11 @@ krikbuzz-live/
 │  │  │  │  ├─ client.ts              # pg Pool (app role) + read-only pool (ai_ro role)
 │  │  │  │  ├─ schema.ts              # Drizzle schema (all tables, constraints, indexes)
 │  │  │  │  ├─ migrations/            # drizzle-kit output, committed, never edited after merge
-│  │  │  │  └─ seed.ts                # Teams, players, demo match, demo fan, admin from ADMIN_EMAILS
+│  │  │  │  └─ seed.ts                # Teams, players, demo match, demo fan, admin from ADMIN_EMAILS (CLI: src/seed-cli.ts)
 │  │  │  ├─ redis/
 │  │  │  │  ├─ client.ts              # Two connections: commands + subscriber
 │  │  │  │  ├─ keys.ts                # Every Redis key built here, nowhere else
-│  │  │  │  └─ scripts/               # Lua: rate-limit.lua, renew-lock.lua, lb-apply-over.lua
+│  │  │  │  └─ scripts/               # Lua: renew-lock, lb-apply-over (rate-limit Lua lives in redis/rate-limit.ts)
 │  │  │  └─ observability/
 │  │  │     ├─ logger.ts              # pino, redaction of tokens/passwords/query token
 │  │  │     └─ metrics.ts             # In-process counters and histograms for /health/details
@@ -672,6 +672,7 @@ All configuration comes from environment variables, parsed once by `config/env.t
 | `LOG_LEVEL` | no | `info` | `debug` for local troubleshooting (DEBUGGING §3.1) |
 | `TRUST_PROXY_HOPS` | no | 0 | Exact number of proxies in front of the app (1 on Railway, 1 behind the local nginx); Express `trust proxy`, so per-IP limits see the real client (§13.1) |
 | `TEST_DATABASE_ADMIN_URL` | tests only | — | Superuser URL for database tests; each test file creates and drops its own database (TESTING §3.4). Never set in production |
+| `TEST_REDIS_URL` | tests only | — | Real Redis for auth contract tests and the two-instance rate-limit test; without it they use an in-memory limiter |
 | `HEALTH_TOKEN` | no | — | Access to `/api/health/details` for the uptime monitor |
 | `SIGNUP_RATE_LIMIT` | no | 30 | Signups per minute per IP, 1–1000 |
 

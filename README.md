@@ -9,7 +9,7 @@ ball reaches every fan in under a second, fans who lose their connection get eve
 back in order, and fans can predict the next over, chat with each other and ask questions that an
 AI answers only from the match's real data.
 
-> **Project status: building. Monorepo, shared package, server, web shell and database schema in place: migrations and an idempotent seed run against Postgres 16. Next up is sign-up and login.**
+> **Project status: building. Monorepo, shared package, server, web shell and database schema in place. Sign-up, login and role guards work, with rate limits shared through Redis. Next up is continuous integration.**
 > The design documents are done; the build follows the plan in [Progress](#progress).
 > Sections marked _TBD_ are filled in as each part ships.
 
@@ -92,7 +92,7 @@ Updated as work lands. ✅ done · 🚧 in progress · ⬜ not started. Task-lev
 | Day | Milestone | Status |
 |---|---|---|
 | Mon 21 Dec | Design docs: PRD, DESIGN, ARCHITECTURE, DATABASE, API, AGENTS, README, PLAN | ✅ |
-| Mon 21 Dec | Repo, monorepo, CI; Postgres + Redis; schema; health, signup, login; first deploy | 🚧 repo, monorepo scaffold, shared package, server skeleton (`/api/health`), web shell, database schema and seed done |
+| Mon 21 Dec | Repo, monorepo, CI; Postgres + Redis; schema; health, signup, login; first deploy | 🚧 repo, monorepo scaffold, shared package, server skeleton (`/api/health`), web shell, database schema and seed, signup/login/roles done |
 | Tue 22 Dec | Scoring engine, simulator, `/balls`, WebSocket with replay, 50-client load test | ⬜ |
 | Wed 23 Dec | Predictions + leaderboard; chat with rate limit and moderation | ⬜ |
 | Thu 24 Dec | Claude gateway, commentary, Ask the match, innings summary | ⬜ |
@@ -104,7 +104,7 @@ Updated as work lands. ✅ done · 🚧 in progress · ⬜ not started. Task-lev
 
 | ID | Requirement | Status | Proof |
 |---|---|---|---|
-| M1 | Signup/login, `fan`/`admin` roles enforced on the server | ⬜ | Contract tests |
+| M1 | Signup/login, `fan`/`admin` roles enforced on the server | ✅ | 26 auth contract tests (`apps/server/test/contract/auth.test.ts`) |
 | M2 | Every ball stored with `seq`; correct overs, runs, wickets, run rate | ⬜ | Scoring unit tests |
 | M3 | Delivery within 1 s; reconnect replays missed balls in order | ⬜ | Realtime tests + load report |
 | M4 | Predictions lock at over start; one per fan per over; 10/3 scoring; live leaderboard | ⬜ | Race + duplicate tests |
@@ -528,6 +528,7 @@ Results are only ever copied from real runs. A _TBD_ is better than an estimate.
 
 | Date | Change |
 |---|---|
+| 22 Dec 2026 | Auth: `POST /api/auth/signup`, `/login`, `GET /me`; bcrypt cost 12 over SHA-256, HS256 tokens (24 h) checked against the database on every request, `requireRole`; Redis sliding-window limits (signup per IP, login per IP and per account) with an in-memory fallback; demo fan seed fixed to match login hashing; 47 new tests |
 | 22 Dec 2026 | Database: Drizzle schema matching DATABASE.md, three migrations (functions, tables, triggers/storage/grants), three roles, idempotent seed (2 teams, 22 fictional players, demo match, demo fan, admins); 58 database tests for constraints, roles and bucket parity |
 | 22 Dec 2026 | Web shell: Next.js 15 served by the API server on the same port, DESIGN.md tokens for night and day, Archivo variable font self-hosted, the 8-icon set with a lint guard, placeholder pages |
 | 22 Dec 2026 | Server skeleton: zod-checked config, pino logs with redaction, Express with the error envelope, request ids, 10 KB/415 body rules, exact `/api/health`, one `http.Server` with graceful shutdown; new `TRUST_PROXY_HOPS` setting; 25 tests |

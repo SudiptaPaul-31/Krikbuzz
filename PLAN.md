@@ -149,7 +149,7 @@ Run at the end of each day against the **live URL**. A failed gate is fixed befo
 - **Done when:** a fresh database migrates and seeds twice in a row without error.
 - **Commit:** `feat(db): add schema, constraints, roles and idempotent seed`
 
-#### [ ] 0.6 Auth module
+#### [x] 0.6 Auth module
 - **Implements:** PRD M1, §13; API §2.4, §4.2; ARCHITECTURE §13.
 - **Steps:**
   1. `redis/client.ts`, `redis/keys.ts`, `redis/scripts/rate-limit.lua`; `http/middleware/rate-limit.ts` (sliding window, `RateLimit-*` and `Retry-After` headers).
@@ -158,6 +158,7 @@ Run at the end of each day against the **live URL**. A failed gate is fixed befo
   4. Routes: `POST /signup` (body schema strips `role`, `SIGNUP_RATE_LIMIT`), `POST /login` (10/min/IP, identical 401), `GET /me`.
 - **Tests:** API §10 auth row: 201 shape, `role:"admin"` ignored, case-insensitive 409, identical 401 bodies, 401 without token, 403 for a fan on an admin-only test route, 429 + `Retry-After`.
 - **Done when:** all auth contract tests pass against Docker Postgres and Redis.
+- **Notes:** the Lua script lives in `redis/rate-limit.ts` (a `.lua` file isn't bundled by tsup); the per-account login limit (20 / 15 min) and `ver`/`iss`/`aud` claims came in here because they were cheap; startup waits up to 3 s for Redis so early requests don't drop to the in-memory fallback. Also fixed the seed from 0.5: it now hashes the demo fan's password with the same function as signup (moved its CLI to `src/seed-cli.ts`), so the demo login works.
 - **Commit:** `feat(auth): add signup, login and role guards with Redis rate limits`
 
 #### [ ] 0.7 Continuous integration

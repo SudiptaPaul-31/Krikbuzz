@@ -11,6 +11,7 @@ export const REDACT_PATHS = [
   '*.password',
   '*.currentPassword',
   '*.newPassword',
+  '*.passwordHash',
   '*.token',
   '*.accessToken',
   '*.secret',

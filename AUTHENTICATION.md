@@ -118,7 +118,7 @@ ALTER TABLE users
 `password_hash`, `token_version` and timestamps never leave the server. One mapper does this:
 
 ```ts
-// modules/auth/mapper.ts
+// modules/auth/service.ts
 export const toPublicUser = (u: UserRow): PublicUser =>
   ({ id: u.id, email: u.email, name: u.name, role: u.role });
 ```
@@ -260,8 +260,7 @@ apps/server/src/modules/auth/
 ├─ repo.ts            # SQL only
 ├─ passwords.ts       # §4
 ├─ tokens.ts          # §5
-├─ mapper.ts          # toPublicUser
-└─ admin-emails.ts    # parse and match ADMIN_EMAILS
+└─ (toPublicUser lives in service.ts; ADMIN_EMAILS is parsed in config/env.ts)
 apps/server/src/http/middleware/
 ├─ require-auth.ts    # authenticate + requireAuth + optionalAuth
 └─ require-role.ts

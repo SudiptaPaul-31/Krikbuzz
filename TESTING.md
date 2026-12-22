@@ -169,7 +169,11 @@ sharing rows. A database rather than a schema per file, because the generated mi
 The harness needs `TEST_DATABASE_ADMIN_URL`, a superuser URL for a Postgres 16 server (CI's
 service container, or a local one). It creates the three roles if they are missing, with the same
 local-only passwords as `infra/postgres/init.sql`. Without the variable the database suites are
-skipped, and each skipped test's name says which variable to set. Redis isolation: each file gets a key prefix
+skipped, and each skipped test's name says which variable to set.
+
+Redis: set `TEST_REDIS_URL` to run the auth contract suite against a real Redis (each file uses its
+own key prefix, `t:<database name>:`) and to run the two-instance rate-limit test. Without it the
+suite uses a fresh in-memory limiter and skips only that test. Redis isolation: each file gets a key prefix
 (`t:<random>:`) through the key builder in `redis/keys.ts`, flushed with `SCAN`+`DEL` afterwards.
 
 ### 3.5 Environment for tests
@@ -177,6 +181,7 @@ skipped, and each skipped test's name says which variable to set. Redis isolatio
 ```dotenv
 NODE_ENV=test
 TEST_DATABASE_ADMIN_URL=postgres://postgres:postgres_local@localhost:5432/postgres
+TEST_REDIS_URL=redis://localhost:6379
 AI_ENABLED=false               # gateway returns 'disabled' unless a test injects the fake client
 JWT_SECRET=test-secret-at-least-thirty-two-characters-long
 BALL_INTERVAL_MS=2500          # irrelevant: tests drive the simulator with step()
