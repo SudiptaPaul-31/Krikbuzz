@@ -1,11 +1,18 @@
 // Wires modules into the /api app. main.ts calls it with real connections; contract tests call it
 // with a test database and Redis, so both run exactly the same routes and middleware.
+import { SIMULATOR } from '@krikbuzz/shared';
 import type { Router } from 'express';
 import type { Db } from './db/client.js';
 import { createApiApp } from './http/app.js';
 import { createAuthMiddleware, type AuthMiddleware } from './http/middleware/require-auth.js';
 import type { SimulatorPort } from './modules/admin/port.js';
 import { adminRoutes } from './modules/admin/routes.js';
+import { createBallsRepo } from './modules/balls/repo.js';
+import { ballsRoutes } from './modules/balls/routes.js';
+import { createBallsService } from './modules/balls/service.js';
+import { createMatchesRepo } from './modules/matches/repo.js';
+import { matchesRoutes } from './modules/matches/routes.js';
+import { createMatchesService } from './modules/matches/service.js';
 import { createAuthRepo } from './modules/auth/repo.js';
 import { authRoutes } from './modules/auth/routes.js';
 import { createAuthService } from './modules/auth/service.js';
@@ -25,6 +32,8 @@ export interface ApiDeps {
   jwt: { secret: string; previousSecret?: string | undefined; ttlSeconds: number };
   adminEmails: ReadonlySet<string>;
   signupPerMinute: number;
+  /** Shown as `match.ballIntervalMs` (the configured tick; admin speed changes aren't stored). */
+  ballIntervalMs?: number;
   /** For /api/health/details. */
   healthToken?: string | undefined;
   instanceId?: string;
@@ -55,6 +64,12 @@ export function composeApi(deps: ApiDeps) {
     logger: deps.logger,
   });
 
+  const matches = createMatchesService({
+    repo: createMatchesRepo(deps.db),
+    ballIntervalMs: deps.ballIntervalMs ?? SIMULATOR.DEFAULT_BALL_INTERVAL_MS,
+  });
+  const ballsService = createBallsService({ repo: createBallsRepo(deps.db), matches });
+
   const app = createApiApp({
     logger: deps.logger,
     trustProxyHops: deps.trustProxyHops,
@@ -74,6 +89,8 @@ export function composeApi(deps: ApiDeps) {
         limiter,
         signupPerMinute: deps.signupPerMinute,
       }),
+      matchesRoutes({ service: matches, limiter }),
+      ballsRoutes({ service: ballsService, limiter }),
       ...(deps.simulator
         ? [
             adminRoutes({

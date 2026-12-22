@@ -41,6 +41,11 @@ export interface SimulatorDeps {
   /** After each committed ball (publish, commentary, …). Must not throw. */
   onBall?: (result: WriteBallResult) => void;
   onReset?: (result: ResetGameResult) => void;
+  /**
+   * The schedule started (running) or paused, so every instance can report it: main.ts stores it
+   * in `matches.status` (API §3.5 `simulator`, §4.3 `status`).
+   */
+  onStatus?: (status: 'running' | 'paused', epoch: number) => void;
   /** The fence rejected a write: another instance has taken over. */
   onNotLeader?: () => void;
   autoResumeMs?: number;
@@ -162,6 +167,7 @@ export function createSimulator(deps: SimulatorDeps): Simulator {
   function run(from = now()): void {
     stopSchedule();
     status = 'running';
+    if (epoch !== null) deps.onStatus?.('running', epoch);
     anchor = from;
     n = 0;
     lastProgressAt = now();
@@ -172,6 +178,7 @@ export function createSimulator(deps: SimulatorDeps): Simulator {
     if (status !== 'running') return;
     stopSchedule();
     status = 'paused';
+    if (epoch !== null) deps.onStatus?.('paused', epoch);
     autoResumeAt = now() + autoResumeMs;
     // A forgotten pause must never kill the live match (PRD §8).
     resumeTimer = setTimeout(() => {

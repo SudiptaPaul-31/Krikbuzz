@@ -459,6 +459,9 @@ Errors: 400, 401 `INVALID_CREDENTIALS`, 429.
 }
 ```
 
+`ballIntervalMs` is the configured interval (`BALL_INTERVAL_MS`); an admin `speed` change applies
+only until the next leader takes over and is not reflected here.
+
 `predictableOvers` lists every over that would accept a prediction right now, in order; the first
 entry is the next over, which is the one the UI offers. In the first innings the list ends with
 `{ "innings": 2, "over": 0 }`. It is a hint: the authoritative check happens at insert time.

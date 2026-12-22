@@ -221,11 +221,12 @@ Run at the end of each day against the **live URL**. A failed gate is fixed befo
 - **Commit:** `feat(realtime): add bus interface with in-process and Redis implementations`
 - **Notes:** `sim/events.ts` turns each committed ball into its API §5.3 messages, in order: the ball (with `ts` stamped at publish), the prediction window its first delivery moves (lock N, open N+1 unless N is the last over), `over_end` with the bucket, `innings_end`, and `game_start` when a game ends; an admin reset also sends `game_start` with the last ball's seq as `atSeq`. `publish` never throws: with Redis down a message is dropped and logged once per outage (the ball is already in Postgres; the hub's gap guard in 1.7 recovers it). Both buses deliver asynchronously, so no handler runs inside the simulator's tick. `/api/health/details` gains `bus: {up, lastSeq}`, the last ball this instance received. Checked with two local instances: the non-leader received every ball through Redis.
 
-#### [ ] 1.6 Matches and balls REST
+#### [x] 1.6 Matches and balls REST
 - **Implements:** API §4.3; DATABASE §5.2.
 - **Steps:** `GET /api/matches`, `GET /api/matches/:id` (with `predictableOvers`), `GET /api/matches/:id/balls?since&limit` (`nextSince`, `truncatedBefore`), `Cache-Control: public, max-age=1`.
 - **Tests:** exact key sets; `since` default 0; `-1` / `abc` → 400; unknown match → 404; contiguous ascending balls; `since` beyond latest → `[]`.
 - **Commit:** `feat(api): add matches and ball replay endpoints`
+- **Notes:** found that the simulator never wrote `matches.status`, so only the leader knew about a pause: it now records `live`/`paused` on every start and pause, fenced by epoch, and every instance reads it. Batter and bowler figures in the state come from the shared `buildScorecard` over the current innings' balls; `requiredRate` and its helpers in shared now take just the fields they read (`InningsProgress`). Player names come from a directory the matches service caches per match, since modules may not import the simulator's roster. Both new `balls` queries have an `EXPLAIN` test over 50,000 balls (no sequential scan). `ballIntervalMs` reports the configured interval, not a live admin speed change.
 
 #### [ ] 1.7 WebSocket hub
 - **Implements:** PRD M3; ARCHITECTURE §7.2–7.5; API §5.

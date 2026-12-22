@@ -132,28 +132,34 @@ export function runRate(runs: number, legalBalls: number): number {
   return legalBalls === 0 ? 0 : perOver(runs, legalBalls);
 }
 
+/** The part of an innings the rates and end checks read; a stored snapshot is enough. */
+export type InningsProgress = Pick<
+  InningsState,
+  'runs' | 'wickets' | 'legalBalls' | 'target' | 'oversPerInnings'
+>;
+
 /** Legal balls left in the innings. */
-export const ballsLeft = (s: InningsState): number =>
+export const ballsLeft = (s: InningsProgress): number =>
   s.oversPerInnings * CRICKET.BALLS_PER_OVER - s.legalBalls;
 
 /**
  * Runs per over still needed in the chase, 2 decimals. Null in the first innings and once the
  * innings is over (target reached or no balls left), when there is nothing left to require.
  */
-export function requiredRate(s: InningsState): number | null {
+export function requiredRate(s: InningsProgress): number | null {
   if (s.target === null || isInningsComplete(s)) return null;
   return perOver(s.target - s.runs, ballsLeft(s));
 }
 
 /** The innings has ended: overs used up, all out, or target reached. */
-export function isInningsComplete(s: InningsState): boolean {
+export function isInningsComplete(s: InningsProgress): boolean {
   return inningsEndReason(s) !== null;
 }
 
 export type InningsEndReason = 'target' | 'all_out' | 'overs';
 
 /** Why the innings is over, or null. A target reached on the last ball counts as `target`. */
-export function inningsEndReason(s: InningsState): InningsEndReason | null {
+export function inningsEndReason(s: InningsProgress): InningsEndReason | null {
   if (s.target !== null && s.runs >= s.target) return 'target';
   if (s.wickets >= CRICKET.MAX_WICKETS) return 'all_out';
   if (ballsLeft(s) <= 0) return 'overs';

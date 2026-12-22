@@ -91,7 +91,7 @@ Updated as work lands. ✅ done · 🚧 in progress · ⬜ not started. Task-lev
 |---|---|---|
 | Mon 21 Dec | Design docs: PRD, DESIGN, ARCHITECTURE, DATABASE, API, AGENTS, README, PLAN | ✅ |
 | Mon 21 Dec | Repo, monorepo, CI; Postgres + Redis; schema; health, signup, login; first deploy | ✅ live on Railway, Day 1 gate passed on the public URL |
-| Tue 22 Dec | Scoring engine, simulator, `/balls`, WebSocket with replay, 50-client load test | 🚧 the live match bowls itself and every ball is published to all instances over Redis; next: `/balls` and the WebSocket hub |
+| Tue 22 Dec | Scoring engine, simulator, `/balls`, WebSocket with replay, 50-client load test | 🚧 the live match bowls itself, publishes every ball over Redis, and serves `/api/matches` and gap-free `/balls` replay; next: the WebSocket hub |
 | Wed 23 Dec | Predictions + leaderboard; chat with rate limit and moderation | ⬜ |
 | Thu 24 Dec | Claude gateway, commentary, Ask the match, innings summary | ⬜ |
 | Fri 25 Dec | Full mobile UI, accessibility pass, 2 instances with Redis | ⬜ |
@@ -103,7 +103,7 @@ Updated as work lands. ✅ done · 🚧 in progress · ⬜ not started. Task-lev
 | ID | Requirement | Status | Proof |
 |---|---|---|---|
 | M1 | Signup/login, `fan`/`admin` roles enforced on the server | ✅ | 26 auth contract tests (`apps/server/test/contract/auth.test.ts`) |
-| M2 | Every ball stored with `seq`; correct overs, runs, wickets, run rate | ⬜ | Scoring unit tests |
+| M2 | Every ball stored with `seq`; correct overs, runs, wickets, run rate | ✅ | Scoring engine at 100% coverage (`packages/shared/test/scoring/`); ball writer and `/balls` replay tests (`apps/server/test/sim/ball-writer.test.ts`, `test/contract/matches.test.ts`) |
 | M3 | Delivery within 1 s; reconnect replays missed balls in order | ⬜ | Realtime tests + load report |
 | M4 | Predictions lock at over start; one per fan per over; 10/3 scoring; live leaderboard | ⬜ | Race + duplicate tests |
 | M5 | Realtime chat, 5 msgs / 10 s (429), AI moderation (422) | ⬜ | Contract tests + fixtures |
@@ -536,6 +536,7 @@ Results are only ever copied from real runs. A _TBD_ is better than an estimate.
 
 | Date | Change |
 |---|---|
+| 22 Dec 2026 | Matches and ball replay: `GET /api/matches`, `GET /api/matches/:id` (live state with batter and bowler figures, predictable overs) and `GET /api/matches/:id/balls?since&limit` (paged, contiguous, `nextSince`, `truncatedBefore`); pause and resume are now stored so every instance reports the same status |
 | 22 Dec 2026 | Bus: every committed ball and its match events (prediction window, over end, innings end, game start) are published over Redis pub/sub to every instance, in order, only after commit; in-process bus when Redis isn't configured; `/api/health/details` shows each instance's bus status and last ball received |
 | 22 Dec 2026 | Simulator live: leader election (Redis lock + Postgres epoch, advisory-lock fallback), drift-free 2.5 s tick loop, watchdog, and admin `POST /api/matches/:id/simulate` (pause with 60 s auto-resume, resume, step, speed, reset, force); `/api/health/details` reports the leader and how old the last ball is |
 | 22 Dec 2026 | Ball writer: one fenced transaction per delivery (seq, snapshot, ball, over scoring, innings voids, game rollover); a stale leader epoch writes nothing; tested over 3 full games against Postgres |

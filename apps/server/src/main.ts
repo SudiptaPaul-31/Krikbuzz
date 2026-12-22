@@ -85,6 +85,11 @@ async function main(): Promise<void> {
       logger.info({ game: r.game, voided: r.voided }, 'game reset by admin');
       for (const msg of resetMessages(matchId, roster, r)) bus.publish(matchId, msg);
     },
+    onStatus: (status, epoch) => {
+      simRepo
+        .setStatus(matchId, epoch, status === 'paused' ? 'paused' : 'live')
+        .catch((err: unknown) => logger.warn({ err, status }, 'could not record simulator status'));
+    },
     onNotLeader: () => void elector.relinquish('fenced out by a newer leader'),
   });
   const elector = createLeaderElector({
@@ -132,6 +137,7 @@ async function main(): Promise<void> {
     },
     adminEmails: config.env.ADMIN_EMAILS,
     signupPerMinute: config.env.SIGNUP_RATE_LIMIT,
+    ballIntervalMs: config.env.BALL_INTERVAL_MS,
     healthToken: config.env.HEALTH_TOKEN,
     instanceId: config.instanceId,
     version: config.version,

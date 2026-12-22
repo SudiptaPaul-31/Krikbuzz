@@ -1,0 +1,89 @@
+// Query plans for the hot reads on `balls` (TESTING.md, DATABASE §5): with 50,000 balls loaded and
+// analysed, none of them may scan the whole table. The SQL is taken from the repos themselves.
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { and, asc, eq, gt } from 'drizzle-orm';
+import * as schema from '../../src/db/schema.js';
+import { balls } from '../../src/db/schema.js';
+import { release } from '../../src/release.js';
+import { createTestDatabase, hasTestDatabase, SKIP_REASON, type TestDatabase } from './harness.js';
+
+const N = 50_000;
+
+/** Every node type in an EXPLAIN (FORMAT JSON) plan, with the relation it reads. */
+function nodes(plan: { Plan: PlanNode }): PlanNode[] {
+  const out: PlanNode[] = [];
+  const walk = (n: PlanNode) => {
+    out.push(n);
+    for (const child of n.Plans ?? []) walk(child);
+  };
+  walk(plan.Plan);
+  return out;
+}
+interface PlanNode {
+  'Node Type': string;
+  'Relation Name'?: string;
+  'Index Name'?: string;
+  Plans?: PlanNode[];
+}
+
+describe.skipIf(!hasTestDatabase)(`query plans on balls (${SKIP_REASON})`, () => {
+  let t: TestDatabase;
+  let db: ReturnType<typeof drizzle<typeof schema>>;
+
+  beforeAll(async () => {
+    t = await createTestDatabase();
+    await release({ DATABASE_MIGRATE_URL: t.urlFor('krikbuzz_migrate') });
+    db = drizzle(t.migrate, { schema });
+    // 50k plausible deliveries: 240 per game, two innings of 20 six-ball overs.
+    await t.migrate.query(
+      `INSERT INTO balls (match_id, seq, game_no, innings, over, legal_in_over, delivery_in_over,
+                          batting_team_id, striker_id, non_striker_id, bowler_id,
+                          runs_bat, extra_type, extra_runs, is_legal, score)
+       SELECT 'demo', s, (s - 1) / 240 + 1, ((s - 1) / 120) % 2 + 1,
+              ((s - 1) % 120) / 6, (s - 1) % 6 + 1, (s - 1) % 6 + 1,
+              'MUM', 'p1', 'p2', 'q3', 1, 'none', 0, true,
+              '{"runs":1,"wickets":0,"overs":"0.1","runRate":6,"target":null}'::jsonb
+         FROM generate_series(1, $1::int) AS s`,
+      [N],
+    );
+    await t.migrate.query('ANALYZE balls');
+  }, 120_000);
+
+  afterAll(async () => {
+    await t?.drop();
+  });
+
+  async function plan(query: { toSQL(): { sql: string; params: unknown[] } }) {
+    const { sql, params } = query.toSQL();
+    const res = await t.migrate.query(`EXPLAIN (FORMAT JSON) ${sql}`, params);
+    return nodes((res.rows[0]['QUERY PLAN'] as Array<{ Plan: PlanNode }>)[0]!);
+  }
+
+  const seqScansOnBalls = (n: PlanNode[]) =>
+    n.filter((x) => x['Node Type'] === 'Seq Scan' && x['Relation Name'] === 'balls');
+
+  it('replay (/balls?since): a primary-key range scan', async () => {
+    // The same builder as balls/repo.ts `since`.
+    const q = db
+      .select()
+      .from(balls)
+      .where(and(eq(balls.matchId, 'demo'), gt(balls.seq, N - 100)))
+      .orderBy(asc(balls.seq))
+      .limit(1001);
+    const n = await plan(q);
+    expect(seqScansOnBalls(n)).toEqual([]);
+    expect(n.some((x) => x['Index Name'] === 'balls_pkey')).toBe(true);
+  });
+
+  it('current innings (/matches/:id state): an index scan, not the whole table', async () => {
+    // The same builder as matches/repo.ts `inningsBalls`.
+    const q = db
+      .select()
+      .from(balls)
+      .where(and(eq(balls.matchId, 'demo'), eq(balls.gameNo, 150), eq(balls.innings, 2)))
+      .orderBy(asc(balls.seq));
+    const n = await plan(q);
+    expect(seqScansOnBalls(n)).toEqual([]);
+  });
+});

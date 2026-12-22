@@ -235,6 +235,25 @@ describe('admin commands', () => {
     expect(writer.calls[0]!.delivery).not.toEqual(forcedDelivery(state(), { runs: 4 }));
   });
 
+  it('reports running and paused with its epoch, so every instance can show it', async () => {
+    vi.useFakeTimers();
+    const onStatus = vi.fn();
+    const { sim } = make({ onStatus });
+    await sim.lead(7);
+    await sim.apply({ action: 'pause' });
+    await sim.apply({ action: 'resume' });
+    await sim.apply({ action: 'pause' });
+    await vi.advanceTimersByTimeAsync(60_000); // auto-resume
+    expect(onStatus.mock.calls).toEqual([
+      ['running', 7],
+      ['paused', 7],
+      ['running', 7],
+      ['paused', 7],
+      ['running', 7],
+    ]);
+    await sim.halt();
+  });
+
   it('refuses commands when not leading', async () => {
     const { sim } = make();
     await expect(sim.apply({ action: 'step' })).rejects.toBeInstanceOf(SimulatorUnavailableError);

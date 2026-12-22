@@ -385,10 +385,10 @@ The live match bowls unattended for an hour with no gaps (check `/api/health/det
 
 ### Build steps
 
-1. **Mapper** (`balls/mapper.ts`): DB row → API Ball (camelCase, `batter`/`bowler` names from the in-memory roster, `wicket` object from columns, `extras {type, runs}`, `score` jsonb as-is, `type: 'ball'`, `ts` set by the sender).
-2. **Repo:** `listMatches()`, `getMatch(id)`, `getState(id)`, `ballsSince(id, since, limit)` (PK range scan, `ORDER BY seq LIMIT`), `minSeq(id)` (for `truncatedBefore`).
-3. **Service:** `predictableOvers(state, oversPerInnings)` → every over `> lastBallOver` in the current innings, then `{innings: 2, over: 0}` if in innings 1. `ballsSince` fetches `limit + 1` rows to decide `nextSince` without a count query.
-4. **Routes:** `GET /api/matches`, `GET /api/matches/:id`, `GET /api/matches/:id/balls` with `since` (default 0) and `limit` (1–5000, default 1000) coerced by zod; `Cache-Control: public, max-age=1`.
+1. **Mapper** (`balls/mapper.ts`): DB row → API Ball (camelCase, `batter`/`bowler` names from the matches service's cached player directory (modules may not import the simulator's roster), `wicket` object from columns, `extras {type, runs}`, `score` jsonb as-is, `type: 'ball'`, `ts` set by the sender).
+2. **Repo:** `matches/repo.ts`: `matchIds()`, `current(id)` (match row joined to its snapshot), `squads(teamIds)`, `inningsBalls(id, game, innings)` (for the batter and bowler figures, folded by the shared `buildScorecard` via `toScoredBall`). `balls/repo.ts`: `since(id, since, limit)` (PK range scan, `ORDER BY seq LIMIT`). No `minSeq` query: `seq` has no gaps, so a first row later than `since + 1` gives `truncatedBefore`.
+3. **Service:** `predictableOvers(state, oversPerInnings)` → every over `> lastBallOver` in the current innings, then `{innings: 2, over: 0}` if in innings 1. `ballsService.since` fetches `limit + 1` rows to decide `nextSince` without a count query and stamps `ts` when the response is built. `state.simulator` and `match.status` come from `matches.status`, which the leader writes (fenced by epoch) whenever it starts or pauses, so every instance reports the same.
+4. **Routes:** `GET /api/matches`, `GET /api/matches/:id`, `GET /api/matches/:id/balls` with `since` (default 0) and `limit` (1–5000, default 1000) coerced by the shared `BallsQuery`; `Cache-Control: public, max-age=1`; the public GET limit (3,000 / 60 s per IP).
 5. **Web:** `lib/api.ts` typed fetchers parsed with the shared schemas.
 
 ### Tests

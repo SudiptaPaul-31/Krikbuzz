@@ -1,6 +1,6 @@
 // Simulator queries outside the ball transaction: the leader's fencing epoch, the roster, and the
 // snapshot head for health and admin responses.
-import { asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
 import { matches, matchState, players, teams } from '../db/schema.js';
 import { createRoster, type Roster, type RosterTeam } from './roster.js';
@@ -54,6 +54,17 @@ export function createSimRepo(db: Db) {
         };
       };
       return createRoster([await load(match.a), await load(match.b)]);
+    },
+
+    /**
+     * Records whether the leader is bowling (`live`) or paused, for every instance's reads.
+     * Fenced like a ball, so a deposed leader can't overwrite its successor.
+     */
+    async setStatus(matchId: string, epoch: number, status: 'live' | 'paused'): Promise<void> {
+      await db
+        .update(matches)
+        .set({ status, updatedAt: sql`now()` })
+        .where(and(eq(matches.id, matchId), eq(matches.leaderEpoch, epoch)));
     },
 
     /** Last committed ball and when the snapshot last moved. */
