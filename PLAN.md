@@ -357,10 +357,11 @@ Run at the end of each day against the **live URL**. A failed gate is fixed befo
 - **Commit:** one per tab, e.g. `feat(web): add predict tab with lock countdown and results`
 - **Done 22 Dec:** all five tabs, the collapsing header, sign-in, sign-up, admin controls and the match list, checked in the browser at 390 × 844 (night) and 1280 × 800 (day, chat in the right rail) against a local server: a prediction scored and its toast showed on another tab, 422 and 429 lines in chat, Ask answered and fell back with AI off. Committed in four pieces rather than one per tab, because the match centre imports every panel. Accessibility (axe) and the remaining states are 4.2–4.4.
 
-#### [ ] 4.2 Loading, empty and error states
+#### [x] 4.2 Loading, empty and error states
 - **Implements:** PRD §12 states table; DESIGN states table.
 - **Done when:** each of the 18 state cells can be forced in a Storybook-free dev toggle (`?state=empty` etc.) and renders the specified copy.
 - **Commit:** `feat(web): add loading, empty and error states for every panel`
+- **Done 22 Dec:** `?state=loading|empty|error` on the match page (`apps/web/lib/forced-state.ts`) forces every panel at once; all 18 cells checked in the browser at 390 × 844 against the DESIGN.md copy. Added the feed's Retry button and moved Predict's server message into the countdown's place. The switch changes only what that browser shows, so it also works on the live site.
 
 #### [ ] 4.3 Accessibility and motion
 - **Implements:** DESIGN Accessibility and Motion; ARCHITECTURE §14.3.

@@ -5,6 +5,7 @@ import type { Bucket, Prediction } from '@krikbuzz/shared';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '@/lib/api';
+import { useForcedState } from '@/lib/forced-state';
 import { signOut, type Session } from '@/lib/session';
 import { useMatchView } from '@/lib/use-match-feed';
 import { currentOver, type MatchStore, type MatchView } from '@/stores/match-store';
@@ -72,7 +73,15 @@ export function PredictPanel({
     void loadMine();
   }, [loadMine, predictionWindow?.atSeq]);
 
-  const next = detail?.predictableOvers[0] ?? null;
+  const forced = useForcedState();
+  const real = detail?.predictableOvers[0] ?? null;
+  const next = forced === 'loading' ? null : real;
+  const signedIn = session !== null && forced !== 'empty';
+  // The server's own words for a locked over, so the forced state reads like the real one.
+  const forcedError = real
+    ? `Predictions for over ${real.over + 1} of innings ${real.innings} are closed.`
+    : 'Predictions for this over are closed.';
+  const shownError = forced === 'error' ? forcedError : (error ?? detailError);
   const pick = next
     ? mine.find((p) => p.game === state?.game && p.innings === next.innings && p.over === next.over)
     : undefined;
@@ -128,13 +137,16 @@ export function PredictPanel({
           <p className="type-small text-muted">Locks when the first ball is bowled</p>
         </div>
 
-        {detailError ? (
-          <p className="type-small border-l-2 border-wicket pl-3">{detailError}</p>
-        ) : legalLeft !== null && interval ? (
+        {/* A server message takes the countdown's place (DESIGN.md states table). */}
+        {shownError ? (
+          <p className="type-small border-l-2 border-wicket pl-3" role="status">
+            {shownError}
+          </p>
+        ) : forced === 'loading' ? null : legalLeft !== null && interval ? (
           <Countdown legalLeft={legalLeft} interval={interval} seq={last?.seq ?? 0} />
         ) : null}
 
-        {!session ? (
+        {!signedIn ? (
           <div className="flex flex-col gap-3">
             <p>Sign in to predict the next over.</p>
             <Link
@@ -178,13 +190,12 @@ export function PredictPanel({
             })}
           </div>
         )}
-        {error ? <p className="type-small border-l-2 border-wicket pl-3">{error}</p> : null}
-        {pick ? (
+        {pick && !forced ? (
           <p className="type-small text-muted">
             You picked {rangeOf(pick.bucket)} for over {pick.over + 1}.
           </p>
         ) : null}
-        {inPlay ? (
+        {inPlay && !forced ? (
           <p className="type-small rounded-control border border-accent px-3 py-2">
             Locked. Over {inPlay.over + 1} is underway, your pick {rangeOf(inPlay.bucket)}.
           </p>

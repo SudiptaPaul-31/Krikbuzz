@@ -5,6 +5,7 @@ import { TEXT_LIMITS } from '@krikbuzz/shared';
 import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '@/lib/api';
+import { useForcedState } from '@/lib/forced-state';
 import { signOut, type Session } from '@/lib/session';
 import { useCountdown } from '@/lib/use-countdown';
 import type { MatchStore } from '@/stores/match-store';
@@ -85,12 +86,17 @@ export function AskPanel({
     }
   };
 
+  const forced = useForcedState();
+  const shownThinking = forced === 'loading' || (thinking && !forced);
+  const shownProblem = forced === 'error' ? "Couldn't answer right now." : forced ? null : problem;
+  const shownAnswers = forced ? [] : answers;
+
   const submit = (e: FormEvent) => {
     e.preventDefault();
     void ask(question);
   };
 
-  if (!session) {
+  if (!session && !forced) {
     return (
       <div className="flex flex-col gap-3 px-4 py-6 sm:px-6">
         <p>Sign in to ask about the match.</p>
@@ -149,7 +155,7 @@ export function AskPanel({
         </p>
       </form>
 
-      {answers.length === 0 && !thinking ? (
+      {shownAnswers.length === 0 && !shownThinking ? (
         <ul className="flex flex-wrap gap-2" aria-label="Try asking">
           {SUGGESTIONS.map((s) => (
             <li key={s}>
@@ -166,11 +172,11 @@ export function AskPanel({
       ) : null}
 
       <div aria-live="polite" className="flex flex-col gap-4">
-        {thinking ? <Thinking /> : null}
-        {problem ? <p>{problem}</p> : null}
-        {answers.map((a, i) => (
+        {shownThinking ? <Thinking /> : null}
+        {shownProblem ? <p>{shownProblem}</p> : null}
+        {shownAnswers.map((a, i) => (
           <article
-            key={`${answers.length - i}`}
+            key={`${shownAnswers.length - i}`}
             className="flex flex-col gap-1 border-b border-hairline pb-4"
           >
             <h2 className="type-small text-muted">{a.question}</h2>

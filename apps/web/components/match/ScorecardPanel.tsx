@@ -4,6 +4,7 @@
 import type { BallMessage } from '@krikbuzz/shared';
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '@/lib/api';
+import { useForcedState } from '@/lib/forced-state';
 import { inningsCards, type InningsCard } from '@/lib/scorecard';
 import { useMatchView } from '@/lib/use-match-feed';
 import type { MatchStore, MatchView } from '@/stores/match-store';
@@ -46,9 +47,14 @@ export function ScorecardPanel({ matchId, store }: { matchId: string; store: Mat
   }, [history, live, state]);
 
   const [picked, setPicked] = useState<1 | 2 | null>(null);
-  const shown = cards.find((c) => c.innings === (picked ?? state?.innings)) ?? cards.at(-1);
+  const forced = useForcedState();
+  const shown =
+    forced === 'empty'
+      ? undefined
+      : (cards.find((c) => c.innings === (picked ?? state?.innings)) ?? cards.at(-1));
+  const offline = failed || forced === 'error';
 
-  if (!state || (history === null && !failed)) {
+  if (forced === 'loading' || !state || (history === null && !failed && !forced)) {
     return (
       <div className="flex flex-col gap-2 px-4 py-4 sm:px-6" aria-label="Loading the scorecard">
         {[0, 1, 2, 3, 4, 5].map((i) => (
@@ -63,10 +69,8 @@ export function ScorecardPanel({ matchId, store }: { matchId: string; store: Mat
 
   return (
     <div className="flex flex-col gap-4 px-4 py-4 sm:px-6">
-      {failed ? (
-        <p className="type-small text-muted">
-          Offline, as of {state.score.overs} ov. Showing the balls this page has.
-        </p>
+      {offline ? (
+        <p className="type-small text-muted">Offline, as of {state.score.overs} ov</p>
       ) : null}
       {cards.length > 1 ? (
         <Segmented

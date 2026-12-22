@@ -4,6 +4,7 @@
 import type { LeaderboardEntry } from '@krikbuzz/shared';
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
+import { useForcedState } from '@/lib/forced-state';
 import type { Session } from '@/lib/session';
 import { useMatchView } from '@/lib/use-match-feed';
 import type { MatchStore, MatchView } from '@/stores/match-store';
@@ -49,8 +50,16 @@ export function LeaderboardPanel({
     return () => ctrl.abort();
   }, [matchId, scope, token, pushed, attempt]);
 
+  const forced = useForcedState();
+  const shownBoard =
+    forced === 'loading' || forced === 'error'
+      ? null
+      : forced === 'empty'
+        ? ({ leaderboard: [] } satisfies Board)
+        : board;
+  const shownFailed = forced === 'error' || (failed && !forced);
   const meId = session?.user.id;
-  const meInTop = board?.leaderboard.some((e) => e.userId === meId) ?? false;
+  const meInTop = shownBoard?.leaderboard.some((e) => e.userId === meId) ?? false;
 
   return (
     <section aria-labelledby="board-title" className="flex flex-col gap-3">
@@ -66,7 +75,7 @@ export function LeaderboardPanel({
         ]}
         onChange={(v) => setScope(v as Scope)}
       />
-      {failed && !board ? (
+      {shownFailed && !shownBoard ? (
         <button
           type="button"
           onClick={() => setAttempt((a) => a + 1)}
@@ -74,7 +83,7 @@ export function LeaderboardPanel({
         >
           <Icon name="retry" /> Retry
         </button>
-      ) : board === null ? (
+      ) : shownBoard === null ? (
         <ol aria-label="Loading the leaderboard">
           {[0, 1, 2, 3, 4].map((i) => (
             <li key={i} className="flex h-12 items-center border-b border-hairline">
@@ -82,17 +91,17 @@ export function LeaderboardPanel({
             </li>
           ))}
         </ol>
-      ) : board.leaderboard.length === 0 ? (
+      ) : shownBoard.leaderboard.length === 0 ? (
         <p>No predictions yet. Be first.</p>
       ) : (
         <ol aria-label="Top fans">
-          {board.leaderboard.map((e) => (
+          {shownBoard.leaderboard.map((e) => (
             <Row key={e.userId} entry={e} me={e.userId === meId} />
           ))}
-          {board.me && !meInTop ? (
+          {shownBoard.me && !meInTop ? (
             <li className="sticky bottom-0" aria-label="Your rank">
               <ol>
-                <Row entry={board.me} me />
+                <Row entry={shownBoard.me} me />
               </ol>
             </li>
           ) : null}

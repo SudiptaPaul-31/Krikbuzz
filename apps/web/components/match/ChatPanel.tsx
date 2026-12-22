@@ -5,6 +5,7 @@ import { chatLength, TEXT_LIMITS, type ChatWireMessage } from '@krikbuzz/shared'
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { api } from '@/lib/api';
+import { useForcedState } from '@/lib/forced-state';
 import { signOut, type Session } from '@/lib/session';
 import { useCountdown } from '@/lib/use-countdown';
 import { useMatchView } from '@/lib/use-match-feed';
@@ -77,6 +78,12 @@ export function ChatPanel({
     end.current?.scrollIntoView({ block: 'nearest' });
   }, [rows.length]);
 
+  const forced = useForcedState();
+  const shownRows = forced ? [] : rows;
+  const loading = forced === 'loading' || (history === null && !failed && !forced);
+  // The network line is the one error the chat panel shows on its own (422 and 429 need a send).
+  const networkLine = "Can't reach the server.";
+
   const length = chatLength(text.trim());
   const over = length > TEXT_LIMITS.CHAT_MAX;
 
@@ -113,7 +120,7 @@ export function ChatPanel({
   return (
     <section aria-label="Fan chat" className="flex min-h-0 flex-1 flex-col">
       <div className="flex-1 px-4 sm:px-6 lg:overflow-y-auto">
-        {history === null && !failed ? (
+        {loading ? (
           <ol aria-label="Loading chat">
             {[0, 1, 2, 3].map((i) => (
               <li key={i} className="flex flex-col gap-1.5 border-b border-hairline py-3">
@@ -122,11 +129,13 @@ export function ChatPanel({
               </li>
             ))}
           </ol>
-        ) : rows.length === 0 ? (
-          <p className="py-6">{failed ? "Can't load chat right now." : 'Say hi to the fans.'}</p>
+        ) : shownRows.length === 0 ? (
+          <p className="py-6">
+            {forced === 'error' || (failed && !forced) ? networkLine : 'Say hi to the fans.'}
+          </p>
         ) : (
           <ol aria-label="Messages">
-            {rows.map((m) => (
+            {shownRows.map((m) => (
               <li
                 key={m.id}
                 className={`flex flex-col gap-0.5 border-b border-hairline py-2.5 ${

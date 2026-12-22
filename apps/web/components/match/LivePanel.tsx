@@ -2,8 +2,10 @@
 // The Live tab (DESIGN.md Feed row): newest delivery first, over-end rulings and summary cards
 // between them.
 import { useMemo } from 'react';
+import { useForcedState } from '@/lib/forced-state';
 import { useMatchView } from '@/lib/use-match-feed';
 import { feedItems, type MatchStore, type MatchView } from '@/stores/match-store';
+import { Icon } from '../ui/Icon';
 import { BallRow, EventRow } from './FeedRow';
 
 const selectBalls = (v: MatchView) => v.balls;
@@ -14,11 +16,21 @@ export function LivePanel({ store }: { store: MatchStore }) {
   const balls = useMatchView(store, selectBalls);
   const events = useMatchView(store, selectEvents);
   const status = useMatchView(store, selectStatus);
-  const items = useMemo(() => feedItems({ balls, events }), [balls, events]);
+  const forced = useForcedState();
+  const real = useMemo(() => feedItems({ balls, events }), [balls, events]);
+  const items = forced ? [] : real;
   const newest = balls.at(-1)?.seq;
+  const shownStatus =
+    forced === 'loading'
+      ? 'connecting'
+      : forced === 'error'
+        ? 'offline'
+        : forced === 'empty'
+          ? 'live'
+          : status;
 
   if (items.length === 0) {
-    if (status === 'connecting') {
+    if (shownStatus === 'connecting') {
       return (
         <ol aria-label="Loading the feed" className="px-4 sm:px-6">
           {[0, 1, 2, 3].map((i) => (
@@ -34,11 +46,22 @@ export function LivePanel({ store }: { store: MatchStore }) {
         </ol>
       );
     }
-    return (
-      <p className="px-4 py-6 sm:px-6">
-        {status === 'offline' ? "Can't reach the match. Retrying…" : 'First ball coming up.'}
-      </p>
-    );
+    if (shownStatus === 'offline' || shownStatus === 'reconnecting') {
+      return (
+        <div className="flex flex-col items-start gap-2 px-4 py-6 sm:px-6">
+          <p>Can&apos;t reach the match. Retrying…</p>
+          <button
+            type="button"
+            // The feed already reconnects on the browser's `online` event (use-match-feed.ts).
+            onClick={() => window.dispatchEvent(new Event('online'))}
+            className="flex h-11 items-center gap-2 text-ink hover:underline"
+          >
+            <Icon name="retry" /> Retry
+          </button>
+        </div>
+      );
+    }
+    return <p className="px-4 py-6 sm:px-6">First ball coming up.</p>;
   }
 
   return (

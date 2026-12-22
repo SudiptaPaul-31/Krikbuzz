@@ -319,6 +319,8 @@ Labels above inputs in small/ink. Inputs 48px, surface-2 fill, 1px hairline, 12p
 
 Empty states are one sentence of ink text plus at most one action. No illustrations.
 
+To see any column of this table, add `?state=loading`, `?state=empty` or `?state=error` to the match page URL: every panel shows that state at once (`apps/web/lib/forced-state.ts`).
+
 ## Voice and copy
 
 - Speak like a good scorer, not a hype man: short, specific, cricket-literate. "Over 17 went for 12", not "Wow, what an over! 🔥".

@@ -109,7 +109,7 @@ Updated as work lands. ✅ done · 🚧 in progress · ⬜ not started. Task-lev
 | M5 | Realtime chat, 5 msgs / 10 s (429), AI moderation (422) | 🚧 | Chat with 429 and local-filter 422 (`apps/server/test/contract/chat.test.ts`, 66 filter fixtures); Claude moderation with 422, timeout → publish then re-check removal (`test/contract/chat-moderation.test.ts`); live Claude verdicts once a key is set, measured by `eval-moderation` (3.8) |
 | M6a | AI commentary that never blocks the feed | 🚧 | Feed isolation: 200 balls with Claude hanging all arrive, p99 fan-out within 5 ms of AI off (`apps/server/test/ai/commentator.test.ts`); verified line or template for every ball, live on the site with templates; Claude lines once a key is set, measured by the evals (3.8) |
 | M6b | Ask the match: no invented numbers, refuses what the data can't answer | 🚧 built; eval pending | 20-question eval |
-| M7 | Responsive mobile UI with loading, empty and error states; accessible | 🚧 match centre built | Playwright + axe (to come) |
+| M7 | Responsive mobile UI with loading, empty and error states; accessible | 🚧 match centre and all panel states built | Playwright + axe (to come) |
 | G1 | 2 server instances via Redis pub/sub | ⬜ | Two-instance test |
 | G2 | AI innings summary with 3 highlights | 🚧 built; eval pending | Schema + number check |
 | Bonus | Wicket push, offline scorecard, voice Ask | ⬜ | Demo steps below |
@@ -541,6 +541,7 @@ Results are only ever copied from real runs. A _TBD_ is better than an estimate.
 
 | Date | Change |
 |---|---|
+| 22 Dec 2026 | Loading, empty and error states for every panel, forced with `?state=loading`, `?state=empty` or `?state=error` on the match page; Retry on the feed's error state |
 | 22 Dec 2026 | Match centre UI: collapsing scoreboard, Live / Scorecard / Predict / Chat / Ask tabs with arrow keys, prediction countdown, lock and result toast, leaderboard with your pinned row, chat with 422 and 429 lines, Ask with voice input, chat rail from 1024 px; sign-in, sign-up, admin simulator controls and the match list |
 | 22 Dec 2026 | AI eval suites (`pnpm eval:ai`): 20 Ask questions, 60 moderation lines, 200 commentary balls and 10 innings summaries on deterministic seed games (`pnpm seed:game`), with offline, recorded and live modes and `reports/ai-eval.md`. Live results come after a paid run |
 | 22 Dec 2026 | Innings summary: after each innings the leader writes a summary and three highlights from the innings' facts (Claude when it passes the verifier, otherwise a template), stores it once, broadcasts `innings_summary`, and serves it at `GET /api/matches/:id/summary` |
