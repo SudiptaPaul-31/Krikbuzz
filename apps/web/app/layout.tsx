@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
+import { connection } from 'next/server';
 import type { ReactNode } from 'react';
 import '../styles/globals.css';
 
@@ -34,7 +35,10 @@ export const viewport: Viewport = {
   themeColor: '#0c0e0c',
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  // Rendered per request: the CSP nonce (middleware.ts) changes every time, and Next can only put
+  // it on the scripts of a page it renders now.
+  await connection();
   return (
     <html lang="en" className={archivo.variable}>
       <body>

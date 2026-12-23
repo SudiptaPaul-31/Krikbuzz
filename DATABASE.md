@@ -726,7 +726,7 @@ A separate `pnpm seed:game` fixture writes one complete, deterministic game used
 
 | Data | Kept | Mechanism |
 |---|---|---|
-| `balls` | All (default). Optional: games older than 72 h | Hourly leader job: `DELETE … WHERE match_id = $m AND game_no < $cutoff_game` in 5,000-row batches; BRIN-assisted |
+| `balls` | All (default). Optional (`RETENTION_ENABLED`): games older than `RETENTION_BALL_HOURS` (72) | Hourly leader job (`src/db/retention.ts`): `$cutoff_game` is the newest game with a ball older than the window, never above the current game; `DELETE … WHERE match_id = $m AND game_no < $cutoff_game` in 5,000-row batches; BRIN-assisted. `chat_messages` and `innings_summaries` need `DELETE`, granted in migration 0003 |
 | `predictions` | All (leaderboard history) | — |
 | `chat_messages` visible / removed | 30 days | Daily batch delete |
 | `chat_messages` blocked | 30 days (audit window) | Same job |
@@ -738,7 +738,7 @@ A separate `pnpm seed:game` fixture writes one complete, deterministic game used
 
 - Managed Postgres point-in-time recovery (7-day window minimum) plus a nightly `pg_dump --format=custom` to object storage, kept 14 days.
 - Recovery objective: RPO ≤ 5 minutes (PITR), RTO ≤ 30 minutes.
-- A restore drill runs once before submission: restore into a scratch database, run the consistency check (§6) and boot one instance against it.
+- A restore drill runs once before submission: restore into a scratch database, run the consistency check (§6) and boot one instance against it. As built: `pnpm restore:drill -- --source <url> --admin <superuser url> --redis <spare redis db>` (`scripts/restore-drill.ts`) dumps with `pg_dump -Fc`, restores with `pg_restore --no-owner --no-privileges`, runs `scripts/ledger-check.sql` (seqs contiguous, `match_state.last_seq` = newest ball, the current innings' runs, wickets and legal balls add up from `balls`, every scored over's `actual_runs` matches its balls), boots one instance on the copy, waits for 3 new balls and checks again; it drops the copy unless `--keep`.
 - Losing data is survivable by design: even a total loss only resets the match to game 1; accounts are the one thing that needs the backup.
 
 ---

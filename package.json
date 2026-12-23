@@ -24,6 +24,7 @@
     "eval:ai": "tsx scripts/eval-ai.ts",
     "load:ws": "tsx scripts/load-ws.ts",
     "test:failover": "tsx scripts/failover.ts",
+    "restore:drill": "tsx scripts/restore-drill.ts",
     "smoke": "tsx scripts/smoke.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

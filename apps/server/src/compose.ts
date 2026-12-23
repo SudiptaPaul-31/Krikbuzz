@@ -42,6 +42,7 @@ import { createLeaderboardService } from './modules/leaderboard/service.js';
 import { createLeaderboardStore } from './redis/leaderboard.js';
 import { createHealthRepo } from './modules/health/repo.js';
 import { healthRoutes } from './modules/health/routes.js';
+import { openApiRoutes } from './modules/openapi/routes.js';
 import { createHealthService } from './modules/health/service.js';
 import type { Logger } from './observability/logger.js';
 import type { Redis } from './redis/client.js';
@@ -169,6 +170,7 @@ export function composeApi(deps: ApiDeps) {
         service: createSummaryService({ repo: createSummaryRepo(deps.db), matches }),
         limiter,
       }),
+      openApiRoutes({ version: deps.version ?? 'dev' }),
       pushRoutes({
         service: createPushService({
           repo: createPushRepo(deps.db),

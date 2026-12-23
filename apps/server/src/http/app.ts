@@ -45,7 +45,12 @@ export function createApiApp({ logger, trustProxyHops, routers }: ApiAppOptions)
     }),
   );
   app.use(
-    helmet({ contentSecurityPolicy: false, crossOriginResourcePolicy: { policy: 'same-origin' } }),
+    helmet({
+      // JSON only, so no CSP is needed here; pages get theirs from the web app's middleware.
+      contentSecurityPolicy: false,
+      crossOriginResourcePolicy: { policy: 'same-origin' },
+      referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+    }),
   );
 
   const api = express.Router();

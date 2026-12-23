@@ -8,3 +8,8 @@ overrides:
   # Next 15 pins postcss 8.4.31, which has two high-severity advisories (sourceMappingURL file
   # read and path traversal). 8.5 is API-compatible; lift only Next's copy.
   'next>postcss': ^8.5.35
+  # Two moderate advisories in build-time tools (pnpm audit): semver's range-parsing ReDoS under
+  # @serwist/next, and the dev-server CORS hole in the old esbuild under drizzle-kit's loader.
+  # Neither ships to production; lifted so the audit is clean.
+  '@serwist/next>semver': ^7.8.6
+  '@esbuild-kit/core-utils>esbuild': ^0.25.12

@@ -78,6 +78,10 @@ const EnvSchema = z
     /** Set by Railway on every deploy; shown as `version` on /api/health/details. */
     RAILWAY_GIT_COMMIT_SHA: optional(z.string().regex(/^[0-9a-f]{7,40}$/)),
     WS_MAX_PER_IP: int(1, 100_000).default(WS_MAX_PER_IP_DEFAULT),
+    /** DATABASE.md §9.3: hourly pruning of old chat and old games' balls, on the leader. */
+    RETENTION_ENABLED: bool.default(false),
+    RETENTION_BALL_HOURS: int(24, 24 * 365).default(72),
+    RETENTION_CHAT_DAYS: int(1, 3650).default(30),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === 'production' && !env.REDIS_URL) {

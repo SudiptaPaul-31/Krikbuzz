@@ -1,0 +1,291 @@
+// GET /api/openapi.json (API.md §1): OpenAPI 3.1, built from the same zod schemas the routes
+// validate with, so the document can't drift from what the server accepts. Bodies and queries
+// are described by their input side (what a client sends); responses by the shared response
+// schemas where one exists. The route table here is also what the cross-cutting contract tests
+// walk (TESTING §6.3), and a test checks every route in it is mounted.
+import {
+  AskBody,
+  AskResponse,
+  AuthResponse,
+  BallsQuery,
+  ChatBody,
+  ChatMessage,
+  ChatPageQuery,
+  CreatePredictionBody,
+  ErrorEnvelope,
+  InningsSummary,
+  LeaderboardQuery,
+  LoginBody,
+  MeResponse,
+  MyPredictionsQuery,
+  Prediction,
+  PushSubscribeBody,
+  PushUnsubscribeBody,
+  SignupBody,
+  SimulateBody,
+  SummaryQuery,
+} from '@krikbuzz/shared';
+import { z } from 'zod';
+
+export type Access = 'public' | 'optional' | 'user' | 'admin' | 'admin-or-health-token';
+
+export interface RouteDoc {
+  method: 'get' | 'post' | 'patch' | 'delete';
+  /** Express style (`:id`); converted to `{id}` in the document. */
+  path: string;
+  access: Access;
+  summary: string;
+  body?: z.ZodType;
+  query?: z.ZodType;
+  /** Success status and, when the shared package has one, its schema. */
+  ok: { status: number; schema?: z.ZodType; description?: string };
+}
+
+export const ROUTES: readonly RouteDoc[] = [
+  {
+    method: 'get',
+    path: '/health',
+    access: 'public',
+    summary: 'Liveness: exactly {"status":"ok"}',
+    ok: { status: 200, schema: z.strictObject({ status: z.literal('ok') }) },
+  },
+  {
+    method: 'get',
+    path: '/health/details',
+    access: 'admin-or-health-token',
+    summary: 'Dependency and runtime status',
+    ok: {
+      status: 200,
+      description: 'Runtime status (API §4.1); 503 with the same body when a dependency is down',
+    },
+  },
+  {
+    method: 'post',
+    path: '/auth/signup',
+    access: 'public',
+    summary: 'Create a fan account',
+    body: SignupBody,
+    ok: { status: 201, schema: AuthResponse },
+  },
+  {
+    method: 'post',
+    path: '/auth/login',
+    access: 'public',
+    summary: 'Get a token',
+    body: LoginBody,
+    ok: { status: 200, schema: AuthResponse },
+  },
+  {
+    method: 'get',
+    path: '/auth/me',
+    access: 'user',
+    summary: 'Current user',
+    ok: { status: 200, schema: MeResponse },
+  },
+  {
+    method: 'get',
+    path: '/matches',
+    access: 'public',
+    summary: 'List matches',
+    ok: { status: 200, description: 'Matches (API §4.3)' },
+  },
+  {
+    method: 'get',
+    path: '/matches/:id',
+    access: 'public',
+    summary: 'Match, live state, predictable overs',
+    ok: { status: 200, description: 'Match detail (API §4.3)' },
+  },
+  {
+    method: 'get',
+    path: '/matches/:id/balls',
+    access: 'public',
+    summary: 'Ball replay by seq',
+    query: BallsQuery,
+    ok: { status: 200, description: 'A page of balls (API §4.3)' },
+  },
+  {
+    method: 'post',
+    path: '/matches/:id/predictions',
+    access: 'user',
+    summary: 'Predict an over',
+    body: CreatePredictionBody,
+    ok: { status: 201, schema: z.object({ prediction: Prediction }) },
+  },
+  {
+    method: 'get',
+    path: '/matches/:id/predictions/me',
+    access: 'user',
+    summary: 'My predictions',
+    query: MyPredictionsQuery,
+    ok: { status: 200, schema: z.object({ predictions: z.array(Prediction) }) },
+  },
+  {
+    method: 'get',
+    path: '/matches/:id/leaderboard',
+    access: 'optional',
+    summary: 'Leaderboard',
+    query: LeaderboardQuery,
+    ok: { status: 200, description: 'Leaderboard (API §4.5)' },
+  },
+  {
+    method: 'post',
+    path: '/matches/:id/chat',
+    access: 'user',
+    summary: 'Send a chat message',
+    body: ChatBody,
+    ok: { status: 201, schema: z.object({ message: ChatMessage }) },
+  },
+  {
+    method: 'get',
+    path: '/matches/:id/chat',
+    access: 'public',
+    summary: 'Recent chat',
+    query: ChatPageQuery,
+    ok: { status: 200, schema: z.object({ messages: z.array(ChatMessage) }) },
+  },
+  {
+    method: 'post',
+    path: '/matches/:id/ask',
+    access: 'user',
+    summary: 'Ask the match',
+    body: AskBody,
+    ok: { status: 200, schema: AskResponse },
+  },
+  {
+    method: 'get',
+    path: '/matches/:id/summary',
+    access: 'public',
+    summary: 'AI innings summary',
+    query: SummaryQuery,
+    ok: { status: 200, schema: InningsSummary },
+  },
+  {
+    method: 'post',
+    path: '/matches/:id/simulate',
+    access: 'admin',
+    summary: 'Control the simulator',
+    body: SimulateBody,
+    ok: { status: 200, description: 'Simulator status (API §4.9)' },
+  },
+  {
+    method: 'post',
+    path: '/push/subscribe',
+    access: 'user',
+    summary: 'Register for wicket push',
+    body: PushSubscribeBody,
+    ok: { status: 201, description: '201 for a new subscription, 200 for one already stored' },
+  },
+  {
+    method: 'delete',
+    path: '/push/subscribe',
+    access: 'user',
+    summary: 'Unregister',
+    body: PushUnsubscribeBody,
+    ok: { status: 204 },
+  },
+  {
+    method: 'get',
+    path: '/push/public-key',
+    access: 'public',
+    summary: 'VAPID public key',
+    ok: { status: 200, schema: z.object({ publicKey: z.string() }) },
+  },
+  {
+    method: 'get',
+    path: '/openapi.json',
+    access: 'public',
+    summary: 'This document',
+    ok: { status: 200, description: 'OpenAPI 3.1' },
+  },
+];
+
+const json = (schema: z.ZodType, io: 'input' | 'output') =>
+  z.toJSONSchema(schema, { io, unrepresentable: 'any', target: 'draft-2020-12' });
+
+/** Query parameters from an object schema's input side. */
+function parameters(route: RouteDoc) {
+  const params: object[] = [...route.path.matchAll(/:(\w+)/g)].map((m) => ({
+    name: m[1],
+    in: 'path',
+    required: true,
+    schema: { type: 'string' },
+  }));
+  if (route.query) {
+    const s = json(route.query, 'input') as {
+      properties?: Record<string, object>;
+      required?: string[];
+    };
+    for (const [name, schema] of Object.entries(s.properties ?? {})) {
+      params.push({ name, in: 'query', required: s.required?.includes(name) ?? false, schema });
+    }
+  }
+  return params;
+}
+
+const security = (access: Access) =>
+  access === 'user' || access === 'admin'
+    ? [{ bearer: [] }]
+    : access === 'optional'
+      ? [{}, { bearer: [] }]
+      : access === 'admin-or-health-token'
+        ? [{ bearer: [] }, { healthToken: [] }]
+        : [];
+
+let cached: string | null = null;
+
+/** The document as a string, built once. */
+export function openApiJson(version: string): string {
+  if (cached) return cached;
+  const errorRef = { $ref: '#/components/schemas/ErrorEnvelope' };
+  const paths: Record<string, Record<string, object>> = {};
+  for (const r of ROUTES) {
+    const key = `/api${r.path.replace(/:(\w+)/g, '{$1}')}`;
+    const responses: Record<string, object> = {
+      [r.ok.status]: {
+        description: r.ok.description ?? 'Success',
+        ...(r.ok.schema
+          ? { content: { 'application/json': { schema: json(r.ok.schema, 'output') } } }
+          : {}),
+      },
+      default: {
+        description: 'Error (API §6)',
+        content: { 'application/json': { schema: errorRef } },
+      },
+    };
+    (paths[key] ??= {})[r.method] = {
+      summary: r.summary,
+      'x-access': r.access,
+      security: security(r.access),
+      parameters: parameters(r),
+      ...(r.body
+        ? {
+            requestBody: {
+              required: true,
+              content: { 'application/json': { schema: json(r.body, 'input') } },
+            },
+          }
+        : {}),
+      responses,
+    };
+  }
+  cached = JSON.stringify({
+    openapi: '3.1.0',
+    info: {
+      title: 'Krikbuzz Live API',
+      version,
+      description:
+        'Contract in API.md. The live feed is a WebSocket at /ws (API §5), not listed here.',
+    },
+    servers: [{ url: '/' }],
+    paths,
+    components: {
+      schemas: { ErrorEnvelope: json(ErrorEnvelope, 'output') },
+      securitySchemes: {
+        bearer: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
+        healthToken: { type: 'apiKey', in: 'header', name: 'X-Health-Token' },
+      },
+    },
+  });
+  return cached;
+}

@@ -584,7 +584,7 @@ WebSocket message; this section covers only how the API layer is built.
 | Roles | Signup always `fan`; admins only via `ADMIN_EMAILS` or `pnpm seed:admin`; server-side `requireRole` on every admin route |
 | Login | Same 401 message and similar timing for unknown email and wrong password (compare against a dummy hash) |
 | Abuse limits | login 10/min/IP, signup `SIGNUP_RATE_LIMIT`/min/IP (default 30; PRD suggests 5, kept configurable so single-IP grader suites aren't throttled), chat 5/10 s/user, ask 10/min/user; Redis-backed; `trust proxy` set to the exact hop count so IPs are real |
-| HTTP headers | `helmet` with a CSP (`default-src 'self'; connect-src 'self' wss:`; no inline scripts except Next's nonce), HSTS, `Referrer-Policy: strict-origin-when-cross-origin` |
+| HTTP headers | `helmet` on `/api` (HSTS, nosniff, `Referrer-Policy: strict-origin-when-cross-origin`). Pages, which Next serves itself, get theirs from `apps/web/middleware.ts` (`lib/security-headers.ts`): a CSP with a fresh nonce per request (`script-src 'self' 'nonce-…' 'strict-dynamic'`, `connect-src 'self' wss:`, `frame-ancestors 'none'`, `object-src 'none'`), HSTS over https, nosniff, the same referrer policy, `X-Frame-Options: DENY` and a `Permissions-Policy` that allows only the microphone (voice Ask). Pages render per request so Next can stamp the nonce on its scripts; `e2e/security-headers.spec.ts` fails on any CSP violation |
 | CORS | Same-origin by default; allowlist from `PUBLIC_ORIGIN` only |
 | WebSocket | Params validated before upgrade; 1 KB inbound cap; client messages ignored except `ping`; per-IP connection cap (2,000, `WS_MAX_PER_IP`; high enough for single-IP load tests of 1,000 clients) to blunt floods; token in query is redacted from all logs |
 | SQL | Drizzle parameterised queries only; no string-built SQL; AI tools on the read-only role with a statement timeout |
@@ -681,6 +681,9 @@ All configuration comes from environment variables, parsed once by `config/env.t
 | `APP_DB_PASSWORD`, `AI_RO_DB_PASSWORD` | production | — | Passwords the release step (`dist/db/roles.js`) gives `krikbuzz_app` and `krikbuzz_ai_ro`; unset locally, where `infra/postgres/init.sql` creates the roles |
 | `RAILWAY_GIT_COMMIT_SHA` | no | — | Set by Railway on each deploy; its first 7 characters are `version` on `/api/health/details` (`dev` when unset) |
 | `SIGNUP_RATE_LIMIT` | no | 30 | Signups per minute per IP, 1–1000 |
+| `RETENTION_ENABLED` | no | `false` | Hourly pruning on the leader (DATABASE §9.3): old chat, and the balls and summaries of games older than the ball window |
+| `RETENTION_BALL_HOURS` | no | 72 | Ball window, 24 h to 1 year |
+| `RETENTION_CHAT_DAYS` | no | 30 | Chat window in days |
 
 ---
 

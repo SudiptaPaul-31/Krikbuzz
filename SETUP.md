@@ -525,6 +525,10 @@ VAPID_SUBJECT=mailto:you@example.com
 # ---- Operations ----
 HEALTH_TOKEN=
 WS_MAX_PER_IP=2000
+# Retention (DATABASE.md §9.3): off by default; hourly on the leader when on.
+RETENTION_ENABLED=false
+RETENTION_BALL_HOURS=72
+RETENTION_CHAT_DAYS=30
 ```
 
 ### 5.2 Create your `.env`

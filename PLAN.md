@@ -414,10 +414,17 @@ Run at the end of each day against the **live URL**. A failed gate is fixed befo
 - **Commit:** `perf(ws): hold p99 under 1 s at 1,000 clients`
 - **Done (23 Dec):** both bars held on the live site (Railway Singapore, 1 instance) with no server change, so the commit is `test(load): …` rather than `perf(ws): …`. Run from the Apple M5 MacBook in India rather than a Singapore VM (no budget for one), so latency includes the home-to-Singapore network path. 500 × 5 min: p50 62 ms, p95 131 ms, p99 231 ms, max 1,432 ms, 62,500/62,500 ball messages, 2,585 reconnects with `since`, 0 missed, 0 duplicates. 1,000 × 5 min: p50 96 ms, p95 397 ms, p99 628 ms, max 1,747 ms, 128,000/128,000, 5,285 reconnects, 0 missed, 0 duplicates, no unplanned closes; script CPU 23% of one core. A first 500 run reported 1 missed: one connection dropped (1006) near the end and was still in its reconnect back-off when the script's 5 s catch-up wait ran out. The script now waits 15 s, reports mid-stream gaps and clients still reconnecting at the end separately, stops counting balls bowled after the run (the "expected" total now matches exactly), and accepts the `--` that `pnpm load:ws --` passes. 1,000 clients against a local server: p99 19 ms.
 
-#### [ ] 5.6 Security and operations pass
+#### [x] 5.6 Security and operations pass
 - **Implements:** ARCHITECTURE §13, §16; API §8.
 - **Steps:** CSP and headers verified; CI check that the Next bundle contains no `ANTHROPIC_API_KEY` or `JWT_SECRET` value; `pnpm audit` clean; `GET /api/health/details` (admin or `X-Health-Token`); `GET /api/openapi.json` generated from zod schemas; retention job behind a flag; restore drill (DATABASE §9.4).
 - **Commit:** `chore(security): harden headers, add health details and OpenAPI`
+- **Done (23 Dec):**
+  - **Headers:** pages had none (Next serves them, outside helmet). `middleware.ts` now sends a per-request nonce CSP plus HSTS, nosniff, referrer policy, `X-Frame-Options` and a mic-only `Permissions-Policy`; the root layout renders per request so Next stamps the nonce. The API's referrer policy now matches the spec. `e2e/security-headers.spec.ts` fails on any CSP violation; Lighthouse unchanged (match page 98, LCP 2.26 s).
+  - **Bundle and audit:** the CI secret check (JWT_SECRET value and Anthropic key pattern in `.next` and `dist`) and the audit step already existed. `pnpm audit` now reports no advisories at any level: overrides lift semver under `@serwist/next` and esbuild under drizzle-kit's loader, both build-time only.
+  - **Health details:** already built (admin or `X-Health-Token`), unchanged.
+  - **OpenAPI:** `GET /api/openapi.json`, OpenAPI 3.1 built from the shared zod schemas (`modules/openapi/document.ts`). `test/contract/openapi.test.ts` walks its route table: every route mounted, error bodies in the envelope, user and admin routes 401 without a token, admin routes 403 for a fan, every POST 415/413/400 for text/plain, 11 KB and broken JSON, `/health` byte-equal.
+  - **Retention:** `src/db/retention.ts` behind `RETENTION_ENABLED` (off), hourly on the leader, batched; migration 0003 grants `DELETE` on chat and summaries. Tested on a real database. Left off in production: the plan's storage fits.
+  - **Restore drill:** `pnpm restore:drill` plus `scripts/ledger-check.sql`. Local drill passed (dump 0.8 MB, restore 0.2 s, ledger clean, instance healthy in 1 s and bowling seq 20793 → 20796, clean again); the check caught a deleted ball and a tampered score on a scratch copy. Not yet run against the production database: that copies real accounts to the machine running it, so it waits for the owner's go-ahead.
 
 ---
 

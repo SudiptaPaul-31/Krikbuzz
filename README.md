@@ -226,6 +226,7 @@ are most likely to touch.
 | `BALL_INTERVAL_MS` | no | `2500` | Time between balls (1000–3000) |
 | `OVERS_PER_INNINGS` | no | `20` | Innings length |
 | `SIGNUP_RATE_LIMIT` | no | `30` | Signups per minute per IP |
+| `RETENTION_ENABLED` | no | `false` | Hourly pruning of chat older than `RETENTION_CHAT_DAYS` (30) and games older than `RETENTION_BALL_HOURS` (72) |
 | `TRUST_PROXY_HOPS` | no | `0` | Proxies in front of the app; set `1` on Railway so rate limits see real IPs |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | no | — | Enables wicket push notifications |
 
@@ -358,6 +359,12 @@ pnpm test:e2e
 ```
 
 The browser tests need the built app running (`pnpm build && pnpm start`, port 3000) or `BASE_URL` pointing at one, and Chromium installed once with `pnpm --filter @krikbuzz/web exec playwright install --with-deps chromium`. Against a non-local `BASE_URL` they skip the signed-in checks, so they never create accounts on the live site.
+
+```bash
+pnpm restore:drill -- --source "$DATABASE_URL" --admin postgres://postgres@localhost:5432/postgres --redis redis://localhost:6379/9
+```
+
+Backs up a database, restores it into a scratch copy, runs the ledger check (`scripts/ledger-check.sql`), boots one instance on the copy and checks again after it bowls 3 balls. The API's machine-readable contract is at `/api/openapi.json`.
 
 ```bash
 pnpm test:failover
@@ -563,6 +570,7 @@ Results are only ever copied from real runs. A _TBD_ is better than an estimate.
 
 | Date | Change |
 |---|---|
+| 23 Dec 2026 | Security and operations: CSP with a per-request nonce and security headers on every page, `GET /api/openapi.json` with contract tests over its route table, optional retention job, `pnpm restore:drill` with a ledger consistency check, `pnpm audit` clean |
 | 23 Dec 2026 | Load test on the live site: 500 clients (p99 231 ms) and 1,000 clients (p99 628 ms) for 5 minutes each, 0 missed and 0 duplicated balls; `load-ws.ts` now separates mid-stream gaps from clients still reconnecting at the end |
 | 23 Dec 2026 | End-to-end tests for the fan journey, reconnecting without gaps, the prediction lock, chat limits, sign-in across tabs and the admin's forced wicket |
 | 23 Dec 2026 | Voice Ask: the mic asks the question it hears (Indian English) and reads the answer aloud, where the browser supports it |

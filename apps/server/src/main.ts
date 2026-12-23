@@ -18,6 +18,7 @@ import { composeApi } from './compose.js';
 import { ConfigError, loadConfig } from './config/env.js';
 import { createDatabase, createLeaderClient } from './db/client.js';
 import { createLeaderElector } from './jobs/leader.js';
+import { createRetention } from './db/retention.js';
 import { createWicketPush } from './jobs/wicket-push.js';
 import { createPushRepo } from './modules/push/repo.js';
 import webpush from 'web-push';
@@ -239,6 +240,18 @@ async function main(): Promise<void> {
     },
     onDemoted: () => simulator.halt(),
   });
+  // Retention (DATABASE §9.3): off unless RETENTION_ENABLED; prunes on the leader only.
+  const retention = config.env.RETENTION_ENABLED
+    ? createRetention({
+        db: database.db as never,
+        matchId,
+        logger,
+        isLeader: () => elector.isLeader,
+        ballHours: config.env.RETENTION_BALL_HOURS,
+        chatDays: config.env.RETENTION_CHAT_DAYS,
+      })
+    : undefined;
+  retention?.start();
   const watchdog = createWatchdog({
     target: simulator,
     logger,
@@ -377,6 +390,7 @@ async function main(): Promise<void> {
     // instance takes over within one election round. Then close every socket with 1001, so fans
     // reconnect to another instance with their `since` and miss nothing.
     watchdog.stop();
+    retention?.stop();
     stopPresence();
     hub.close();
     ws.close();
