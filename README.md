@@ -112,7 +112,7 @@ Updated as work lands. ✅ done · 🚧 in progress · ⬜ not started. Task-lev
 | M7 | Responsive mobile UI with loading, empty and error states; accessible | ✅ | 32 Playwright + axe specs, 0 violations on every route and panel state in both themes (`apps/web/e2e/`); Lighthouse mobile below |
 | G1 | 2 server instances via Redis pub/sub | 🚧 built and tested; the live site still runs one replica | `pnpm test:failover` (two built instances: same balls, crash takeover in ~9 s, Redis outage) and the `docker compose` job in CI |
 | G2 | AI innings summary with 3 highlights | 🚧 built; eval pending | Schema + number check |
-| Bonus | Wicket push, offline scorecard, voice Ask | 🚧 offline scorecard done; wicket push built (off on the live site until VAPID keys are set); voice Ask next | Demo steps below; `apps/web/e2e/offline-pwa.spec.ts`, `apps/web/e2e/push.spec.ts` |
+| Bonus | Wicket push, offline scorecard, voice Ask | 🚧 offline scorecard done; wicket push live; voice Ask next | Demo steps below; `apps/web/e2e/offline-pwa.spec.ts`, `apps/web/e2e/push.spec.ts` |
 
 ---
 
