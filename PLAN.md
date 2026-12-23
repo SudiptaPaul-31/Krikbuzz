@@ -387,9 +387,10 @@ Run at the end of each day against the **live URL**. A failed gate is fixed befo
 
 ### P5 — Bonus and hardening (Day 6, Sat 26 Dec)
 
-#### [ ] 5.1 PWA offline scorecard
+#### [x] 5.1 PWA offline scorecard
 - **Steps:** Serwist service worker; precache shell and `/offline`; `lib/offline-store.ts` saves snapshot and scorecard to IndexedDB at each over end; "Offline, as of …" label.
 - **Commit:** `feat(web): add PWA with offline scorecard`
+- **Done (23 Dec):** Serwist 9.6 worker (`app/sw.ts`, built to `public/sw.js`, off in `next dev`) precaches the app and `/offline` and caches pages as they are visited; web manifest and icons. The device keeps one record per match (live state plus this game's balls, not a pre-built card, so the shared scorer rebuilds it), written once the game's balls load and at every over and innings end. Opened offline, the header, feed and Scorecard show the saved match marked "Offline · 17.2 ov" / "Offline, as of 17.2 ov"; a page never visited shows `/offline` with the same card. The game history request now waits for the Scorecard tab or 5 s after load, which keeps the match page's Lighthouse LCP at 2.26 s (it rose to 3.3 s when it ran at load). Playwright `offline-pwa` (manifest, offline reload, unvisited page, back online), 36 browser specs pass.
 
 #### [ ] 5.2 Wicket push
 - **Implements:** API §4.10; ARCHITECTURE §14.4.

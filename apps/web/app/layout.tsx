@@ -21,6 +21,9 @@ const archivo = localFont({
 export const metadata: Metadata = {
   title: { default: 'Krikbuzz Live', template: '%s · Krikbuzz Live' },
   description: 'Live cricket match centre: ball by ball, predictions, chat and answers.',
+  applicationName: 'Krikbuzz Live',
+  icons: { icon: '/icons/icon-192.png', apple: '/icons/apple-touch-icon.png' },
+  appleWebApp: { capable: true, title: 'Krikbuzz', statusBarStyle: 'black-translucent' },
 };
 
 export const viewport: Viewport = {
@@ -28,6 +31,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: 'cover',
   colorScheme: 'dark light',
+  themeColor: '#0c0e0c',
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

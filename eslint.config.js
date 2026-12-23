@@ -103,6 +103,9 @@ export default tseslint.config(
       'reports/**',
       '**/*.md',
       '**/next-env.d.ts',
+      // Built by @serwist/next from apps/web/app/sw.ts.
+      'apps/web/public/sw.js',
+      'apps/web/public/swe-worker-*.js',
     ],
   },
   js.configs.recommended,

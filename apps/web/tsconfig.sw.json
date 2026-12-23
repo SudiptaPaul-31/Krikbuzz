@@ -1,0 +1,15 @@
+{
+  "//": "The service worker (app/sw.ts) runs in a worker, not a page: WebWorker types instead of DOM.",
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2023", "WebWorker"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "noEmit": true,
+    "declaration": false,
+    "sourceMap": false,
+    "types": []
+  },
+  "include": ["app/sw.ts"]
+}

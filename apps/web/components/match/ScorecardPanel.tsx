@@ -1,60 +1,61 @@
 'use client';
 // The Scorecard tab: both innings of the current game, built in the browser with the shared scorer
-// from this game's balls (fetched once, then kept current by the live feed).
-import type { BallMessage } from '@krikbuzz/shared';
+// from this game's balls (MatchCentre fetches them once, the live feed keeps them current). Offline,
+// it shows the card saved on the device (lib/offline-store.ts) with the overs it was saved at.
+import type { MatchState } from '@krikbuzz/shared';
 import { useEffect, useMemo, useState } from 'react';
-import { api } from '@/lib/api';
 import { useForcedState } from '@/lib/forced-state';
+import { loadScorecard, type SavedScorecard } from '@/lib/offline-store';
 import { inningsCards, type InningsCard } from '@/lib/scorecard';
+import type { GameBalls } from '@/lib/use-game-balls';
 import { useMatchView } from '@/lib/use-match-feed';
 import type { MatchStore, MatchView } from '@/stores/match-store';
 import { Segmented } from '../ui/Segmented';
 
 const selectState = (v: MatchView) => v.state;
-const selectBalls = (v: MatchView) => v.balls;
+const selectStatus = (v: MatchView) => v.connection.status;
 
-/** A 20-over game is about 260 deliveries; this reaches back past its first ball. */
-const LOOKBACK = 450;
+export function ScorecardPanel({
+  matchId,
+  store,
+  game,
+}: {
+  matchId: string;
+  store: MatchStore;
+  game: GameBalls;
+}) {
+  const liveState = useMatchView(store, selectState);
+  const status = useMatchView(store, selectStatus);
+  const forced = useForcedState();
 
-export function ScorecardPanel({ matchId, store }: { matchId: string; store: MatchStore }) {
-  const state = useMatchView(store, selectState);
-  const live = useMatchView(store, selectBalls);
-  const [history, setHistory] = useState<BallMessage[] | null>(null);
-  const [failed, setFailed] = useState(false);
-  const game = state?.game;
-
+  // The saved card stands in when this page has no data of its own (opened offline, or the
+  // history request failed).
+  const needSaved = game.failed || (liveState === null && status === 'offline');
+  const [saved, setSaved] = useState<SavedScorecard | null>(null);
   useEffect(() => {
-    if (game === undefined || !state) return;
-    const ctrl = new AbortController();
-    const since = Math.max(0, state.lastSeq - LOOKBACK);
-    void api<{ balls: BallMessage[] }>(
-      `/api/matches/${encodeURIComponent(matchId)}/balls?since=${since}&limit=${LOOKBACK + 50}`,
-      { signal: ctrl.signal },
-    ).then((r) => {
-      if (ctrl.signal.aborted) return;
-      if (r.ok) setHistory(r.data.balls.filter((b) => b.game === game));
-      else setFailed(true);
+    if (!needSaved) return;
+    let live = true;
+    void loadScorecard(matchId).then((c) => {
+      if (live) setSaved(c);
     });
-    return () => ctrl.abort();
-    // Only when the game changes: the live feed keeps it current after that.
-  }, [matchId, game]);
+    return () => {
+      live = false;
+    };
+  }, [needSaved, matchId]);
 
-  const cards = useMemo(() => {
-    const bySeq = new Map<number, BallMessage>();
-    for (const b of history ?? []) bySeq.set(b.seq, b);
-    for (const b of live) bySeq.set(b.seq, b);
-    return inningsCards([...bySeq.values()], state);
-  }, [history, live, state]);
+  const fromSaved = needSaved && saved !== null && (game.balls === null || liveState === null);
+  const state: MatchState | null = fromSaved ? saved.state : liveState;
+  const balls = fromSaved ? saved.balls : game.balls;
+  const cards = useMemo(() => (balls ? inningsCards(balls, state) : []), [balls, state]);
 
   const [picked, setPicked] = useState<1 | 2 | null>(null);
-  const forced = useForcedState();
   const shown =
     forced === 'empty'
       ? undefined
       : (cards.find((c) => c.innings === (picked ?? state?.innings)) ?? cards.at(-1));
-  const offline = failed || forced === 'error';
+  const offline = forced === 'error' || fromSaved || status === 'offline' || game.failed;
 
-  if (forced === 'loading' || !state || (history === null && !failed && !forced)) {
+  if (forced === 'loading' || !state || (balls === null && !forced)) {
     return (
       <div
         role="status"
@@ -74,7 +75,9 @@ export function ScorecardPanel({ matchId, store }: { matchId: string; store: Mat
   return (
     <div className="flex flex-col gap-4 px-4 py-4 sm:px-6">
       {offline ? (
-        <p className="type-small text-muted">Offline, as of {state.score.overs} ov</p>
+        <p className="type-small text-muted">
+          Offline, as of {cards.at(-1)?.score?.overs ?? state.score.overs} ov
+        </p>
       ) : null}
       {cards.length > 1 ? (
         <Segmented
@@ -92,7 +95,7 @@ export function ScorecardPanel({ matchId, store }: { matchId: string; store: Mat
   );
 }
 
-function InningsTables({ card }: { card: InningsCard }) {
+export function InningsTables({ card }: { card: InningsCard }) {
   const score = card.score!;
   return (
     <section aria-labelledby={`innings-${card.innings}`} className="flex flex-col gap-4">

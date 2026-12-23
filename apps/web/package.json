@@ -7,7 +7,7 @@
   "scripts": {
     "dev:standalone": "next dev -p 3001",
     "build": "next build",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.sw.json",
     "test": "vitest run",
     "test:e2e": "playwright test"
   },
@@ -15,6 +15,7 @@
     "@fontsource-variable/archivo": "^5.3.1",
     "@krikbuzz/shared": "workspace:*",
     "@phosphor-icons/react": "^2.1.10",
+    "@serwist/next": "9.6.0",
     "next": "^15.5.31",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
@@ -26,6 +27,7 @@
     "@types/node": "^22.20.8",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "serwist": "9.6.0",
     "tailwindcss": "^4.3.5",
     "vitest": "^5.1.2"
   }
