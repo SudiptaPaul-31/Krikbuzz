@@ -5,6 +5,7 @@
 //     --redis redis://localhost:6379/9
 //
 // --source  database to back up (read-only use: pg_dump)
+// --dump    or an existing `pg_dump -Fc` file, e.g. one taken inside the host (no public DB port)
 // --admin   a superuser URL on the server that receives the scratch copy (it creates and drops it)
 // --redis   a Redis for the booted instance; give a spare DB number so it can't touch a live one
 // --port    for the booted instance (default 3190); --keep leaves the scratch database in place.
@@ -20,15 +21,16 @@ const { values: args } = parseArgs({
   args: process.argv.slice(2).filter((a, i) => !(i === 0 && a === '--')),
   options: {
     source: { type: 'string' },
+    dump: { type: 'string' },
     admin: { type: 'string' },
     redis: { type: 'string' },
     port: { type: 'string', default: '3190' },
     keep: { type: 'boolean', default: false },
   },
 });
-if (!args.source || !args.admin || !args.redis) {
+if ((!args.source && !args.dump) || !args.admin || !args.redis) {
   console.error(
-    'usage: restore-drill --source URL --admin SUPERUSER_URL --redis URL [--port 3190]',
+    'usage: restore-drill (--source URL | --dump FILE) --admin SUPERUSER_URL --redis URL [--port 3190]',
   );
   process.exit(2);
 }
@@ -63,7 +65,7 @@ const lastSeq = (url: string) =>
 
 async function main() {
   const dir = mkdtempSync(path.join(tmpdir(), 'krikbuzz-drill-'));
-  const dump = path.join(dir, 'backup.dump');
+  const dump = args.dump ?? path.join(dir, 'backup.dump');
   const name = `krikbuzz_drill_${Date.now()}`;
   const scratch = new URL(args.admin!);
   scratch.pathname = `/${name}`;
@@ -73,14 +75,18 @@ async function main() {
   let ok = false;
 
   try {
-    step('dumping the source database');
-    const [, dumpMs] = timed(() =>
-      run('pg_dump', ['--format=custom', '--file', dump, args.source!]),
-    );
-    report.push([
-      'Dump',
-      `${(statSync(dump).size / 1e6).toFixed(1)} MB in ${(dumpMs / 1000).toFixed(1)} s`,
-    ]);
+    if (args.dump) {
+      report.push(['Dump', `${(statSync(dump).size / 1e6).toFixed(1)} MB, taken beforehand`]);
+    } else {
+      step('dumping the source database');
+      const [, dumpMs] = timed(() =>
+        run('pg_dump', ['--format=custom', '--file', dump, args.source!]),
+      );
+      report.push([
+        'Dump',
+        `${(statSync(dump).size / 1e6).toFixed(1)} MB in ${(dumpMs / 1000).toFixed(1)} s`,
+      ]);
+    }
 
     step(`restoring into ${name}`);
     run('psql', [args.admin!, '-v', 'ON_ERROR_STOP=1', '-c', `CREATE DATABASE ${name}`]);
