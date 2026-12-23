@@ -9,7 +9,10 @@ import { DeliveryChip } from './DeliveryChip';
 export function BallRow({ ball, pending = false }: { ball: BallMessage; pending?: boolean }) {
   const dismissal = dismissalLine(ball);
   return (
-    <li className="grid animate-row-in grid-cols-[44px_auto_1fr] items-start gap-3 border-b border-hairline py-3">
+    <li
+      data-seq={ball.seq}
+      className="grid animate-row-in grid-cols-[44px_auto_1fr] items-start gap-3 border-b border-hairline py-3"
+    >
       <span className="type-small pt-1 text-muted">{ball.display}</span>
       <DeliveryChip ball={ball} />
       <div className="min-w-0">

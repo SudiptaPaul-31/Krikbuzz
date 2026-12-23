@@ -403,9 +403,10 @@ Run at the end of each day against the **live URL**. A failed gate is fixed befo
 - **Commit:** `feat(web): add voice input and spoken answers to Ask`
 - **Done (23 Dec):** `lib/voice.ts` (the browser is passed in, so it is unit-tested with fakes): one `en-IN` question per tap, the mic doubles as Stop, fan-facing messages for blocked mic, no speech, no microphone and no connection; answers to spoken questions (and "Couldn't answer right now") are read aloud in `en-IN`, and starting to listen stops any answer still being read. The transcript fills the box and is asked at once. Tests: 9 unit, Playwright `voice` (no mic without the API; a spoken question is asked against the real API and its answer read aloud, with the speech APIs faked). Not checked on a real phone: that is the README demo step on Chrome for Android and Safari on iPhone.
 
-#### [ ] 5.4 End-to-end tests
+#### [x] 5.4 End-to-end tests
 - **Tests:** Playwright at 390 × 844: signup → predict → chat → ask; offline scorecard; admin force wicket.
 - **Commit:** `test(e2e): cover the fan journey, offline mode and admin controls`
+- **Done (23 Dec):** every spec in TESTING §6.8 now exists: `fan-journey`, `reconnect`, `prediction-lock`, `chat-limits`, `auth` and `admin` join `offline-pwa`, `a11y`, `reduced-motion`, `push` and `voice` (62 runs, both themes). Feed rows carry `data-seq`. `reconnect` drops the socket through Playwright's WebSocket routing (Chromium's offline mode leaves an open socket alone) and checks the caught-up feed has no gap. Prediction specs wait for an over with 3+ balls left, and accept a void if the innings ends first. The admin spec signs in with `E2E_ADMIN_EMAIL` / `E2E_ADMIN_PASSWORD`, an `ADMIN_EMAILS` address, once per worker; CI sets both plus `SIGNUP_RATE_LIMIT=1000` for its throwaway server. Specs that create accounts or control the match run only against local servers. Full suite passed 4 runs in a row locally.
 
 #### [ ] 5.5 Load at scale
 - **Steps:** run `load-ws.ts` with 500 and 1,000 clients for 5 minutes against production; profile and fix (stringify once, backpressure, socket caps) until targets hold.

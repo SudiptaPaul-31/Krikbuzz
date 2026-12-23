@@ -394,7 +394,7 @@ grader smoke suite (`pnpm smoke -- --url <live-url>`) and manual QA checklists, 
 | Realtime | `seq` order, reconnect replay, two-server delivery |
 | Concurrency | 50 predictions racing the first ball, chat rate limit across servers |
 | AI evals | 20 Ask questions, moderation fixtures, commentary and summary checks |
-| E2E + accessibility | Signup → predict → chat → ask on a 390 px phone; zero axe violations |
+| E2E + accessibility | Signup → predict → chat → ask, reconnect with no gaps, prediction lock, chat limits, auth across tabs, admin force wicket, offline, push and voice on a 390 px phone; zero axe violations (62 runs in CI) |
 | Load | 50 / 500 / 1,000 WebSocket clients for 5 minutes on the live site |
 
 ### Results
@@ -563,6 +563,7 @@ Results are only ever copied from real runs. A _TBD_ is better than an estimate.
 
 | Date | Change |
 |---|---|
+| 23 Dec 2026 | End-to-end tests for the fan journey, reconnecting without gaps, the prediction lock, chat limits, sign-in across tabs and the admin's forced wicket |
 | 23 Dec 2026 | Voice Ask: the mic asks the question it hears (Indian English) and reads the answer aloud, where the browser supports it |
 | 23 Dec 2026 | Wicket push: `GET /api/push/public-key`, `POST`/`DELETE /api/push/subscribe`, a leader job that sends every subscriber a one-line wicket notification, and "Notify me of wickets" in the header menu. Optional: on when `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` are set |
 | 23 Dec 2026 | Installable app (web manifest, icons) with an offline scorecard: a Serwist service worker caches the app, and the device keeps the last scorecard (saved at every over end), shown marked "Offline, as of …" in the match page and on `/offline` |

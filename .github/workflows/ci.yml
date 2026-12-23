@@ -128,6 +128,10 @@ jobs:
           # Throwaway VAPID keys for this run only, so the wicket-alert browser test has push on.
           eval "$(node -e "const k=require('./apps/server/node_modules/web-push').generateVAPIDKeys();console.log('export VAPID_PUBLIC_KEY='+k.publicKey+' VAPID_PRIVATE_KEY='+k.privateKey)")"
           export VAPID_SUBJECT=mailto:ci@example.com
+          # The browser suite signs up ~25 throwaway fans from one IP; production keeps the default 30/min.
+          export SIGNUP_RATE_LIMIT=1000
+          # The admin spec signs in with an ADMIN_EMAILS address (created on first use).
+          export ADMIN_EMAILS=e2e-admin@test.local
           nohup node apps/server/dist/main.js > server.log 2>&1 &
           for i in $(seq 1 60); do
             curl -sf http://localhost:3000/api/health && exit 0
@@ -136,6 +140,9 @@ jobs:
           cat server.log; exit 1
 
       - name: Browser tests (Playwright + axe)
+        env:
+          E2E_ADMIN_EMAIL: e2e-admin@test.local
+          E2E_ADMIN_PASSWORD: ci-e2e-admin-password
         run: BASE_URL=http://localhost:3000 pnpm test:e2e
 
       - name: Server log on failure

@@ -439,6 +439,11 @@ Rules: use roles and labels (`getByRole('button', { name: 'Predict 6 to 10 runs'
 selectors; wait on app state (`data-seq`, text) not timeouts; the admin `force` endpoint makes
 cricket events happen on demand in local runs.
 
+As built: the admin spec needs `E2E_ADMIN_EMAIL` and `E2E_ADMIN_PASSWORD` (an address in the
+server's `ADMIN_EMAILS`; the account is created on first use) and skips without them. Specs that
+create accounts or control the match skip against non-local URLs. The server for a full local run
+needs `SIGNUP_RATE_LIMIT=1000`, since the suite signs up about 25 fans from one IP.
+
 ### 6.9 Design QA
 
 Automated: lint for raw hex in `apps/web/components`, icon imports only via `Icon.tsx`,
