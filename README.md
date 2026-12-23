@@ -104,7 +104,7 @@ Updated as work lands. ✅ done · 🚧 in progress · ⬜ not started. Task-lev
 |---|---|---|---|
 | M1 | Signup/login, `fan`/`admin` roles enforced on the server | ✅ | 26 auth contract tests (`apps/server/test/contract/auth.test.ts`) |
 | M2 | Every ball stored with `seq`; correct overs, runs, wickets, run rate | ✅ | Scoring engine at 100% coverage (`packages/shared/test/scoring/`); ball writer and `/balls` replay tests (`apps/server/test/sim/ball-writer.test.ts`, `test/contract/matches.test.ts`) |
-| M3 | Delivery within 1 s; reconnect replays missed balls in order | ⬜ | Realtime tests + load report |
+| M3 | Delivery within 1 s; reconnect replays missed balls in order | ✅ 1,000 clients on the live site: p99 628 ms, 0 missed, 0 duplicates | Realtime tests + load report |
 | M4 | Predictions lock at over start; one per fan per over; 10/3 scoring; live leaderboard | ⬜ | Concurrency suite: 20 × 50-way lock race, parallel duplicates, scoring for 0/5/6/10/11/24, all-out voids (`apps/server/test/concurrency/predictions.test.ts`); leaderboard equals the ledger (`test/contract/leaderboard.test.ts`); UI to come |
 | M5 | Realtime chat, 5 msgs / 10 s (429), AI moderation (422) | 🚧 | Chat with 429 and local-filter 422 (`apps/server/test/contract/chat.test.ts`, 66 filter fixtures); Claude moderation with 422, timeout → publish then re-check removal (`test/contract/chat-moderation.test.ts`); live Claude verdicts once a key is set, measured by `eval-moderation` (3.8) |
 | M6a | AI commentary that never blocks the feed | 🚧 | Feed isolation: 200 balls with Claude hanging all arrive, p99 fan-out within 5 ms of AI off (`apps/server/test/ai/commentator.test.ts`); verified line or template for every ball, live on the site with templates; Claude lines once a key is set, measured by the evals (3.8) |
@@ -406,8 +406,8 @@ Filled in from real runs; never estimated.
 | Clients | p50 | p95 | p99 | Missed | Duplicates | Client machine / region |
 |---|---|---|---|---|---|---|
 | 50 | 41 ms | 140 ms | 278 ms | 0 | 0 | Apple M5 MacBook in India (Asia/Kolkata); app on Railway Singapore; 22 Dec 2026, 5 min, 6,050 ball messages, 249 forced reconnects |
-| 500 | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ |
-| 1,000 | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ |
+| 500 | 62 ms | 131 ms | 231 ms | 0 | 0 | Apple M5 MacBook in India (Asia/Kolkata), home connection; app on Railway Singapore (1 instance); 23 Dec 2026, 5 min, 62,500 ball messages, 2,585 forced reconnects |
+| 1,000 | 96 ms | 397 ms | 628 ms | 0 | 0 | Apple M5 MacBook in India (Asia/Kolkata), home connection; app on Railway Singapore (1 instance); 23 Dec 2026, 5 min, 128,000 ball messages, 5,285 forced reconnects |
 
 Targets: p99 under 300 ms at 50 clients and under 1 s at 1,000; zero missed or duplicated balls.
 
@@ -563,6 +563,7 @@ Results are only ever copied from real runs. A _TBD_ is better than an estimate.
 
 | Date | Change |
 |---|---|
+| 23 Dec 2026 | Load test on the live site: 500 clients (p99 231 ms) and 1,000 clients (p99 628 ms) for 5 minutes each, 0 missed and 0 duplicated balls; `load-ws.ts` now separates mid-stream gaps from clients still reconnecting at the end |
 | 23 Dec 2026 | End-to-end tests for the fan journey, reconnecting without gaps, the prediction lock, chat limits, sign-in across tabs and the admin's forced wicket |
 | 23 Dec 2026 | Voice Ask: the mic asks the question it hears (Indian English) and reads the answer aloud, where the browser supports it |
 | 23 Dec 2026 | Wicket push: `GET /api/push/public-key`, `POST`/`DELETE /api/push/subscribe`, a leader job that sends every subscriber a one-line wicket notification, and "Notify me of wickets" in the header menu. Optional: on when `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` are set |

@@ -408,10 +408,11 @@ Run at the end of each day against the **live URL**. A failed gate is fixed befo
 - **Commit:** `test(e2e): cover the fan journey, offline mode and admin controls`
 - **Done (23 Dec):** every spec in TESTING §6.8 now exists: `fan-journey`, `reconnect`, `prediction-lock`, `chat-limits`, `auth` and `admin` join `offline-pwa`, `a11y`, `reduced-motion`, `push` and `voice` (62 runs, both themes). Feed rows carry `data-seq`. `reconnect` drops the socket through Playwright's WebSocket routing (Chromium's offline mode leaves an open socket alone) and checks the caught-up feed has no gap. Prediction specs wait for an over with 3+ balls left, and accept a void if the innings ends first. The admin spec signs in with `E2E_ADMIN_EMAIL` / `E2E_ADMIN_PASSWORD`, an `ADMIN_EMAILS` address, once per worker; CI sets both plus `SIGNUP_RATE_LIMIT=1000` for its throwaway server. Specs that create accounts or control the match run only against local servers. Full suite passed 4 runs in a row locally.
 
-#### [ ] 5.5 Load at scale
+#### [x] 5.5 Load at scale
 - **Steps:** run `load-ws.ts` with 500 and 1,000 clients for 5 minutes against production; profile and fix (stringify once, backpressure, socket caps) until targets hold.
 - **Done when:** README Results has all three rows from real runs.
 - **Commit:** `perf(ws): hold p99 under 1 s at 1,000 clients`
+- **Done (23 Dec):** both bars held on the live site (Railway Singapore, 1 instance) with no server change, so the commit is `test(load): …` rather than `perf(ws): …`. Run from the Apple M5 MacBook in India rather than a Singapore VM (no budget for one), so latency includes the home-to-Singapore network path. 500 × 5 min: p50 62 ms, p95 131 ms, p99 231 ms, max 1,432 ms, 62,500/62,500 ball messages, 2,585 reconnects with `since`, 0 missed, 0 duplicates. 1,000 × 5 min: p50 96 ms, p95 397 ms, p99 628 ms, max 1,747 ms, 128,000/128,000, 5,285 reconnects, 0 missed, 0 duplicates, no unplanned closes; script CPU 23% of one core. A first 500 run reported 1 missed: one connection dropped (1006) near the end and was still in its reconnect back-off when the script's 5 s catch-up wait ran out. The script now waits 15 s, reports mid-stream gaps and clients still reconnecting at the end separately, stops counting balls bowled after the run (the "expected" total now matches exactly), and accepts the `--` that `pnpm load:ws --` passes. 1,000 clients against a local server: p99 19 ms.
 
 #### [ ] 5.6 Security and operations pass
 - **Implements:** ARCHITECTURE §13, §16; API §8.

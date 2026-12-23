@@ -14,6 +14,8 @@ import os from 'node:os';
 import { parseArgs } from 'node:util';
 
 const { values: args } = parseArgs({
+  // `pnpm load:ws -- --url …` passes the `--` through; skip it.
+  args: process.argv.slice(2).filter((a, i) => !(i === 0 && a === '--')),
   options: {
     url: { type: 'string' },
     match: { type: 'string', default: 'demo' },
@@ -63,6 +65,10 @@ interface Stats {
   latencies: number[];
   balls: number;
   missed: number;
+  /** Of `missed`: balls skipped mid-stream (a seq jump), as opposed to not caught up at the end. */
+  gaps: number;
+  /** Of `missed`: clients still behind (reconnecting) when the run ended. */
+  behindAtEnd: number;
   duplicates: number;
   plannedReconnects: number;
   unplannedCloses: Map<number, number>;
@@ -73,6 +79,8 @@ const stats: Stats = {
   latencies: [],
   balls: 0,
   missed: 0,
+  gaps: 0,
+  behindAtEnd: 0,
   duplicates: 0,
   plannedReconnects: 0,
   unplannedCloses: new Map(),
@@ -81,6 +89,9 @@ const stats: Stats = {
 
 /** (receivedAt, ts) of balls whose connection never learned its clock offset. */
 const orphans: Array<[number, number]> = [];
+
+/** Set when the run ends: balls bowled after it are not counted (they would inflate the totals). */
+let cutoffSeq: number | null = null;
 
 class Client {
   lastSeq: number;
@@ -138,12 +149,16 @@ class Client {
           return;
         }
         if (msg.type !== 'ball' || msg.seq === undefined || msg.ts === undefined) return;
+        if (cutoffSeq !== null && msg.seq > cutoffSeq) return;
         stats.balls++;
         if (msg.seq <= this.lastSeq) {
           stats.duplicates++;
           return;
         }
-        if (msg.seq > this.lastSeq + 1) stats.missed += msg.seq - this.lastSeq - 1;
+        if (msg.seq > this.lastSeq + 1) {
+          stats.missed += msg.seq - this.lastSeq - 1;
+          stats.gaps += msg.seq - this.lastSeq - 1;
+        }
         this.lastSeq = msg.seq;
         if (offset === null) pending.push([receivedAt, msg.ts]);
         else record(receivedAt, msg.ts);
@@ -229,10 +244,15 @@ async function main() {
   // Let every client catch up to the newest ball any client saw, so a ball still in flight at
   // the end isn't counted as missed, then count what is still missing as missed.
   const endSeq = Math.max(...clients.map((c) => c.lastSeq));
-  const deadline = Date.now() + 5_000;
+  cutoffSeq = endSeq;
+  // 15 s: a client whose connection just dropped may be in its reconnect back-off.
+  const deadline = Date.now() + 15_000;
   while (Date.now() < deadline && clients.some((c) => c.lastSeq < endSeq)) await sleep(100);
   for (const c of clients) {
-    if (c.lastSeq < endSeq) stats.missed += endSeq - c.lastSeq;
+    if (c.lastSeq < endSeq) {
+      stats.missed += endSeq - c.lastSeq;
+      stats.behindAtEnd++;
+    }
     c.stop();
   }
   await Promise.all(runs);
@@ -272,6 +292,7 @@ async function main() {
 |---|---|
 | Balls bowled during the run | ${endSeq - startSeq} (seq ${startSeq + 1}–${endSeq}) |
 | Ball messages received | ${stats.balls} (expected ${expected}) |
+| Missed: skipped mid-stream / clients still reconnecting at the end | ${stats.gaps} / ${stats.behindAtEnd} |
 | Latency samples | ${sorted.length} |
 | Planned reconnects (\`since=lastSeq\`) | ${stats.plannedReconnects} |
 | Unplanned closes and refused connects (code × count) | ${closes} |
