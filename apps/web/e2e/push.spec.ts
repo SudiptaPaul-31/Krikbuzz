@@ -6,19 +6,21 @@ import { expectNoAxeViolations, isLocal, signInFan } from './helpers';
 test.describe('wicket alerts', () => {
   test.use({ serviceWorkers: 'allow' });
 
-  test('signed out: the switch is off and points to sign in', async ({
-    page,
-    context,
-    baseURL,
-  }) => {
+  test('signed out: the switch is off and says why', async ({ page, context, baseURL }) => {
     await context.grantPermissions(['notifications'], { origin: baseURL! });
+    const configured = (await page.request.get('/api/push/public-key')).ok();
     await page.goto('/match/demo');
     await page.getByRole('button', { name: 'Settings' }).click();
     const toggle = page.getByRole('switch', { name: 'Notify me of wickets' });
     await expect(toggle).toBeVisible();
     await expect(toggle).not.toBeChecked();
     await expect(toggle).toBeDisabled();
-    await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
+    if (configured) {
+      await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
+    } else {
+      // The live site until VAPID keys are set.
+      await expect(page.getByText("Wicket alerts aren't available right now.")).toBeVisible();
+    }
     await expectNoAxeViolations(page, 'settings menu with wicket alerts');
   });
 

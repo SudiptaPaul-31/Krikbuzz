@@ -125,6 +125,9 @@ jobs:
           PUBLIC_ORIGIN: http://localhost:3000
           BALL_INTERVAL_MS: '1500'
         run: |
+          # Throwaway VAPID keys for this run only, so the wicket-alert browser test has push on.
+          eval "$(node -e "const k=require('./apps/server/node_modules/web-push').generateVAPIDKeys();console.log('export VAPID_PUBLIC_KEY='+k.publicKey+' VAPID_PRIVATE_KEY='+k.privateKey)")"
+          export VAPID_SUBJECT=mailto:ci@example.com
           nohup node apps/server/dist/main.js > server.log 2>&1 &
           for i in $(seq 1 60); do
             curl -sf http://localhost:3000/api/health && exit 0
