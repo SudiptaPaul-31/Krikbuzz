@@ -14,9 +14,10 @@ interface SpeechRecognitionLike {
   maxAlternatives: number;
   onresult: ((e: SpeechRecognitionEventLike) => void) | null;
   onend: (() => void) | null;
-  onerror: (() => void) | null;
+  onerror: ((e: { readonly error: string }) => void) | null;
   start(): void;
   stop(): void;
+  abort(): void;
 }
 interface Window {
   SpeechRecognition?: new () => SpeechRecognitionLike;

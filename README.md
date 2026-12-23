@@ -112,7 +112,7 @@ Updated as work lands. ✅ done · 🚧 in progress · ⬜ not started. Task-lev
 | M7 | Responsive mobile UI with loading, empty and error states; accessible | ✅ | 32 Playwright + axe specs, 0 violations on every route and panel state in both themes (`apps/web/e2e/`); Lighthouse mobile below |
 | G1 | 2 server instances via Redis pub/sub | 🚧 built and tested; the live site still runs one replica | `pnpm test:failover` (two built instances: same balls, crash takeover in ~9 s, Redis outage) and the `docker compose` job in CI |
 | G2 | AI innings summary with 3 highlights | 🚧 built; eval pending | Schema + number check |
-| Bonus | Wicket push, offline scorecard, voice Ask | 🚧 offline scorecard done; wicket push live; voice Ask next | Demo steps below; `apps/web/e2e/offline-pwa.spec.ts`, `apps/web/e2e/push.spec.ts` |
+| Bonus | Wicket push, offline scorecard, voice Ask | ✅ all three built; push live with VAPID keys | Demo steps below; `apps/web/e2e/offline-pwa.spec.ts`, `push.spec.ts`, `voice.spec.ts` |
 
 ---
 
@@ -563,6 +563,7 @@ Results are only ever copied from real runs. A _TBD_ is better than an estimate.
 
 | Date | Change |
 |---|---|
+| 23 Dec 2026 | Voice Ask: the mic asks the question it hears (Indian English) and reads the answer aloud, where the browser supports it |
 | 23 Dec 2026 | Wicket push: `GET /api/push/public-key`, `POST`/`DELETE /api/push/subscribe`, a leader job that sends every subscriber a one-line wicket notification, and "Notify me of wickets" in the header menu. Optional: on when `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` are set |
 | 23 Dec 2026 | Installable app (web manifest, icons) with an offline scorecard: a Serwist service worker caches the app, and the device keeps the last scorecard (saved at every over end), shown marked "Offline, as of …" in the match page and on `/offline` |
 | 22 Dec 2026 | Two instances: `pnpm test:failover` (same balls on both, crash takeover 8.9–9.0 s, graceful handover 1.0 s, Redis outage covered by the Postgres lock and polling), `docker compose --profile prod-like` with nginx, leader lock 10 → 8 s |

@@ -3,11 +3,12 @@
 // ball-by-ball data. A refusal looks like any other answer: calm, no warning icon.
 import { TEXT_LIMITS } from '@krikbuzz/shared';
 import Link from 'next/link';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api } from '@/lib/api';
 import { useForcedState } from '@/lib/forced-state';
 import { signOut, type Session } from '@/lib/session';
 import { useCountdown } from '@/lib/use-countdown';
+import { browserVoice, type Voice } from '@/lib/voice';
 import type { MatchStore } from '@/stores/match-store';
 import { Icon } from '../ui/Icon';
 
@@ -19,26 +20,52 @@ interface Answer {
   overs: string | null;
 }
 
-function useSpeech(onText: (text: string) => void) {
-  const [supported, setSupported] = useState(false);
+/**
+ * Voice Ask (FEATURES F18): the mic is shown only where the browser can listen; what it hears is
+ * asked straight away, and that question's answer is read aloud where the browser can speak.
+ */
+function useVoice(onQuestion: (text: string) => void) {
+  const [voice, setVoice] = useState<Voice | null>(null);
   const [listening, setListening] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const stop = useRef<(() => void) | null>(null);
+  const latest = useRef(onQuestion);
+  latest.current = onQuestion;
+
   useEffect(() => {
-    setSupported(Boolean(window.SpeechRecognition ?? window.webkitSpeechRecognition));
+    const v = browserVoice();
+    setVoice(v);
+    return () => {
+      stop.current?.();
+      v.stopSpeaking();
+    };
   }, []);
-  const listen = () => {
-    const Recogniser = window.SpeechRecognition ?? window.webkitSpeechRecognition;
-    if (!Recogniser) return;
-    const r = new Recogniser();
-    r.lang = 'en-IN';
-    r.interimResults = false;
-    r.maxAlternatives = 1;
-    r.onresult = (e) => onText(e.results[0][0].transcript);
-    r.onend = () => setListening(false);
-    r.onerror = () => setListening(false);
+
+  const toggle = () => {
+    if (!voice) return;
+    if (listening) {
+      stop.current?.();
+      return;
+    }
+    setProblem(null);
     setListening(true);
-    r.start();
+    stop.current = voice.listen({
+      onText: (text) => latest.current(text),
+      onError: setProblem,
+      onEnd: () => {
+        stop.current = null;
+        setListening(false);
+      },
+    });
   };
-  return { supported, listening, listen };
+
+  return {
+    supported: voice?.canListen ?? false,
+    listening,
+    problem,
+    toggle,
+    speak: (text: string) => voice?.speak(text),
+  };
 }
 
 export function AskPanel({
@@ -56,9 +83,12 @@ export function AskPanel({
   const [problem, setProblem] = useState<string | null>(null);
   const [retryAt, setRetryAt] = useState<number | null>(null);
   const wait = useCountdown(retryAt);
-  const speech = useSpeech((t) => setQuestion(t));
+  const speech = useVoice((text) => {
+    setQuestion(text);
+    void ask(text, true);
+  });
 
-  const ask = async (q: string) => {
+  const ask = async (q: string, spoken = false) => {
     const text = q.trim();
     if (!session || !text || thinking || wait > 0) return;
     setThinking(true);
@@ -75,6 +105,7 @@ export function AskPanel({
         ...a.slice(0, 9),
       ]);
       setQuestion('');
+      if (spoken) speech.speak(r.data.answer);
     } else if (r.code === 'RATE_LIMITED') {
       setRetryAt(Date.now() + (r.retryAfter ?? 10) * 1000);
     } else if (r.status === 401) {
@@ -83,6 +114,7 @@ export function AskPanel({
       setProblem(r.message);
     } else {
       setProblem("Couldn't answer right now.");
+      if (spoken) speech.speak("Couldn't answer right now.");
     }
   };
 
@@ -130,14 +162,16 @@ export function AskPanel({
           {speech.supported ? (
             <button
               type="button"
-              aria-label="Ask by voice"
-              title="Ask by voice"
-              onClick={speech.listen}
+              aria-label={speech.listening ? 'Stop listening' : 'Ask by voice'}
+              title={speech.listening ? 'Stop listening' : 'Ask by voice'}
+              aria-pressed={speech.listening}
+              onClick={speech.toggle}
+              disabled={!session || thinking || wait > 0}
               className={`grid size-12 place-items-center rounded-control border ${
                 speech.listening
                   ? 'border-accent text-ink'
                   : 'border-hairline text-muted hover:text-ink'
-              }`}
+              } disabled:opacity-40`}
             >
               <Icon name="mic" />
             </button>
@@ -151,7 +185,11 @@ export function AskPanel({
           </button>
         </div>
         <p id="ask-status" className="type-small text-muted" aria-live="polite">
-          {speech.listening ? 'Listening…' : wait > 0 ? `Slow down, try again in ${wait} s` : null}
+          {speech.listening
+            ? 'Listening…'
+            : wait > 0
+              ? `Slow down, try again in ${wait} s`
+              : speech.problem}
         </p>
       </form>
 
