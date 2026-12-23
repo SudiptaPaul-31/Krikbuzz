@@ -2,3 +2,4 @@
 export * from './state.js';
 export * from './apply-ball.js';
 export * from './scorecard.js';
+export * from './notation.js';

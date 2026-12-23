@@ -18,6 +18,9 @@ import { composeApi } from './compose.js';
 import { ConfigError, loadConfig } from './config/env.js';
 import { createDatabase, createLeaderClient } from './db/client.js';
 import { createLeaderElector } from './jobs/leader.js';
+import { createWicketPush } from './jobs/wicket-push.js';
+import { createPushRepo } from './modules/push/repo.js';
+import webpush from 'web-push';
 import { warmPasswords } from './modules/auth/passwords.js';
 import { createLogger } from './observability/logger.js';
 import { createRedis, waitForRedis } from './redis/client.js';
@@ -153,6 +156,27 @@ async function main(): Promise<void> {
     logger,
   });
 
+  // Wicket push (API §4.10): optional, on when both VAPID keys are set. The leader sends after the
+  // wicket is committed and published, in the background.
+  const vapid =
+    env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY
+      ? {
+          subject: env.VAPID_SUBJECT ?? 'mailto:admin@krikbuzz.invalid',
+          publicKey: env.VAPID_PUBLIC_KEY,
+          privateKey: env.VAPID_PRIVATE_KEY,
+        }
+      : null;
+  const wicketPush = vapid
+    ? createWicketPush({
+        repo: createPushRepo(database.db),
+        send: (sub, payload, opts) =>
+          webpush.sendNotification(sub, payload, { ...opts, vapidDetails: vapid }),
+        logger,
+        url: `/match/${DEFAULT_MATCH_ID}`,
+      })
+    : null;
+  logger.info({ enabled: vapid !== null }, 'wicket push');
+
   // The simulator (ARCHITECTURE §3.3, §8): every instance runs an elector; only the leader bowls.
   const matchId = DEFAULT_MATCH_ID;
   const simRepo = createSimRepo(database.db);
@@ -179,7 +203,10 @@ async function main(): Promise<void> {
       const messages = ballMessages(matchId, roster, r, Date.now());
       for (const msg of messages) bus.publish(matchId, msg);
       stateRef.publish?.();
-      if (messages[0]?.type === 'ball') commentator.enqueue(messages[0]);
+      if (messages[0]?.type === 'ball') {
+        commentator.enqueue(messages[0]);
+        wicketPush?.enqueue(messages[0]);
+      }
       if (r.scored.length > 0) lbRef.scored?.(r);
       if (r.events.some((e) => e.type === 'innings_end')) {
         summarizer.enqueue(r.ball.gameNo, r.ball.innings as 1 | 2);
@@ -263,6 +290,7 @@ async function main(): Promise<void> {
     version: config.version,
     simulator: { port: control, matchId },
     leader: () => ({ isLeader: elector.isLeader, status: simulator.status }),
+    pushPublicKey: vapid?.publicKey ?? null,
     bus: () => ({ up: bus.up, lastSeq: busLastSeq }),
     sockets: () => hubRef.current?.size ?? 0,
   });
@@ -361,7 +389,7 @@ async function main(): Promise<void> {
         // Let queued commentary finish (each job is bounded by its 3 s timeout) before the bus closes.
         .then(() =>
           Promise.race([
-            Promise.all([commentator.idle(), summarizer.drain()]),
+            Promise.all([commentator.idle(), summarizer.drain(), wicketPush?.idle()]),
             new Promise((r) => setTimeout(r, 4_000)),
           ]),
         )

@@ -1,7 +1,9 @@
 // How a delivery is shown: chip text and tone, words for screen readers, and the dismissal line
 // (DESIGN.md Delivery chip, Feed row). Display only: every fact comes from the ball as the server
 // scored it, so no cricket rule is applied here.
-import type { WicketKind, WireBall } from '@krikbuzz/shared';
+import { howOut, type WireBall } from '@krikbuzz/shared';
+
+export { howOut };
 
 export type ChipTone = 'dot' | 'runs' | 'four' | 'six' | 'wicket' | 'extra';
 
@@ -58,24 +60,7 @@ export function chipFor(ball: WireBall): Chip {
   return { text: String(ball.runsBat), tone: 'runs', label: plural(ball.runsBat, 'run') };
 }
 
-/** Surname for scorebook notation ("c Mehta b Sen"). */
-const surname = (name: string) => name.trim().split(/\s+/).at(-1) ?? name;
-
 /** `Arjun Rao c Mehta b Sen`, or null when the ball took no wicket. */
-/** How a batter got out, scorebook style: `c Mehta b Sen`, `lbw b Sen`, `run out (Mehta)`. */
-export function howOut(kind: WicketKind, bowlerName: string, fielderName: string | null): string {
-  const bowler = surname(bowlerName);
-  const fielder = fielderName ? surname(fielderName) : null;
-  return {
-    bowled: `b ${bowler}`,
-    caught: fielder && fielder !== bowler ? `c ${fielder} b ${bowler}` : `c & b ${bowler}`,
-    lbw: `lbw b ${bowler}`,
-    run_out: fielder ? `run out (${fielder})` : 'run out',
-    stumped: fielder ? `st ${fielder} b ${bowler}` : `st b ${bowler}`,
-    hit_wicket: `hit wicket b ${bowler}`,
-  }[kind];
-}
-
 export function dismissalLine(ball: WireBall): string | null {
   const w = ball.wicket;
   if (!w) return null;

@@ -25,6 +25,9 @@ import type { Gateway } from './ai/llm.js';
 import type { Prompts } from './ai/prompts.js';
 import { createSummaryRepo } from './ai/agents/summary/repo.js';
 import { askRoutes } from './modules/ask/routes.js';
+import { createPushRepo } from './modules/push/repo.js';
+import { pushRoutes } from './modules/push/routes.js';
+import { createPushService } from './modules/push/service.js';
 import { summaryRoutes } from './modules/summary/routes.js';
 import { createSummaryService } from './modules/summary/service.js';
 import { createAskService } from './modules/ask/service.js';
@@ -73,6 +76,8 @@ export interface ApiDeps {
    * route is not mounted (tests that don't need it).
    */
   ask?: { aiDb: Db; gateway: Pick<Gateway, 'complete'>; prompts: Prompts };
+  /** The VAPID public key; without it the push routes answer 404 PUSH_DISABLED (API §4.10). */
+  pushPublicKey?: string | null;
   /** Claude's chat moderator (AGENTS §5.2); without it chat uses the local filter only. */
   moderator?: Moderator;
   /** Publishes chat events on the bus (main.ts); tests without sockets leave it out. */
@@ -162,6 +167,14 @@ export function composeApi(deps: ApiDeps) {
       chatRoutes({ service: chat, auth, limiter }),
       summaryRoutes({
         service: createSummaryService({ repo: createSummaryRepo(deps.db), matches }),
+        limiter,
+      }),
+      pushRoutes({
+        service: createPushService({
+          repo: createPushRepo(deps.db),
+          publicKey: deps.pushPublicKey ?? null,
+        }),
+        auth,
         limiter,
       }),
       ...(deps.ask

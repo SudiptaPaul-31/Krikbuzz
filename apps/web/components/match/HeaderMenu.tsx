@@ -1,9 +1,86 @@
 'use client';
-// The header menu (DESIGN.md Accessibility): for now one setting, "Announce every ball", which
-// makes the live region read out every delivery instead of only wickets, boundaries and over ends.
+// The header menu: "Notify me of wickets" (API §4.10, FEATURES F17) and "Announce every ball"
+// (DESIGN.md Accessibility), which makes the live region read out every delivery instead of only
+// wickets, boundaries and over ends.
+import Link from 'next/link';
 import { useEffect, useId, useRef, useState } from 'react';
 import { setAnnounceEveryBall, useAnnounceEveryBall } from '@/lib/announcer';
+import { disablePush, enablePush, needsHomeScreen, pushState, type PushState } from '@/lib/push';
+import { useSession } from '@/lib/session';
 import { Icon } from '../ui/Icon';
+
+const PUSH_NOTES: Record<PushState, string> = {
+  on: 'A notification for every wicket, even with the app closed.',
+  off: 'A notification for every wicket, even with the app closed.',
+  unsupported: "This browser can't show notifications.",
+  unavailable: "Wicket alerts aren't available right now.",
+  denied: 'Notifications are blocked for this site in your browser settings.',
+};
+
+function WicketAlerts() {
+  const session = useSession();
+  const [state, setState] = useState<PushState | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    void pushState().then((s) => {
+      if (live) setState(s);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  if (state === null) return null;
+  const iphoneHint = state === 'unsupported' && needsHomeScreen();
+  const usable = state === 'on' || state === 'off';
+
+  const toggle = async (on: boolean) => {
+    if (!session) return;
+    setBusy(true);
+    try {
+      setState(await (on ? enablePush(session.token) : disablePush(session.token)));
+    } catch {
+      setState('off');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="border-b border-hairline pb-3">
+      <label
+        className={`flex min-h-11 items-center justify-between gap-3 ${usable && session ? 'cursor-pointer' : ''}`}
+      >
+        <span>Notify me of wickets</span>
+        <input
+          type="checkbox"
+          role="switch"
+          checked={state === 'on'}
+          disabled={!session || !usable || busy}
+          aria-busy={busy}
+          onChange={(e) => void toggle(e.target.checked)}
+          className="size-5 accent-[var(--accent)] disabled:opacity-40"
+        />
+      </label>
+      <p className="type-small text-muted">
+        {!session && usable ? (
+          <>
+            <Link href="/login" className="text-ink underline">
+              Sign in
+            </Link>{' '}
+            to get a notification for every wicket.
+          </>
+        ) : iphoneHint ? (
+          'On iPhone, add Krikbuzz to your Home Screen first (Share, then Add to Home Screen).'
+        ) : (
+          PUSH_NOTES[state]
+        )}
+      </p>
+    </div>
+  );
+}
 
 export function HeaderMenu() {
   const [open, setOpen] = useState(false);
@@ -49,21 +126,24 @@ export function HeaderMenu() {
         <div
           ref={panel}
           id={id}
-          className="absolute top-12 right-0 z-30 w-64 rounded-card border border-hairline bg-surface p-3 shadow-raised"
+          className="absolute top-12 right-0 z-30 flex w-72 flex-col gap-3 rounded-card border border-hairline bg-surface p-3 shadow-raised"
         >
-          <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
-            <span>Announce every ball</span>
-            <input
-              type="checkbox"
-              role="switch"
-              checked={everyBall}
-              onChange={(e) => setAnnounceEveryBall(e.target.checked)}
-              className="size-5 accent-[var(--accent)]"
-            />
-          </label>
-          <p className="type-small text-muted">
-            For screen readers. Off: only wickets, boundaries and over ends.
-          </p>
+          <WicketAlerts />
+          <div>
+            <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
+              <span>Announce every ball</span>
+              <input
+                type="checkbox"
+                role="switch"
+                checked={everyBall}
+                onChange={(e) => setAnnounceEveryBall(e.target.checked)}
+                className="size-5 accent-[var(--accent)]"
+              />
+            </label>
+            <p className="type-small text-muted">
+              For screen readers. Off: only wickets, boundaries and over ends.
+            </p>
+          </div>
         </div>
       ) : null}
     </div>

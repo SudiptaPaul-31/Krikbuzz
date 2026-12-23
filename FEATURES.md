@@ -915,6 +915,8 @@ The demo script step in README works on a phone in airplane mode.
 4. **Service worker:** `push` event → `showNotification(title, { body, tag: 'wicket', data: { url } })`; `notificationclick` → focus or open the match.
 5. **Web:** "Notify me of wickets" toggle in the header menu: request permission → `PushManager.subscribe({ userVisibleOnly: true, applicationServerKey })` → POST; off → `unsubscribe()` + DELETE. iPhone hint: add to Home Screen first.
 
+As built: the push text has no batter runs (the ball message doesn't carry them): "Arjun Rao c Mehta b Sen · 141/4 (16.3 ov)". Permission is read from the Permissions API first (`lib/push.ts`), and the menu asks the server for the key up front so it can say when push isn't configured.
+
 ### Tests
 Subscribe/unsubscribe contract tests; job with a fake web-push: one send per subscription, 410 deletes
 the row, failure doesn't throw into the simulator.
