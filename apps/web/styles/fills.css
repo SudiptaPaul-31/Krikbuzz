@@ -65,7 +65,7 @@
   color: var(--on-accent);
 }
 
-/* Feed: a boundary or a wicket tints its whole row, with a solid bar on the left edge. */
+/* Feed: a boundary or a wicket tints its whole row; its chip carries the solid colour. */
 li[data-outcome='four'],
 li[data-outcome='six'],
 li[data-outcome='wicket'] {
@@ -73,7 +73,6 @@ li[data-outcome='wicket'] {
   margin-inline: -16px;
   padding-inline: 16px;
   background: color-mix(in srgb, var(--row-tone) 14%, transparent);
-  box-shadow: inset 4px 0 0 var(--row-tone);
 }
 li[data-outcome='six'] {
   --row-tone: var(--six);

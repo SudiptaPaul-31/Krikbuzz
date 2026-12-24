@@ -117,7 +117,7 @@ morning match is light and an evening match dark. The choice is kept on the devi
 
 - The score card is the batting team's colour with white text, and changes when the innings does.
 - The open tab is a filled accent pill.
-- A 4, 6 or wicket tints its whole feed row (14%) with a 4px solid bar on the left.
+- A 4, 6 or wicket tints its whole feed row (14%); the solid colour stays on its chip. No edge bars.
 - Each prediction range is its own tile (accent, four, six); the pick fills solid.
 
 **Rules**

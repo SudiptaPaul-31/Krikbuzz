@@ -583,6 +583,7 @@ Results are only ever copied from real runs. A _TBD_ is better than an estimate.
 
 | Date | Change |
 |---|---|
+| 24 Dec 2026 | Review pass: page CSP now lets sockets open only back to this site (was any `wss:` host), with a test that a strange Host header can't reach the policy; feed 4/6/W rows drop their left edge bar |
 | 24 Dec 2026 | Connection pill text at full strength in every state (Reconnecting failed contrast on the blue score card); the reconnect browser test now runs an accessibility check mid-outage |
 | 24 Dec 2026 | Predict choices redrawn as one joined low-to-high scale (no coloured edge stripes or separate tiles); colour only on the pick |
 | 24 Dec 2026 | Emoji picker in the chat composer: 24 emoji suited to cricket chat, inserted at the cursor; emoji allowed only in fans' chat |
