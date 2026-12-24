@@ -434,9 +434,16 @@ Results above are from `pnpm eval:ai -- --offline` (AI off, free).
 
 **Lighthouse (mobile)**
 
-| Accessibility | Performance |
-|---|---|
-| _TBD_ (target 100) | _TBD_ (target 90+) |
+Live site, 24 Dec 2026, `pnpm lighthouse` from a MacBook (Apple silicon) in India against Railway
+Singapore; mobile emulation (slow 4G, 4× CPU), 3 runs per page, median:
+
+| Page | Performance | Accessibility | Best practices | LCP |
+|---|---|---|---|---|
+| `/match/demo` | 99 | 100 | 100 | 2.17 s |
+| `/` (landing) | 100 | 100 | 100 | 0.83 s |
+| `/login` | 100 | 100 | 100 | 0.94 s |
+
+Targets: Performance ≥ 90, Accessibility 100, LCP ≤ 2.5 s.
 
 ---
 
@@ -574,6 +581,7 @@ Results are only ever copied from real runs. A _TBD_ is better than an estimate.
 
 | Date | Change |
 |---|---|
+| 24 Dec 2026 | Lighthouse on the live site after the polish pass: match page 99, landing 100, sign-in 100, Accessibility 100 on all three, match page LCP 2.17 s |
 | 24 Dec 2026 | Signed out, Predict shows the three ranges disabled with the points rule and Ask shows example questions, each with Sign in and Create an account; new browser test |
 | 24 Dec 2026 | Motion: score digits roll, leaderboard rows slide to their new rank with rolling rank and points, tab changes fade in, tabs and send buttons press; forced-ball browser tests run one at a time in one project (they shared the match's single forced ball), and the wicket and prediction-lock tests no longer depend on old feed rows or an over that never starts |
 | 24 Dec 2026 | Big moments: a large W, 4 or 6 tile pops up beside the batters on the score card for 1.2 s when a wicket, four or six arrives live, still under reduced motion; browser tests for the wicket and a reduced-motion six |
