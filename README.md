@@ -614,6 +614,7 @@ Results are only ever copied from real runs. A _TBD_ is better than an estimate.
 
 | Date | Change |
 |---|---|
+| 24 Dec 2026 | Umpire's signal: on a live wide or no-ball an umpire rises over the over track giving the signal (both arms out for a wide, one for a no-ball) for 2.4 s, skipped under reduced motion |
 | 24 Dec 2026 | Wicket walk: on a live wicket the out batter, crying, walks once along the over track; out for a duck, a duck in batting kit waddles it instead (3.2 s, skipped under reduced motion) |
 | 24 Dec 2026 | Boundary rain: on a live four or six, small 4 or 6 tiles in the match's colours fall once across the screen (about 2 s, skipped under reduced motion) |
 | 24 Dec 2026 | Judging-day polish: one-tap guest accounts (`POST /api/auth/guest`) from the signed-out Predict, Chat and Ask tabs and the sign-in page; a link preview card (Open Graph image) for the site; commentary templates grow to 60+ lines and no line repeats within an over |

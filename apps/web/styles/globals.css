@@ -229,6 +229,42 @@
 /* Wicket walk: the figure crosses the over track once, from just off its left end to just
    off its right (100cqw is the track's width), fading in and out at the ends. Its legs swing,
    it bobs (the batter trudges, the duck waddles) and its tears fall, only while it walks. */
+/* Umpire's signal: rises into view, raises the arm(s), holds, then sinks away. */
+@keyframes krik-umpire {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.9);
+  }
+  12%,
+  86% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(6px) scale(0.96);
+  }
+}
+@keyframes krik-arm-r {
+  from,
+  14% {
+    transform: rotate(78deg);
+  }
+  32%,
+  to {
+    transform: rotate(0deg);
+  }
+}
+@keyframes krik-arm-l {
+  from,
+  14% {
+    transform: rotate(-78deg);
+  }
+  32%,
+  to {
+    transform: rotate(0deg);
+  }
+}
 @keyframes krik-walk {
   from {
     opacity: 0;
@@ -342,6 +378,19 @@
   animation-timing-function: cubic-bezier(0.3, 0.1, 0.7, 1);
   animation-fill-mode: both;
 }
+@utility animate-umpire {
+  animation: krik-umpire 2.4s ease-out both;
+}
+.umpire-arm-r,
+.umpire-arm-l {
+  transform-box: view-box;
+}
+.umpire-arm-r {
+  animation: krik-arm-r 2.4s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+.umpire-arm-l {
+  animation: krik-arm-l 2.4s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
 @utility animate-walk {
   animation-name: krik-walk;
   animation-timing-function: linear;
@@ -398,6 +447,7 @@
   .animate-moment-pop,
   .animate-rain,
   .animate-walk,
+  .animate-umpire,
   .walk-lane *,
   .animate-breath,
   .animate-spin-slow {

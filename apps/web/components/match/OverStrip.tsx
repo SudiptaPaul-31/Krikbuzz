@@ -3,6 +3,8 @@
 import type { BallMessage } from '@krikbuzz/shared';
 import { chipFor } from '@/lib/delivery';
 import { DeliveryChip } from './DeliveryChip';
+import type { UmpireSignal as Signal } from '@/lib/umpire-signal';
+import { UmpireSignal } from './UmpireSignal';
 import { WicketWalk } from './WicketWalk';
 
 const PIP = { four: 'bg-four', six: 'bg-six', wicket: 'bg-wicket' } as const;
@@ -11,17 +13,21 @@ export function OverStrip({
   over,
   recent,
   walk = null,
+  umpire = null,
 }: {
   over: BallMessage[];
   recent: BallMessage[];
   /** The wicket walk on top of the pips (DESIGN.md Motion), while it plays. */
   walk?: { seq: number; duck: boolean } | null;
+  /** The umpire's wide or no-ball signal over the pips (DESIGN.md Motion), while it shows. */
+  umpire?: { seq: number; signal: Signal } | null;
 }) {
   const legal = over.filter((b) => b.isLegal);
   const overNo = over[0] ? over[0].over + 1 : null;
   return (
     <div className="flex flex-col gap-2">
       <div className="relative">
+        <UmpireSignal shown={umpire} />
         <WicketWalk walk={walk} />
         <div
           className="flex gap-1"
