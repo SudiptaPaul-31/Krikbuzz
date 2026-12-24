@@ -1,4 +1,5 @@
 // A direct view of the feed's connection state (DESIGN.md Connection pill, ARCHITECTURE §7.6).
+// Every state uses ink text: muted on the pill's tint drops below 4.5:1 on the blue team card.
 import type { ConnectionStatus } from '@/lib/ws-client';
 
 interface ConnectionPillProps {
@@ -27,13 +28,13 @@ export function ConnectionPill({ status, caughtUp, overs }: ConnectionPillProps)
     );
   } else if (status === 'offline') {
     body = (
-      <span className={`${PILL} border border-hairline text-muted`}>
+      <span className={`${PILL} border border-hairline text-ink`}>
         Offline{overs ? ` · ${overs} ov` : ''}
       </span>
     );
   } else {
     body = (
-      <span className={`${PILL} bg-surface-2 text-muted`}>
+      <span className={`${PILL} bg-surface-2 text-ink`}>
         <span
           aria-hidden="true"
           className="size-3 rounded-full border-2 border-faint border-t-transparent animate-spin-slow"
