@@ -636,7 +636,7 @@ Components subscribe to narrow selectors so a new ball re-renders the header and
 - DESIGN.md tokens become CSS variables in `styles/tokens.css` under `:root[data-theme="night"]` / `[data-theme="day"]`, mapped into Tailwind's theme. Components never contain hex values. One derived token, `on-outcome`, holds the text colour on four, six and wicket fills (on-accent at night, white by day, as DESIGN.md's chip table says).
 - Wire types (`WireBall`, `MatchState`, every WebSocket message) live in `packages/shared/src/wire.ts`, so the server and browser read one definition.
 - Archivo variable font via `next/font/local`; `tabular-nums` on `body`.
-- Icons only from the 8 Phosphor icons in DESIGN.md, wrapped in `ui/Icon.tsx` so nothing else can be imported (lint rule).
+- Icons only from the Phosphor icons in DESIGN.md's Icons table, wrapped in `ui/Icon.tsx` so nothing else can be imported (lint rule).
 - Motion through CSS transitions keyed on cricket events, all disabled under `prefers-reduced-motion`.
 - `lib/announcer.ts` owns the single `aria-live="polite"` region.
 

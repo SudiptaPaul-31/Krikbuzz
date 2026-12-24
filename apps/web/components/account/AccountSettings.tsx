@@ -11,6 +11,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { QrCode } from '@/components/account/QrCode';
 import { PasswordField } from '@/components/auth/PasswordField';
+import { Icon, type IconName } from '@/components/ui/Icon';
 import { api, type ApiError } from '@/lib/api';
 import { setSession, signOut, useSession, type Session } from '@/lib/session';
 
@@ -85,13 +86,24 @@ function Field(props: {
   );
 }
 
-function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+function Section({
+  id,
+  title,
+  icon,
+  children,
+}: {
+  id: string;
+  title: string;
+  icon: IconName;
+  children: ReactNode;
+}) {
   return (
     <section
       aria-labelledby={id}
       className="flex flex-col gap-3 border-t border-hairline pt-5 first:border-t-0 first:pt-0"
     >
-      <h2 id={id} className="type-title">
+      <h2 id={id} className="type-title flex items-center gap-2">
+        <Icon name={icon} className="text-muted" />
         {title}
       </h2>
       {children}
@@ -140,7 +152,7 @@ function NameForm({ session }: { session: Session }) {
   };
 
   return (
-    <Section id="account-name" title="Display name">
+    <Section id="account-name" title="Display name" icon="user">
       <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-3" noValidate>
         <Field
           id="name"
@@ -188,7 +200,7 @@ function PasswordForm({ session }: { session: Session }) {
   };
 
   return (
-    <Section id="account-password" title="Password">
+    <Section id="account-password" title="Password" icon="password">
       <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-3" noValidate>
         <PasswordField
           id="current-password"
@@ -308,7 +320,7 @@ function TwoFactor({
   if (state.step === 'codes') {
     const text = state.recoveryCodes.join('\n');
     return (
-      <Section id="account-two-step" title="Two-step sign-in">
+      <Section id="account-two-step" title="Two-step sign-in" icon="twoStep">
         <p>Two-step sign-in is on. Save these recovery codes somewhere safe.</p>
         <p className="type-small text-muted">
           Each one signs you in once if you lose your phone. They won&rsquo;t be shown again.
@@ -324,7 +336,7 @@ function TwoFactor({
         <div className="flex flex-wrap gap-3">
           <button
             type="button"
-            className={secondary}
+            className={`${secondary} inline-flex items-center gap-2`}
             onClick={() =>
               void navigator.clipboard?.writeText(text).then(
                 () => setCopied(true),
@@ -332,13 +344,15 @@ function TwoFactor({
               )
             }
           >
+            <Icon name={copied ? 'check' : 'copy'} />
             {copied ? 'Copied' : 'Copy codes'}
           </button>
           <a
-            className={`${secondary} inline-flex items-center`}
+            className={`${secondary} inline-flex items-center gap-2`}
             href={`data:text/plain;charset=utf-8,${encodeURIComponent(`Krikbuzz Live recovery codes for ${session.user.email}\n\n${text}\n`)}`}
             download="krikbuzz-recovery-codes.txt"
           >
+            <Icon name="download" />
             Download
           </a>
         </div>
@@ -358,7 +372,7 @@ function TwoFactor({
 
   if (state.step === 'scan') {
     return (
-      <Section id="account-two-step" title="Two-step sign-in">
+      <Section id="account-two-step" title="Two-step sign-in" icon="twoStep">
         <ol className="flex list-decimal flex-col gap-3 pl-5">
           <li>
             Scan this with an authenticator app (Google Authenticator, Microsoft Authenticator,
@@ -392,7 +406,7 @@ function TwoFactor({
   }
 
   return (
-    <Section id="account-two-step" title="Two-step sign-in">
+    <Section id="account-two-step" title="Two-step sign-in" icon="twoStep">
       {on ? (
         <>
           <p>
@@ -474,7 +488,7 @@ function SignOutEverywhere({ session }: { session: Session }) {
   };
 
   return (
-    <Section id="account-everywhere" title="Sign out everywhere">
+    <Section id="account-everywhere" title="Sign out everywhere" icon="signOut">
       <p className="type-small text-muted">
         Use this if you signed in on a device you no longer have. Every device is signed out, this
         one included.
@@ -515,7 +529,7 @@ function DeleteAccount({ session, hasPassword }: { session: Session; hasPassword
   };
 
   return (
-    <Section id="account-delete" title="Delete account">
+    <Section id="account-delete" title="Delete account" icon="delete">
       <p className="type-small text-muted">
         Removes your account, predictions and points, and wicket alerts. Your chat messages stay,
         shown as from &ldquo;Deleted fan&rdquo;.
@@ -593,7 +607,7 @@ export function AccountSettings() {
           />
         </>
       ) : security?.google ? (
-        <Section id="account-google" title="Sign-in">
+        <Section id="account-google" title="Sign-in" icon="account">
           <p className="type-small text-muted">
             You sign in with Google, so there&rsquo;s no password here. Google&rsquo;s own security
             settings, two-step verification included, protect this account.

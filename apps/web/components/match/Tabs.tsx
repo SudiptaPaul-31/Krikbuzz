@@ -1,7 +1,9 @@
 'use client';
-// The tab bar (DESIGN.md Tabs): five equal tabs, label style, 44px, accent underline on the active
-// one, arrow keys move between them (WAI-ARIA tabs pattern). Only Chat carries a badge.
+// The tab bar (DESIGN.md Tabs): five equal tabs, an icon above each label, the active one filled
+// with the accent (styles/fills.css), arrow keys move between them (WAI-ARIA tabs pattern). Only Chat carries a
+// badge.
 import { useRef, type KeyboardEvent } from 'react';
+import { Icon } from '../ui/Icon';
 
 export const TABS = ['live', 'scorecard', 'predict', 'chat', 'ask'] as const;
 export type TabId = (typeof TABS)[number];
@@ -59,19 +61,22 @@ export function Tabs({ active, onChange, tabs = TABS, unreadChat = 0 }: TabsProp
               aria-controls={panelId(t)}
               tabIndex={selected ? 0 : -1}
               onClick={() => onChange(t)}
-              className={`type-small flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 border-b-2 px-1 font-medium ${
+              className={`type-small flex h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 border-b-2 px-1 font-medium transition-transform active:scale-[0.97] ${
                 selected ? 'border-accent text-ink' : 'border-transparent text-muted hover:text-ink'
               }`}
             >
-              {LABELS[t]}
-              {t === 'chat' && unreadChat > 0 && !selected ? (
-                <span
-                  className="rounded-full bg-surface-2 px-1.5 py-0.5 text-ink"
-                  aria-label={`, ${unreadChat} unread`}
-                >
-                  {unreadChat > 99 ? '99+' : unreadChat}
-                </span>
-              ) : null}
+              <span className="relative">
+                <Icon name={t} />
+                {t === 'chat' && unreadChat > 0 && !selected ? (
+                  <span
+                    className="absolute -top-1.5 left-3.5 rounded-full bg-accent px-1.5 text-[11px] leading-4 font-semibold text-on-accent"
+                    aria-label={`, ${unreadChat} unread`}
+                  >
+                    {unreadChat > 99 ? '99+' : unreadChat}
+                  </span>
+                ) : null}
+              </span>
+              <span className="truncate">{LABELS[t]}</span>
             </button>
           );
         })}

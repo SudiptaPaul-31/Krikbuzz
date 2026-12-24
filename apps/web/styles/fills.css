@@ -48,9 +48,10 @@
   padding: 6px 8px;
 }
 [data-tabbar] [role='tab'] {
-  height: 36px;
+  /* Icon above label: a rounded tile rather than a pill. */
+  height: 52px;
   border: 0;
-  border-radius: 9999px;
+  border-radius: 14px;
   transition:
     background-color 160ms var(--ease-krik-out),
     color 160ms var(--ease-krik-out),

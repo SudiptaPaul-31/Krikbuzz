@@ -1,5 +1,16 @@
 // The three ways to play along. Predictions lead with the one product preview; chat and Ask are
-// text rows beside it (unslop: one main item, varied widths, one visual where it helps).
+// text rows beside it (unslop: one main item, varied widths, one visual where it helps). Each title
+// carries its match tab's icon, inline and in the accent colour, never in a tinted box.
+import { Icon, type IconName } from '../ui/Icon';
+
+function Title({ icon, children }: { icon: IconName; children: string }) {
+  return (
+    <h3 className="type-title flex items-center gap-2">
+      <Icon name={icon} className="text-accent" />
+      {children}
+    </h3>
+  );
+}
 const ROWS = [
   { range: '0–5', label: 'Quiet' },
   { range: '6–10', label: 'Steady', picked: true },
@@ -30,7 +41,7 @@ export function Features() {
             ))}
           </div>
           <div className="flex flex-col gap-1">
-            <h3 className="type-title">Call the next over</h3>
+            <Title icon="predict">Call the next over</Title>
             <p className="max-w-[52ch] text-muted">
               Pick how many runs the next over brings. An exact call scores 10, a near one 3, and
               the leaderboard updates the moment the over ends.
@@ -40,14 +51,14 @@ export function Features() {
 
         <div className="flex flex-col rounded-sheet border border-hairline bg-surface px-5 sm:px-6">
           <article className="flex flex-col gap-1 border-b border-hairline py-5 sm:py-6">
-            <h3 className="type-title">Talk it through</h3>
+            <Title icon="chat">Talk it through</Title>
             <p className="text-muted">
               Match chat with every other fan watching, kept friendly by moderation that knows
               &ldquo;filthy cover drive&rdquo; is a compliment.
             </p>
           </article>
           <article className="flex flex-col gap-1 py-5 sm:py-6">
-            <h3 className="type-title">Ask the scorebook</h3>
+            <Title icon="ask">Ask the scorebook</Title>
             <p className="text-muted">
               Ask about the score, a batter or the last over, by typing or by voice. Answers come
               from this match&apos;s ball-by-ball record, never from guesswork.

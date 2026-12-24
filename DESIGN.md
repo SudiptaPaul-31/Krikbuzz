@@ -194,15 +194,17 @@ Depth comes from **tone**, not shadow. Three levels:
 
 ## Icons
 
-Icons are rare here. Words do the work wherever a label fits; an icon appears only where a word
-won't fit or a symbol is universal.
+Icons help people scan: each one sits beside its word (a tab label, a heading, a menu item) so
+the page reads faster at a glance. The word always stays; an icon never replaces a label except
+on the few icon-only buttons below. Decided 24 Dec 2026, replacing the earlier eight-icon rule.
 
 - **One set:** [Phosphor Icons](https://phosphoricons.com) (MIT), **Regular** weight only, imported per icon from `@phosphor-icons/react` (no full-pack import). Never mix in another set, emoji or hand-drawn SVGs.
-- **One size:** 20px in a 44px hit area. 16px only inside chips and the status pill.
-- **One colour:** `currentColor`, so icons inherit ink or muted from their text. The only exception is the send icon, which takes on-accent when its button is filled.
+- **One size:** 20px in a 44px hit area. 16px only inside chips, the status pill and the password Show/Hide toggle.
+- **Colour:** `currentColor` by default. Beside headings and menu items icons are `muted`; the landing page's feature titles use `accent`; tab icons follow their label. The send icon takes on-accent when its button is filled.
 - **No icon backgrounds:** no circles, tinted squares or badges behind icons.
 
-**The whole set (8 icons). Adding a ninth needs a reason:**
+**The whole set.** Every icon lives in `components/ui/Icon.tsx`; ESLint blocks Phosphor imports
+anywhere else. A new one goes in this table and that file together, with a reason.
 
 | Icon | Phosphor name | Where |
 |---|---|---|
@@ -214,10 +216,30 @@ won't fit or a symbol is universal.
 | Menu | `List` | Header menu (theme, announce every ball, sign out) |
 | Back | `CaretLeft` | Sub-pages (admin, login) |
 | Close | `X` | Sheets and toasts |
+| Live | `Broadcast` | Live tab |
+| Scorecard | `Table` | Scorecard tab |
+| Predict | `Target` | Predict tab; landing "Call the next over" |
+| Chat | `ChatsCircle` | Chat tab (unread count sits on the icon); landing "Talk it through" |
+| Ask | `Question` | Ask tab; landing "Ask the scorebook" |
+| Theme | `Palette` | Header menu |
+| Announce | `SpeakerHigh` | Header menu "Announce every ball" |
+| Account | `UserCircle` | Header menu "Account settings"; account "Sign-in" section |
+| Sign out | `SignOut` | Header menu; account "Sign out everywhere" |
+| Name | `User` | Account "Display name" |
+| Password | `Key` | Account "Password" |
+| Two-step | `ShieldCheck` | Account "Two-step sign-in" |
+| Delete | `Trash` | Account "Delete account" |
+| Play / Pause | `Play` / `Pause` | Admin "Run" heading, Resume and Pause buttons |
+| Speed | `Gauge` | Admin "Speed" |
+| New game | `ArrowsClockwise` | Admin "New game" |
+| Users | `Users` | Admin "Users" |
+| Show / Hide | `Eye` / `EyeSlash` | Password fields |
+| Copy / Download | `Copy` / `DownloadSimple` | Recovery codes |
 
 **Rules**
 
-- No icons in the tab bar, next to headings, in buttons that already have a label (except Check and Retry above), or in empty states.
+- Icons only where the table says. Not on primary calls to action ("Sign in", "Create account", "Watch live", "Lock in"), and not in empty states.
+- The tab bar shows the icon above the label in a 52px rounded tile; the active tile fills with the accent and its icon and label turn on-accent.
 - Cricket events use **text chips**, never icons: no bat, ball, stump or trophy pictograms.
 - AI features get no icon at all. No sparkles, wands, robots or brains.
 - Icon-only buttons always carry an `aria-label` ("Send message", "Ask by voice") and a visible tooltip on pointer devices.
@@ -311,7 +333,7 @@ Full radius, label style, 24px tall.
 
 ### Tabs
 
-Five equal tabs under the header, small text, in a 48px bar. Active tab: a filled accent pill, 36px tall, on-accent text. Inactive: muted. Arrow keys move between tabs, `aria-selected` set. Chat shows an unread count in a small surface-2 pill; nothing else gets a badge.
+Five equal tabs under the header, each an icon above a small label. Active tab: a filled accent tile, 52px tall with 14px corners, on-accent icon and text. Inactive: muted. Arrow keys move between tabs, `aria-selected` set. Chat shows its unread count in a small accent pill on the corner of its icon; nothing else gets a badge.
 
 ### Predict card
 

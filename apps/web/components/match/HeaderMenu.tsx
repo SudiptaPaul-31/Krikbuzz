@@ -55,7 +55,10 @@ function WicketAlerts() {
       <label
         className={`flex min-h-11 items-center justify-between gap-3 ${usable && session ? 'cursor-pointer' : ''}`}
       >
-        <span>Notify me of wickets</span>
+        <span className="flex items-center gap-2">
+          <Icon name={state === 'on' ? 'bell' : 'bellOff'} className="text-muted" />
+          Notify me of wickets
+        </span>
         <input
           type="checkbox"
           role="switch"
@@ -94,7 +97,10 @@ function ThemeSetting() {
   const choice = useThemeChoice();
   return (
     <div className="flex flex-col gap-2 border-b border-hairline pb-3">
-      <span>Theme</span>
+      <span className="flex items-center gap-2">
+        <Icon name="theme" className="text-muted" />
+        Theme
+      </span>
       <Segmented
         label="Theme"
         value={choice}
@@ -163,7 +169,10 @@ export function HeaderMenu() {
           <WicketAlerts />
           <div>
             <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
-              <span>Announce every ball</span>
+              <span className="flex items-center gap-2">
+                <Icon name="announce" className="text-muted" />
+                Announce every ball
+              </span>
               <input
                 type="checkbox"
                 role="switch"
@@ -179,7 +188,8 @@ export function HeaderMenu() {
           {session ? (
             <div className="flex flex-col border-t border-hairline pt-3">
               <p className="type-small text-muted">Signed in as {session.user.name}</p>
-              <Link href="/account" className="flex min-h-11 items-center text-ink underline">
+              <Link href="/account" className="flex min-h-11 items-center gap-2 text-ink underline">
+                <Icon name="account" className="text-muted" />
                 Account settings
               </Link>
               <button
@@ -189,8 +199,9 @@ export function HeaderMenu() {
                   setOpen(false);
                   button.current?.focus();
                 }}
-                className="flex min-h-11 items-center text-left text-ink underline"
+                className="flex min-h-11 items-center gap-2 text-left text-ink underline"
               >
+                <Icon name="signOut" className="text-muted" />
                 Sign out
               </button>
             </div>

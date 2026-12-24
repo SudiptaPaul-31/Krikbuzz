@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { api } from '@/lib/api';
 import { signOut, useSession } from '@/lib/session';
 import { UserList } from './UserList';
+import { Icon } from '../ui/Icon';
 
 interface Simulator {
   status: string;
@@ -23,9 +24,9 @@ type Action =
   | { action: 'force'; runs: number };
 
 const primary =
-  'type-title h-12 rounded-control bg-accent px-5 font-semibold text-on-accent hover:brightness-95 active:scale-[0.98] disabled:bg-surface-2 disabled:text-muted';
+  'type-title inline-flex h-12 items-center justify-center gap-2 rounded-control bg-accent px-5 font-semibold text-on-accent hover:brightness-95 active:scale-[0.98] disabled:bg-surface-2 disabled:text-muted';
 const secondary =
-  'type-title h-12 rounded-control border border-hairline px-5 text-ink hover:bg-surface-2 active:scale-[0.98] disabled:text-muted';
+  'type-title inline-flex h-12 items-center justify-center gap-2 rounded-control border border-hairline px-5 text-ink hover:bg-surface-2 active:scale-[0.98] disabled:text-muted';
 
 export function SimulatorControls() {
   const session = useSession();
@@ -67,7 +68,8 @@ export function SimulatorControls() {
   return (
     <div className="flex flex-col gap-6">
       <section className="flex flex-col gap-3" aria-labelledby="sim-run">
-        <h2 id="sim-run" className="type-title">
+        <h2 id="sim-run" className="type-title flex items-center gap-2">
+          <Icon name="play" className="text-muted" />
           Run
         </h2>
         <div className="grid grid-cols-2 gap-2">
@@ -76,6 +78,7 @@ export function SimulatorControls() {
             disabled={busy}
             onClick={() => void send({ action: 'resume' }, 'Resume')}
           >
+            <Icon name="play" />
             Resume
           </button>
           <button
@@ -83,6 +86,7 @@ export function SimulatorControls() {
             disabled={busy}
             onClick={() => void send({ action: 'pause' }, 'Pause')}
           >
+            <Icon name="pause" />
             Pause
           </button>
           <button
@@ -103,7 +107,8 @@ export function SimulatorControls() {
       </section>
 
       <section className="flex flex-col gap-3" aria-labelledby="sim-speed">
-        <h2 id="sim-speed" className="type-title">
+        <h2 id="sim-speed" className="type-title flex items-center gap-2">
+          <Icon name="speed" className="text-muted" />
           Speed
         </h2>
         <label htmlFor="interval" className="type-small text-ink">
@@ -154,7 +159,8 @@ export function SimulatorControls() {
       </section>
 
       <section className="flex flex-col gap-3" aria-labelledby="sim-reset">
-        <h2 id="sim-reset" className="type-title">
+        <h2 id="sim-reset" className="type-title flex items-center gap-2">
+          <Icon name="newGame" className="text-muted" />
           New game
         </h2>
         <p className="type-small text-muted">

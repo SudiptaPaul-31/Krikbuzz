@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { api } from '@/lib/api';
 import { signOut, type Session } from '@/lib/session';
+import { Icon } from '../ui/Icon';
 
 interface AdminUser {
   id: string;
@@ -78,7 +79,8 @@ export function UserList({ session }: { session: Session }) {
 
   return (
     <section className="flex flex-col gap-3" aria-labelledby="admin-users">
-      <h2 id="admin-users" className="type-title">
+      <h2 id="admin-users" className="type-title flex items-center gap-2">
+        <Icon name="users" className="text-muted" />
         Users
       </h2>
       <form role="search" onSubmit={submit} className="flex gap-2">

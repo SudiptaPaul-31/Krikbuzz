@@ -89,7 +89,7 @@ export function ScoreHeader({
     <header
       data-team-card
       data-team={state?.battingTeam.id}
-      className={`relative flex flex-col gap-3 border-b border-hairline px-4 pt-3 pb-4 sm:px-6`}
+      className={`relative z-20 flex flex-col gap-3 border-b border-hairline px-4 pt-3 pb-4 sm:px-6`}
     >
       <div className="flex items-center justify-between gap-2">
         <span className="type-label text-muted">

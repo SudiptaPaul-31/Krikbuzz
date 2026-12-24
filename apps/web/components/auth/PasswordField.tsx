@@ -5,6 +5,7 @@
 import { useEffect, useId, useState, type KeyboardEvent } from 'react';
 import { breachCount } from '@/lib/breach-check';
 import { passwordStrength, STRENGTH_LABELS, type Strength } from '@/lib/password-strength';
+import { Icon } from '../ui/Icon';
 
 const inputClass =
   'h-12 w-full rounded-control border border-hairline bg-surface-2 px-3 text-ink focus:border-accent focus:outline-none';
@@ -70,8 +71,9 @@ export function PasswordField(props: {
           onClick={() => setShow((s) => !s)}
           aria-controls={props.id}
           aria-pressed={show}
-          className="type-small h-11 px-1 text-muted hover:text-ink hover:underline"
+          className="type-small flex h-11 items-center gap-1.5 px-1 text-muted hover:text-ink hover:underline"
         >
+          <Icon name={show ? 'hide' : 'show'} size={16} />
           {show ? 'Hide' : 'Show'}
         </button>
       </div>
