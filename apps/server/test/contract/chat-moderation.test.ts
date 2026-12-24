@@ -114,7 +114,10 @@ describe.skipIf(!hasTestDatabase)(`chat moderation (${SKIP_REASON})`, () => {
   it("abuse the local filter misses → 422 with Claude's category, stored blocked, never published", async () => {
     const before = published.length;
     claude.then(verdict(false, 'abuse'));
-    const res = await post(await fan(), 'you bowl like my grandmother, go home and never come back');
+    const res = await post(
+      await fan(),
+      'you bowl like my grandmother, go home and never come back',
+    );
     expect(res.status).toBe(422);
     expect(res.body).toEqual(
       errorEnvelope('MESSAGE_BLOCKED', res.body.error.message, { category: 'abuse' }),
