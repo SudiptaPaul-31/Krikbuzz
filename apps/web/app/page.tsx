@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { MatchList, type MatchSummary } from '@/components/match/MatchList';
 import { Features } from '@/components/home/Features';
 import { HeroActions, HomeAccount, HomeNav } from '@/components/home/HomeNav';
@@ -72,7 +73,12 @@ export default async function HomePage({
       </main>
       <footer className="type-small flex flex-col gap-2 border-t border-hairline py-6 text-muted">
         <HomeAccount />
-        <p>Krikbuzz Live · a simulated match, played around the clock</p>
+        <p>
+          Krikbuzz Live · a simulated match, played around the clock ·{' '}
+          <Link href="/privacy" className="underline">
+            Privacy
+          </Link>
+        </p>
       </footer>
     </div>
   );

@@ -899,7 +899,7 @@ the Google routes answer 404.
 
 ### 18.1 Setup (once, in Google Cloud)
 
-1. Google Cloud console → APIs & Services → OAuth consent screen: external, app name "Krikbuzz Live", scopes `openid`, `email`, `profile` (non-sensitive, so no review). Publish it so any Google account can sign in, not only test users.
+1. Google Cloud console → Google Auth Platform: external, app name "Krikbuzz Live", scopes `openid`, `email`, `profile` (non-sensitive, so no review). Branding needs the home page (`https://krikbuzz.up.railway.app/`), the privacy policy (`/privacy`, which lists everything the app stores) and the authorised domain `krikbuzz.up.railway.app`; then publish it so any Google account can sign in, not only test users.
 2. Credentials → Create OAuth client ID → Web application. Authorised redirect URIs: `https://krikbuzz.up.railway.app/api/auth/google/callback`, and `http://localhost:3000/api/auth/google/callback` for local work. The redirect URI is always `PUBLIC_ORIGIN` + `/api/auth/google/callback`.
 3. Put the client ID and secret in the host's variables (Railway) as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. The secret never goes in git, the web bundle or chat.
 

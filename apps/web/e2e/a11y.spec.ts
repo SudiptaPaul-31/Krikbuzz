@@ -12,6 +12,7 @@ for (const path of [
   '/?state=error',
   '/login',
   '/signup',
+  '/privacy',
   '/admin',
   '/account',
 ]) {

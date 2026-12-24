@@ -223,6 +223,11 @@ export function AuthForm({ mode }: { mode: Mode }) {
             {mode === 'signup' ? 'Sign in' : 'Create an account'}
           </Link>
         </p>
+        <p className="type-small text-muted">
+          <Link href="/privacy" className="underline">
+            How we use your data
+          </Link>
+        </p>
       </form>
     </div>
   );
