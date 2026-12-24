@@ -10,7 +10,9 @@ export type RateLimitScope =
   | 'ask'
   | 'predictions'
   | 'simulate'
-  | 'get:ip';
+  | 'get:ip'
+  | 'google:ip'
+  | 'pwrange:ip';
 
 export const keys = {
   /** ZSET sliding window, e.g. `rl:login:ip:203.0.113.9`. */

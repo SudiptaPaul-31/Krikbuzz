@@ -457,6 +457,7 @@ Run at the end of each day against the **live URL**. A failed gate is fixed befo
   - **DESIGN.md changes in the same commit:** its Colors section (dark, near-black canvas), its Motion section, and the don'ts that rule out gradients and celebratory effects get rewritten to match what the owner picks. Accessibility stays: text contrast AA, axe 0, reduced motion honoured, Lighthouse still passing.
 - **Done when:** each item fixed or consciously dropped, axe still 0, Lighthouse still passing.
 - **Lighthouse (24 Dec, live site, mobile, median of 3):** match page Performance 99, LCP 2.17 s; landing 100, LCP 0.83 s; sign-in 100; Accessibility and Best practices 100 on all three. Still open: the two Gate Check test accounts on the live leaderboard (owner's admin login).
+- **Sign-in security (24 Dec, owner's request, in place of a hosted auth service):** optional Sign in with Google (OAuth code flow + PKCE, our own tokens, no automatic linking by email), two-step sign-in with an authenticator app and 8 recovery codes, a breached-password warning (Pwned Passwords k-anonymity), and a strength bar, Show/Hide and Caps Lock note. AUTHENTICATION §4.4, §18, §19; API 1.2; migration 0004. Google needs the owner's OAuth client in Railway to switch on.
 - **Commit:** `fix(web): polish the match centre`
 
 ---

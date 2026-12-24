@@ -35,10 +35,24 @@ export const users = pgTable(
   {
     id: uuid('id').primaryKey(),
     email: citext('email').notNull(),
-    passwordHash: text('password_hash').notNull(),
+    /** Null for accounts that only sign in with Google (AUTHENTICATION.md §18). */
+    passwordHash: text('password_hash'),
+    /** Google's stable account id (`sub`); null for password accounts. */
+    googleSub: text('google_sub'),
     name: text('name').notNull(),
     role: text('role').notNull().default('fan'),
     tokenVersion: integer('token_version').notNull().default(0),
+    /** Two-step sign-in (AUTHENTICATION.md §19): secrets are AES-GCM sealed, never plain. */
+    totpSecret: text('totp_secret'),
+    totpPendingSecret: text('totp_pending_secret'),
+    totpEnabledAt: timestamp('totp_enabled_at', { withTimezone: true }),
+    /** The 30 s step of the last accepted code: a code is never accepted twice. */
+    totpLastStep: bigint('totp_last_step', { mode: 'number' }),
+    /** SHA-256 of each unused recovery code. */
+    totpRecoveryHashes: text('totp_recovery_hashes')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -53,7 +67,16 @@ export const users = pgTable(
     check('users_role_check', sql`${t.role} IN ('fan', 'admin')`),
     check(
       'users_password_hash_check',
-      sql`${t.passwordHash} LIKE '$2%' AND char_length(${t.passwordHash}) = 60`,
+      sql`${t.passwordHash} IS NULL OR (${t.passwordHash} LIKE '$2%' AND char_length(${t.passwordHash}) = 60)`,
+    ),
+    unique('users_google_sub_key').on(t.googleSub),
+    check(
+      'users_credential_check',
+      sql`${t.passwordHash} IS NOT NULL OR ${t.googleSub} IS NOT NULL`,
+    ),
+    check(
+      'users_totp_check',
+      sql`(${t.totpEnabledAt} IS NULL) = (${t.totpSecret} IS NULL) AND (${t.totpSecret} IS NULL OR ${t.passwordHash} IS NOT NULL)`,
     ),
   ],
 );

@@ -18,6 +18,10 @@ import { createAuthRepo } from './modules/auth/repo.js';
 import { authRoutes } from './modules/auth/routes.js';
 import { createAuthService } from './modules/auth/service.js';
 import { createTokens } from './modules/auth/tokens.js';
+import type { GoogleOAuth } from './modules/auth/google.js';
+import type { PasswordRange } from './modules/auth/password-range.js';
+import { createSecretBox } from './modules/auth/secret-box.js';
+import { createSignedCookies } from './modules/auth/signed-cookie.js';
 import { createChatRepo } from './modules/chat/repo.js';
 import { chatRoutes } from './modules/chat/routes.js';
 import { createAnswerCache } from './ai/agents/ask/cache.js';
@@ -57,6 +61,12 @@ export interface ApiDeps {
   jwt: { secret: string; previousSecret?: string | undefined; ttlSeconds: number };
   adminEmails: ReadonlySet<string>;
   signupPerMinute: number;
+  /** Sign in with Google (AUTHENTICATION.md §18); absent → hidden, routes 404. */
+  google?: { oauth: GoogleOAuth; secureCookies: boolean } | undefined;
+  /** Breached-password range lookups (AUTHENTICATION.md §4.4); absent → 503, warning skipped. */
+  passwordRange?: PasswordRange | undefined;
+  /** Clock for two-step codes (tests). */
+  now?: (() => number) | undefined;
   /** Shown as `match.ballIntervalMs` (the configured tick; admin speed changes aren't stored). */
   ballIntervalMs?: number;
   /** For /api/health/details. */
@@ -106,6 +116,8 @@ export function composeApi(deps: ApiDeps) {
     logger: deps.logger,
     onUserDeleted: (userId) =>
       leaderboard.forgetUser(deps.simulator?.matchId ?? DEFAULT_MATCH_ID, userId),
+    secretBox: createSecretBox(deps.jwt.secret, deps.jwt.previousSecret),
+    now: deps.now,
   });
 
   const matches = createMatchesService({
@@ -163,6 +175,11 @@ export function composeApi(deps: ApiDeps) {
         auth,
         limiter,
         signupPerMinute: deps.signupPerMinute,
+        google: deps.google && {
+          ...deps.google,
+          cookies: createSignedCookies(deps.jwt.secret, 'google-oauth'),
+        },
+        passwordRange: deps.passwordRange,
       }),
       adminUsersRoutes({ service: authService, auth }),
       matchesRoutes({ service: matches, limiter }),

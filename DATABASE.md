@@ -112,7 +112,7 @@ The same bucket logic exists in `packages/shared/src/predictions/buckets.ts`; a 
 CREATE TABLE users (
   id            uuid        PRIMARY KEY,
   email         citext      NOT NULL,
-  password_hash text        NOT NULL,
+  password_hash text,                       -- null: signs in with Google only (migration 0004)
   name          text        NOT NULL,
   role          text        NOT NULL DEFAULT 'fan',
   token_version integer     NOT NULL DEFAULT 0,
@@ -123,8 +123,21 @@ CREATE TABLE users (
   CONSTRAINT users_email_check      CHECK (email ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' AND char_length(email) <= 254),
   CONSTRAINT users_name_check       CHECK (char_length(btrim(name)) BETWEEN 1 AND 50),
   CONSTRAINT users_role_check       CHECK (role IN ('fan', 'admin')),
-  CONSTRAINT users_password_hash_check CHECK (password_hash LIKE '$2%' AND char_length(password_hash) = 60)
+  CONSTRAINT users_password_hash_check CHECK (password_hash IS NULL OR (password_hash LIKE '$2%' AND char_length(password_hash) = 60))
 );
+-- Added by migration 0004 (Sign in with Google and two-step sign-in, AUTHENTICATION §18–§19):
+ALTER TABLE users
+  ADD COLUMN google_sub           text,               -- Google's stable subject id
+  ADD COLUMN totp_secret          text,               -- AES-256-GCM sealed, never plain
+  ADD COLUMN totp_pending_secret  text,               -- sealed; set at setup, cleared on enable
+  ADD COLUMN totp_enabled_at      timestamptz,
+  ADD COLUMN totp_last_step       bigint,             -- newest accepted 30 s step (replay guard)
+  ADD COLUMN totp_recovery_hashes text[] NOT NULL DEFAULT '{}',  -- SHA-256 of unused codes
+  ADD CONSTRAINT users_google_sub_key UNIQUE (google_sub),
+  ADD CONSTRAINT users_credential_check CHECK (password_hash IS NOT NULL OR google_sub IS NOT NULL),
+  ADD CONSTRAINT users_totp_check CHECK (
+    (totp_secret IS NULL) = (totp_enabled_at IS NULL)
+    AND (totp_secret IS NULL OR password_hash IS NOT NULL));
 CREATE TRIGGER users_touch BEFORE UPDATE ON users FOR EACH ROW EXECUTE FUNCTION touch_updated_at();
 
 CREATE TABLE push_subscriptions (

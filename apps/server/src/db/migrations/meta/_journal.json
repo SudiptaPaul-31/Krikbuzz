@@ -29,6 +29,13 @@
       "when": 1798045693764,
       "tag": "0003_retention_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798094530893,
+      "tag": "0004_google_two_factor",
+      "breakpoints": true
     }
   ]
 }

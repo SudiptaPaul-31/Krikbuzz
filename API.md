@@ -381,10 +381,15 @@ Rate limit: 10 / min / IP.
 
 **200** `{ "token": "…", "user": { …User } }`
 
+Optional (1.2): `"code"`, a 6-digit authenticator code or an `xxxx-xxxx` recovery code, needed only
+when the account has two-step sign-in on. The password is checked first.
+
 | Status | Code | When |
 |---|---|---|
 | 400 | `VALIDATION_FAILED` | Missing fields |
 | 401 | `INVALID_CREDENTIALS` | Unknown email **or** wrong password: same message, similar timing |
+| 401 | `TWO_FACTOR_REQUIRED` (1.2) | Password right, two-step sign-in on, no `code`: send the same body with `code` |
+| 401 | `INVALID_TWO_FACTOR_CODE` (1.2) | Wrong, expired or already-used code |
 | 429 | `RATE_LIMITED` | |
 
 #### `GET /api/auth/me`
@@ -407,9 +412,61 @@ Auth: user. **204**. Every token issued to the user so far, including the caller
 
 #### `DELETE /api/auth/me` (1.1)
 
-Auth: user. Rate limit 5 / 15 min / user. Body `{ "password": "…" }`. **204**. Deletes the account,
-its predictions and push subscriptions; chat messages stay with the author shown as "Deleted fan".
-Errors: 400, 401 `INVALID_CREDENTIALS`, 429.
+Auth: user. Rate limit 5 / 15 min / user. Body `{ "password": "…" }`, or for an account without a
+password (Google only, 1.2) `{ "confirmEmail": "<the account's email>" }`. **204**. Deletes the
+account, its predictions and push subscriptions; chat messages stay with the author shown as
+"Deleted fan". Errors: 400 (`details.fields.confirmEmail` when the email doesn't match), 401
+`INVALID_CREDENTIALS`, 429.
+
+#### `GET /api/auth/security` (1.2)
+
+Auth: user. **200**
+`{ "hasPassword": true, "google": false, "twoFactor": { "enabled": true, "recoveryCodesLeft": 7 } }`.
+Never returns secrets.
+
+#### `POST /api/auth/2fa/setup` (1.2)
+
+Auth: user, password accounts. Rate limit 5 / 15 min / user (shared with the routes below). Body
+`{ "password": "…" }`. **200** `{ "secret": "JBSW…", "otpauthUri": "otpauth://totp/…" }`, shown
+once; the secret waits as *pending* until enabled. Errors: 400, 401 `INVALID_CREDENTIALS`, 403
+(already on, or no password), 429.
+
+#### `POST /api/auth/2fa/enable` (1.2)
+
+Auth: user. Body `{ "code": "123456" }` from the authenticator app. **200**
+`{ "recoveryCodes": ["k7mz-p3qa", … 8 codes] }`, shown once. Errors: 400 (no pending setup), 401
+`INVALID_TWO_FACTOR_CODE`, 403 (already on), 429.
+
+#### `POST /api/auth/2fa/disable` (1.2)
+
+Auth: user. Body `{ "password": "…", "code": "123456" }` (a recovery code also works). **204**.
+Errors: 400, 401 `INVALID_CREDENTIALS` or `INVALID_TWO_FACTOR_CODE`, 429.
+
+#### `GET /api/auth/providers` (1.2)
+
+Public. **200** `{ "google": true }` when Sign in with Google is set up.
+
+#### `GET /api/auth/google/start?next=<path>` (1.2)
+
+Public, 20 / min / IP for the Google routes. **302** to Google with `state` and a PKCE S256
+challenge, setting the signed, HttpOnly `kb_google_state` cookie (10 min). `next` must be a
+same-site path. **404** `NOT_FOUND` when Google isn't set up.
+
+#### `GET /api/auth/google/callback` (1.2)
+
+Google's redirect back. **302** to `/auth/google` with a signed, HttpOnly, 2-minute
+`kb_google_ticket` cookie, or to `/login?error=google_cancelled|google_failed|google_unverified|google_email_taken&next=…`.
+
+#### `POST /api/auth/google/session` (1.2)
+
+Public; reads and clears the ticket cookie. **200** `{ "token": "…", "user": { …User }, "next": "/match/demo" }`.
+**401** `UNAUTHORIZED` without a valid ticket.
+
+#### `GET /api/passwords/range/:prefix` (1.2)
+
+Public, 60 / min / IP. `prefix` is 5 hex characters of a password's SHA-1. **200** `text/plain`
+lines `SUFFIX:COUNT` from Pwned Passwords (padded), `Cache-Control: private, max-age=86400`.
+**503** `SERVICE_UNAVAILABLE` when the service can't be reached or the check is turned off.
 
 ### 4.3 Matches and balls
 
@@ -938,6 +995,8 @@ Frames over 1 KB close the connection with 1009.
 | 400 | `VALIDATION_FAILED` | Body, query or path failed validation. `details.fields` maps field → message |
 | 401 | `UNAUTHORIZED` | Missing, invalid or expired token, or the user no longer exists |
 | 401 | `INVALID_CREDENTIALS` | Login failed |
+| 401 | `TWO_FACTOR_REQUIRED` | Login needs a two-step code (1.2) |
+| 401 | `INVALID_TWO_FACTOR_CODE` | Wrong or reused two-step code (1.2) |
 | 403 | `FORBIDDEN` | Authenticated but lacking the role |
 | 404 | `NOT_FOUND` | Unknown route |
 | 404 | `MATCH_NOT_FOUND` | Unknown match id |
@@ -1070,4 +1129,5 @@ nightly, against the live URL.
 | Version | Change |
 |---|---|
 | 1.1 | Account management (`PATCH`/`DELETE /auth/me`, `/auth/password`, `/auth/logout-all`), admin user list and delete, token claims `ver`/`iss`/`aud`, per-account login limit. Additive only |
+| 1.2 | Sign in with Google (`/auth/providers`, `/auth/google/*`), two-step sign-in (`/auth/security`, `/auth/2fa/*`, optional login `code`, two error codes), `confirmEmail` on account deletion, `/passwords/range/:prefix`. Additive only: accounts without two-step sign-in log in as before |
 | 1.0 | Initial contract: PRD §6 routes plus `/auth/me`, `/health/details`, `/push/public-key`, `DELETE /push/subscribe`, `/openapi.json`; optional `nextSince`, `truncatedBefore`, `nextBefore`, `me`; WebSocket `atSeq`, `prediction_result`, `pong` |

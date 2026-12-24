@@ -30,6 +30,8 @@ corrected.
 15. [Testing](#15-testing)
 16. [Build order and checklists](#16-build-order-and-checklists)
 17. [Known limits and future work](#17-known-limits-and-future-work)
+18. [Sign in with Google](#18-sign-in-with-google)
+19. [Two-step sign-in](#19-two-step-sign-in)
 
 ---
 
@@ -57,6 +59,10 @@ corrected.
 | D7 | No role changes through the API | Closes the mass-assignment and admin-takeover paths entirely | `PATCH /admin/users/:id {role}`: one bug away from privilege escalation |
 | D8 | Token stored in `localStorage` in the browser | Survives reloads and tabs; matches the bearer contract | `httpOnly` cookie: safer against XSS theft but breaks the contract and needs CSRF defence; the XSS risk is handled by CSP and text-only rendering (§12.5) |
 | D9 | No password reset by email (for now) | There is no email provider in the stack and the build week is short | Email reset links: listed as future work (§17) |
+| D10 | Our own Google sign-in (OAuth code flow + PKCE), not a hosted auth service such as Clerk | The graded `signup`/`login` routes must keep returning our `{token, user}`, and roles, revocation, deletion and the WebSocket all run on our tokens; a hosted service would be a second identity system beside them, put fans' emails with a third party, and cost a dependency for features we can build in a day | Clerk/Auth0: rewires every protected route and the WS handshake, 3 days before the deadline |
+| D11 | A Google account is never linked to an existing password account with the same email | Without email verification, someone could pre-register a victim's email with a password and later share the account the victim signs into with Google (account pre-hijacking) | Auto-link on matching email |
+| D12 | Two-step sign-in with authenticator codes (TOTP) and 8 recovery codes, for any password account | Free, offline, no SMS or email provider; recommended on the account page for admins | SMS codes: cost money and are weaker (SIM swap) |
+| D13 | Breached passwords are a warning, not a block | Graders' scripts may sign up with simple passwords; the 8–128 rule is the contract | Rejecting breached passwords |
 
 ### 1.3 Contract additions in this guide (API 1.1, all optional to graders)
 
@@ -64,6 +70,13 @@ corrected.
 `DELETE /api/auth/me`, `GET /api/admin/users`, `DELETE /api/admin/users/:id`, and the `ver`,
 `iss`, `aud` token claims. They are additive: no existing field, route or status changes. They are
 built in PLAN task 5.7, after the graded core, and are the first thing cut if time runs short.
+
+API 1.2 adds, also optional: Sign in with Google (`GET /api/auth/providers`,
+`GET /api/auth/google/start`, `GET /api/auth/google/callback`, `POST /api/auth/google/session`),
+two-step sign-in (`GET /api/auth/security`, `POST /api/auth/2fa/setup|enable|disable`, an optional
+`code` on login and the `TWO_FACTOR_REQUIRED` / `INVALID_TWO_FACTOR_CODE` errors), and
+`GET /api/passwords/range/:prefix`. `DELETE /api/auth/me` also takes `confirmEmail` for accounts
+without a password. An account without two-step sign-in logs in exactly as before.
 
 ---
 
@@ -83,7 +96,11 @@ built in PLAN task 5.7, after the graded core, and are the first thing cut if ti
 | T10 | Password leaks from the database | Backups | bcrypt hashes only; `password_hash` never selected outside the auth repo; never returned | §4 |
 | T11 | Secret leakage | Repo, bundle | gitleaks in CI; `JWT_SECRET` only in the host secret store; bundle grep in CI | §14 |
 | T12 | Denial of service through bcrypt | Login, signup | Rate limits before hashing; bcrypt runs off the event loop | §4.3, §10 |
-| T13 | Admin account takeover | Admin email | Admin list is config; admins can't change roles or delete admins through the API | §9 |
+| T13 | Admin account takeover | Admin email | Admin list is config; admins can't change roles or delete admins through the API; two-step sign-in recommended for admins | §9, §19 |
+| T14 | Stolen or reused password | Login | Two-step sign-in (optional); breach warning when a new password is chosen | §4.4, §19 |
+| T15 | Login CSRF or code interception in the Google redirect | `/auth/google/*` | `state` bound to a signed HttpOnly cookie; PKCE S256; one-use, 2-minute hand-over cookie | §18 |
+| T16 | Account pre-hijacking through Google | Google sign-in | No automatic linking by email (D11) | §18.3 |
+| T17 | Authenticator secrets leaking from a database dump | Backups | Secrets sealed with AES-256-GCM under a key derived from `JWT_SECRET`; recovery codes stored as SHA-256 | §19.3 |
 
 ---
 
@@ -180,6 +197,22 @@ export const needsRehash = (hash: string) => bcrypt.getRounds(hash) < COST;
 - Cost 12 is ≈ 200–300 ms per hash on a small instance. Measure on the real host on Day 1; keep cost ≥ 12 and the login p95 under 500 ms.
 - On login, if `needsRehash(hash)` is true (cost raised later), store a new hash after the successful compare.
 - `password_hash` is selected only by `authRepo.findCredentialsByEmail` and `findCredentialsById`. Every other query selects explicit public columns.
+- `password_hash` is null for accounts that only sign in with Google (§18). Such an account can't log in with a password, change one or turn on two-step sign-in; `verifyPassword` against null still runs the dummy compare, so timing doesn't reveal it.
+
+### 4.4 Breached-password warning
+
+New passwords (sign-up and change password) are checked against the free Pwned Passwords range
+API with k-anonymity:
+
+1. The browser hashes the password with SHA-1 and sends only the first 5 hex characters to `GET /api/passwords/range/:prefix`.
+2. The server relays the range from `api.pwnedpasswords.com` with `Add-Padding: true` (so the response size says nothing), 3 s timeout, cached 6 h in memory, and 60 lookups a minute per address.
+3. The browser looks for its own suffix. A match shows "This password has appeared in N known data breaches" under the field.
+
+Neither the server nor the service sees the password or its full hash. It is a warning only (D13).
+If the service is down the route answers 503 and the form says nothing. `PASSWORD_BREACH_CHECK=false`
+turns the relay off. Alongside it, new-password fields show a strength bar (length, character
+variety, common passwords, runs like `abcd`), Show/Hide, and a Caps Lock note; none of these change
+what the server accepts.
 
 ---
 
@@ -851,5 +884,104 @@ describe it, no secret or credential appears in logs, and README is updated (AGE
 | Token in `localStorage` | Bearer contract | Move the web app to an `httpOnly`, `SameSite=Lax` cookie with CSRF tokens, keeping bearer for API clients |
 | WS token in the query string | API contract | Short-lived (60 s) single-use WS ticket from `POST /api/auth/ws-ticket` |
 | Logout doesn't revoke the single token | Stateless design | Per-token denylist in Redis until `exp`, if ever needed |
-| No breached-password check | Could fail graders' weak test passwords | k-anonymity check against a breached-password service, as a warning first |
-| No 2FA | Two roles, one admin | TOTP for admins first |
+| Breached passwords are only a warning | Graders' weak test passwords must still work (D13) | Block breached passwords for new accounts after the hackathon |
+| Two-step sign-in is optional, also for admins | The admin browser tests sign in with a password alone | Require it for admins (`ADMIN_REQUIRE_2FA`), with the e2e admin enrolled |
+| A Google account and a password account with one email stay separate | Linking safely needs a signed-in link step (D11) | "Connect Google" on the account page, while signed in with the password |
+| No passkeys | Time | WebAuthn passkeys as a second factor, then as a password replacement |
+
+---
+
+## 18. Sign in with Google
+
+Optional: on when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set (both or neither, checked
+at boot). Without them `GET /api/auth/providers` says `{"google": false}`, the button is hidden and
+the Google routes answer 404.
+
+### 18.1 Setup (once, in Google Cloud)
+
+1. Google Cloud console → APIs & Services → OAuth consent screen: external, app name "Krikbuzz Live", scopes `openid`, `email`, `profile` (non-sensitive, so no review). Publish it so any Google account can sign in, not only test users.
+2. Credentials → Create OAuth client ID → Web application. Authorised redirect URIs: `https://krikbuzz.up.railway.app/api/auth/google/callback`, and `http://localhost:3000/api/auth/google/callback` for local work. The redirect URI is always `PUBLIC_ORIGIN` + `/api/auth/google/callback`.
+3. Put the client ID and secret in the host's variables (Railway) as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. The secret never goes in git, the web bundle or chat.
+
+### 18.2 Flow (authorization code + PKCE + state)
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant S as Server
+  participant G as Google
+  B->>S: GET /api/auth/google/start?next=/match/demo
+  S-->>B: 302 to Google + Set-Cookie kb_google_state (signed {state, verifier, next}, 10 min)
+  B->>G: consent
+  G-->>B: 302 /api/auth/google/callback?code&state
+  B->>S: callback + kb_google_state cookie
+  S->>G: POST token endpoint (code, client secret, PKCE verifier)
+  G-->>S: id_token
+  S-->>B: 302 /auth/google + Set-Cookie kb_google_ticket (signed {userId, next}, 2 min)
+  B->>S: POST /api/auth/google/session (ticket cookie)
+  S-->>B: {token, user, next}; ticket cleared
+```
+
+- Both cookies are `HttpOnly; SameSite=Lax; Path=/api/auth/google`, `Secure` when `PUBLIC_ORIGIN` is https, and HMAC-signed with `JWT_SECRET` (separate purpose strings), so any instance can read them. They hold no secret beyond the PKCE verifier, which is useless without Google's code.
+- The callback refuses a missing or wrong `state` (login CSRF), and clears the state cookie whatever happens.
+- The ID token comes straight from Google's token endpoint over TLS, so its claims are checked without fetching signing keys (OpenID Connect Core §3.1.3.7): issuer `accounts.google.com`, audience = our client ID, not expired, a subject, and `email_verified: true`.
+- The hand-over cookie is swapped for a normal bearer token, so everything after sign-in (roles, `ver`, WebSocket, deletion) is unchanged. The token never appears in a URL.
+- `next` is kept to same-site paths (`/match/demo` yes; `//host`, `/\host`, `https://…` become `/`).
+- Failures go back to `/login?error=google_cancelled|google_failed|google_unverified|google_email_taken`, which the form explains.
+- 20 Google requests a minute per address.
+
+### 18.3 Accounts
+
+- Found by Google's stable `sub` (`users.google_sub`, unique), never by email.
+- A new `sub` creates a fan with no password: email lower-cased from Google, name from Google (control characters removed, 50 characters), else the email's local part. An email in `ADMIN_EMAILS` becomes admin, as with sign-up.
+- If a password account already has that email, nothing is created or linked (D11): the fan is told to sign in with their password.
+
+### 18.4 Accounts without a password
+
+- `GET /api/auth/security` reports `hasPassword: false, google: true`.
+- The account page hides the password and two-step forms (Google's own settings protect the account) and asks the fan to type their email to delete the account (`DELETE /api/auth/me` with `confirmEmail`).
+- Password login, `POST /auth/password` and two-step setup answer 401 or 403.
+
+---
+
+## 19. Two-step sign-in
+
+Optional, for any account with a password; the account page recommends it to admins.
+
+### 19.1 Turning it on
+
+1. `POST /api/auth/2fa/setup {password}` (per-user sensitive limit): a new 160-bit secret, stored sealed as *pending*, returned once with an `otpauth://` URI. The account page shows it as a QR code and as text.
+2. `POST /api/auth/2fa/enable {code}`: the first code from the app proves the secret was saved. The pending secret becomes active, the code's step is recorded, and 8 recovery codes are returned once.
+3. `POST /api/auth/2fa/disable {password, code}` turns it off (a recovery code works as the code).
+
+### 19.2 Codes
+
+RFC 6238 with the defaults every authenticator app uses: HMAC-SHA1, 30 s, 6 digits, one step of
+clock drift either way, written with `node:crypto` only (tested against the RFC vectors). Each
+accepted code's step is stored (`totp_last_step`) and a code from that step or earlier is refused,
+so a code seen over someone's shoulder can't be replayed; the update is conditional, so two
+requests with one code can't both win.
+
+### 19.3 Storage
+
+- `totp_secret` and `totp_pending_secret` are AES-256-GCM sealed (`v1.<iv>.<ciphertext+tag>`) with a key derived by HKDF-SHA256 from `JWT_SECRET`; `JWT_SECRET_PREVIOUS` still opens them during a rotation (§14). Re-seal by turning two-step sign-in off and on after a rotation completes.
+- Recovery codes are stored as SHA-256 hashes in `totp_recovery_hashes`; each is removed atomically when used.
+- A CHECK keeps `totp_secret` and `totp_enabled_at` together, and only on accounts with a password.
+- Secrets and recovery codes are redacted from logs; logs record `auth_2fa_enabled`, `auth_2fa_disabled`, `auth_second_factor_failed` and `auth_recovery_code_used` with the user id only.
+
+### 19.4 Recovery codes
+
+8 codes like `k7mz-p3qa` from an alphabet without look-alikes (no 0/o, 1/l/i), about 41 bits each,
+shown once with Copy and Download. Case, dashes and spaces don't matter. The account page shows how
+many are left. Losing the phone and every code means an admin has to remove the secret in the
+database (documented in DEBUGGING.md).
+
+### 19.5 Login
+
+`POST /api/auth/login` checks the password first; a wrong password is still the uniform
+`INVALID_CREDENTIALS`. With two-step sign-in on and no `code`, the answer is 401
+`TWO_FACTOR_REQUIRED`, and the form asks for the code (or a recovery code) and sends email,
+password and code again. A wrong or reused code is 401 `INVALID_TWO_FACTOR_CODE`. Code guesses
+count against the same login limits (10 a minute per address, 20 per 15 minutes per account), so
+guessing a 6-digit code is impractical. Accounts without two-step sign-in log in exactly as before.
+

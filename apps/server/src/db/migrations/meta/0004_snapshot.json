@@ -1,0 +1,1498 @@
+{
+  "id": "98190669-db5e-40dc-8c41-ca0593d17eab",
+  "prevId": "b2ca0a81-3a61-4810-9482-a59169b072f2",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.balls": {
+      "name": "balls",
+      "schema": "",
+      "columns": {
+        "match_id": {
+          "name": "match_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "seq": {
+          "name": "seq",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "game_no": {
+          "name": "game_no",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "innings": {
+          "name": "innings",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "over": {
+          "name": "over",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "legal_in_over": {
+          "name": "legal_in_over",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "delivery_in_over": {
+          "name": "delivery_in_over",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "batting_team_id": {
+          "name": "batting_team_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "striker_id": {
+          "name": "striker_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "non_striker_id": {
+          "name": "non_striker_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bowler_id": {
+          "name": "bowler_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "runs_bat": {
+          "name": "runs_bat",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "extra_type": {
+          "name": "extra_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'none'"
+        },
+        "extra_runs": {
+          "name": "extra_runs",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "is_legal": {
+          "name": "is_legal",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "total_runs": {
+          "name": "total_runs",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false,
+          "generated": {
+            "as": "runs_bat + extra_runs",
+            "type": "stored"
+          }
+        },
+        "wicket_kind": {
+          "name": "wicket_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "player_out_id": {
+          "name": "player_out_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fielder_id": {
+          "name": "fielder_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "score": {
+          "name": "score",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "commentary": {
+          "name": "commentary",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "commentary_source": {
+          "name": "commentary_source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "balls_over_idx": {
+          "name": "balls_over_idx",
+          "columns": [
+            {
+              "expression": "match_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "game_no",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "innings",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "over",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "balls_wickets_idx": {
+          "name": "balls_wickets_idx",
+          "columns": [
+            {
+              "expression": "match_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "game_no",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "innings",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "seq",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"balls\".\"wicket_kind\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "balls_created_brin": {
+          "name": "balls_created_brin",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "brin",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "balls_match_id_matches_id_fk": {
+          "name": "balls_match_id_matches_id_fk",
+          "tableFrom": "balls",
+          "tableTo": "matches",
+          "columnsFrom": ["match_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "balls_batting_team_id_teams_id_fk": {
+          "name": "balls_batting_team_id_teams_id_fk",
+          "tableFrom": "balls",
+          "tableTo": "teams",
+          "columnsFrom": ["batting_team_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "balls_striker_id_players_id_fk": {
+          "name": "balls_striker_id_players_id_fk",
+          "tableFrom": "balls",
+          "tableTo": "players",
+          "columnsFrom": ["striker_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "balls_non_striker_id_players_id_fk": {
+          "name": "balls_non_striker_id_players_id_fk",
+          "tableFrom": "balls",
+          "tableTo": "players",
+          "columnsFrom": ["non_striker_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "balls_bowler_id_players_id_fk": {
+          "name": "balls_bowler_id_players_id_fk",
+          "tableFrom": "balls",
+          "tableTo": "players",
+          "columnsFrom": ["bowler_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "balls_player_out_id_players_id_fk": {
+          "name": "balls_player_out_id_players_id_fk",
+          "tableFrom": "balls",
+          "tableTo": "players",
+          "columnsFrom": ["player_out_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "balls_fielder_id_players_id_fk": {
+          "name": "balls_fielder_id_players_id_fk",
+          "tableFrom": "balls",
+          "tableTo": "players",
+          "columnsFrom": ["fielder_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "balls_pkey": {
+          "name": "balls_pkey",
+          "columns": ["match_id", "seq"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "balls_seq_check": {
+          "name": "balls_seq_check",
+          "value": "\"balls\".\"seq\" > 0"
+        },
+        "balls_innings_check": {
+          "name": "balls_innings_check",
+          "value": "\"balls\".\"innings\" IN (1, 2)"
+        },
+        "balls_position_check": {
+          "name": "balls_position_check",
+          "value": "\"balls\".\"over\" >= 0 AND \"balls\".\"legal_in_over\" BETWEEN 0 AND 6 AND \"balls\".\"delivery_in_over\" >= 1"
+        },
+        "balls_runs_check": {
+          "name": "balls_runs_check",
+          "value": "\"balls\".\"runs_bat\" BETWEEN 0 AND 7 AND \"balls\".\"extra_runs\" BETWEEN 0 AND 7"
+        },
+        "balls_extra_type_check": {
+          "name": "balls_extra_type_check",
+          "value": "\"balls\".\"extra_type\" IN ('none', 'wide', 'no_ball', 'bye', 'leg_bye')"
+        },
+        "balls_legal_check": {
+          "name": "balls_legal_check",
+          "value": "\"balls\".\"is_legal\" = (\"balls\".\"extra_type\" NOT IN ('wide', 'no_ball'))"
+        },
+        "balls_extra_runs_check": {
+          "name": "balls_extra_runs_check",
+          "value": "(\"balls\".\"extra_type\" = 'none' AND \"balls\".\"extra_runs\" = 0)\n        OR (\"balls\".\"extra_type\" IN ('wide', 'no_ball') AND \"balls\".\"extra_runs\" >= 1)\n        OR (\"balls\".\"extra_type\" IN ('bye', 'leg_bye') AND \"balls\".\"extra_runs\" >= 1 AND \"balls\".\"runs_bat\" = 0)"
+        },
+        "balls_wide_bat_check": {
+          "name": "balls_wide_bat_check",
+          "value": "\"balls\".\"extra_type\" <> 'wide' OR \"balls\".\"runs_bat\" = 0"
+        },
+        "balls_wicket_kind_check": {
+          "name": "balls_wicket_kind_check",
+          "value": "\"balls\".\"wicket_kind\" IN ('bowled', 'caught', 'lbw', 'run_out', 'stumped', 'hit_wicket')"
+        },
+        "balls_wicket_check": {
+          "name": "balls_wicket_check",
+          "value": "(\"balls\".\"wicket_kind\" IS NULL) = (\"balls\".\"player_out_id\" IS NULL)"
+        },
+        "balls_wicket_wide_check": {
+          "name": "balls_wicket_wide_check",
+          "value": "\"balls\".\"extra_type\" <> 'wide' OR \"balls\".\"wicket_kind\" IS NULL OR \"balls\".\"wicket_kind\" IN ('run_out', 'stumped', 'hit_wicket')"
+        },
+        "balls_score_check": {
+          "name": "balls_score_check",
+          "value": "jsonb_typeof(\"balls\".\"score\") = 'object' AND \"balls\".\"score\" ?& ARRAY['runs', 'wickets', 'overs', 'runRate']"
+        },
+        "balls_commentary_check": {
+          "name": "balls_commentary_check",
+          "value": "(\"balls\".\"commentary\" IS NULL) = (\"balls\".\"commentary_source\" IS NULL)\n        AND (\"balls\".\"commentary\" IS NULL OR char_length(\"balls\".\"commentary\") <= 280)\n        AND (\"balls\".\"commentary_source\" IS NULL OR \"balls\".\"commentary_source\" IN ('llm', 'template'))"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.chat_messages": {
+      "name": "chat_messages",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "match_id": {
+          "name": "match_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "author_name": {
+          "name": "author_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "text": {
+          "name": "text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'visible'"
+        },
+        "moderation_category": {
+          "name": "moderation_category",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "moderation_source": {
+          "name": "moderation_source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "chat_messages_feed_idx": {
+          "name": "chat_messages_feed_idx",
+          "columns": [
+            {
+              "expression": "match_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"chat_messages\".\"status\" = 'visible'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "chat_messages_user_idx": {
+          "name": "chat_messages_user_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "chat_messages_match_id_matches_id_fk": {
+          "name": "chat_messages_match_id_matches_id_fk",
+          "tableFrom": "chat_messages",
+          "tableTo": "matches",
+          "columnsFrom": ["match_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "chat_messages_user_id_users_id_fk": {
+          "name": "chat_messages_user_id_users_id_fk",
+          "tableFrom": "chat_messages",
+          "tableTo": "users",
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "chat_messages_text_check": {
+          "name": "chat_messages_text_check",
+          "value": "char_length(\"chat_messages\".\"text\") BETWEEN 1 AND 280"
+        },
+        "chat_messages_status_check": {
+          "name": "chat_messages_status_check",
+          "value": "\"chat_messages\".\"status\" IN ('visible', 'blocked', 'removed')"
+        },
+        "chat_messages_category_check": {
+          "name": "chat_messages_category_check",
+          "value": "\"chat_messages\".\"moderation_category\" IS NULL\n        OR \"chat_messages\".\"moderation_category\" IN ('ok', 'abuse', 'hate', 'sexual', 'threat', 'spam', 'pii', 'link')"
+        },
+        "chat_messages_source_check": {
+          "name": "chat_messages_source_check",
+          "value": "\"chat_messages\".\"moderation_source\" IN ('local', 'llm', 'llm_async')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.innings_summaries": {
+      "name": "innings_summaries",
+      "schema": "",
+      "columns": {
+        "match_id": {
+          "name": "match_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "game_no": {
+          "name": "game_no",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "innings": {
+          "name": "innings",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "summary": {
+          "name": "summary",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "highlights": {
+          "name": "highlights",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "as_of_seq": {
+          "name": "as_of_seq",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "innings_summaries_match_id_matches_id_fk": {
+          "name": "innings_summaries_match_id_matches_id_fk",
+          "tableFrom": "innings_summaries",
+          "tableTo": "matches",
+          "columnsFrom": ["match_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "innings_summaries_pkey": {
+          "name": "innings_summaries_pkey",
+          "columns": ["match_id", "game_no", "innings"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "innings_summaries_innings_check": {
+          "name": "innings_summaries_innings_check",
+          "value": "\"innings_summaries\".\"innings\" IN (1, 2)"
+        },
+        "innings_summaries_summary_check": {
+          "name": "innings_summaries_summary_check",
+          "value": "char_length(\"innings_summaries\".\"summary\") BETWEEN 1 AND 1200"
+        },
+        "innings_summaries_highlights_check": {
+          "name": "innings_summaries_highlights_check",
+          "value": "jsonb_typeof(\"innings_summaries\".\"highlights\") = 'array' AND jsonb_array_length(\"innings_summaries\".\"highlights\") = 3"
+        },
+        "innings_summaries_source_check": {
+          "name": "innings_summaries_source_check",
+          "value": "\"innings_summaries\".\"source\" IN ('llm', 'template')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.match_state": {
+      "name": "match_state",
+      "schema": "",
+      "columns": {
+        "match_id": {
+          "name": "match_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "game_no": {
+          "name": "game_no",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "innings": {
+          "name": "innings",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "batting_team_id": {
+          "name": "batting_team_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bowling_team_id": {
+          "name": "bowling_team_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "runs": {
+          "name": "runs",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "wickets": {
+          "name": "wickets",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "legal_balls": {
+          "name": "legal_balls",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "last_ball_over": {
+          "name": "last_ball_over",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": -1
+        },
+        "target": {
+          "name": "target",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "striker_id": {
+          "name": "striker_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "non_striker_id": {
+          "name": "non_striker_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bowler_id": {
+          "name": "bowler_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_over_bowler_id": {
+          "name": "last_over_bowler_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "next_batter_order": {
+          "name": "next_batter_order",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 3
+        },
+        "last_seq": {
+          "name": "last_seq",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "rng_state": {
+          "name": "rng_state",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "match_state_match_id_matches_id_fk": {
+          "name": "match_state_match_id_matches_id_fk",
+          "tableFrom": "match_state",
+          "tableTo": "matches",
+          "columnsFrom": ["match_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "match_state_batting_team_id_teams_id_fk": {
+          "name": "match_state_batting_team_id_teams_id_fk",
+          "tableFrom": "match_state",
+          "tableTo": "teams",
+          "columnsFrom": ["batting_team_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "match_state_bowling_team_id_teams_id_fk": {
+          "name": "match_state_bowling_team_id_teams_id_fk",
+          "tableFrom": "match_state",
+          "tableTo": "teams",
+          "columnsFrom": ["bowling_team_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "match_state_striker_id_players_id_fk": {
+          "name": "match_state_striker_id_players_id_fk",
+          "tableFrom": "match_state",
+          "tableTo": "players",
+          "columnsFrom": ["striker_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "match_state_non_striker_id_players_id_fk": {
+          "name": "match_state_non_striker_id_players_id_fk",
+          "tableFrom": "match_state",
+          "tableTo": "players",
+          "columnsFrom": ["non_striker_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "match_state_bowler_id_players_id_fk": {
+          "name": "match_state_bowler_id_players_id_fk",
+          "tableFrom": "match_state",
+          "tableTo": "players",
+          "columnsFrom": ["bowler_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "match_state_last_over_bowler_id_players_id_fk": {
+          "name": "match_state_last_over_bowler_id_players_id_fk",
+          "tableFrom": "match_state",
+          "tableTo": "players",
+          "columnsFrom": ["last_over_bowler_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "match_state_innings_check": {
+          "name": "match_state_innings_check",
+          "value": "\"match_state\".\"innings\" IN (1, 2)"
+        },
+        "match_state_runs_check": {
+          "name": "match_state_runs_check",
+          "value": "\"match_state\".\"runs\" >= 0 AND \"match_state\".\"wickets\" BETWEEN 0 AND 10 AND \"match_state\".\"legal_balls\" >= 0"
+        },
+        "match_state_over_check": {
+          "name": "match_state_over_check",
+          "value": "\"match_state\".\"last_ball_over\" >= -1"
+        },
+        "match_state_target_check": {
+          "name": "match_state_target_check",
+          "value": "(\"match_state\".\"innings\" = 1) = (\"match_state\".\"target\" IS NULL)"
+        },
+        "match_state_teams_check": {
+          "name": "match_state_teams_check",
+          "value": "\"match_state\".\"batting_team_id\" <> \"match_state\".\"bowling_team_id\""
+        },
+        "match_state_batters_check": {
+          "name": "match_state_batters_check",
+          "value": "\"match_state\".\"striker_id\" <> \"match_state\".\"non_striker_id\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.matches": {
+      "name": "matches",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "team_a_id": {
+          "name": "team_a_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "team_b_id": {
+          "name": "team_b_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "overs_per_innings": {
+          "name": "overs_per_innings",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 20
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'live'"
+        },
+        "last_seq": {
+          "name": "last_seq",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "game_no": {
+          "name": "game_no",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "leader_epoch": {
+          "name": "leader_epoch",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "matches_team_a_id_teams_id_fk": {
+          "name": "matches_team_a_id_teams_id_fk",
+          "tableFrom": "matches",
+          "tableTo": "teams",
+          "columnsFrom": ["team_a_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "matches_team_b_id_teams_id_fk": {
+          "name": "matches_team_b_id_teams_id_fk",
+          "tableFrom": "matches",
+          "tableTo": "teams",
+          "columnsFrom": ["team_b_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "matches_id_check": {
+          "name": "matches_id_check",
+          "value": "\"matches\".\"id\" ~ '^[a-z0-9-]{1,32}$'"
+        },
+        "matches_teams_check": {
+          "name": "matches_teams_check",
+          "value": "\"matches\".\"team_a_id\" <> \"matches\".\"team_b_id\""
+        },
+        "matches_overs_check": {
+          "name": "matches_overs_check",
+          "value": "\"matches\".\"overs_per_innings\" BETWEEN 1 AND 50"
+        },
+        "matches_status_check": {
+          "name": "matches_status_check",
+          "value": "\"matches\".\"status\" IN ('scheduled', 'live', 'paused', 'completed')"
+        },
+        "matches_last_seq_check": {
+          "name": "matches_last_seq_check",
+          "value": "\"matches\".\"last_seq\" >= 0"
+        },
+        "matches_game_no_check": {
+          "name": "matches_game_no_check",
+          "value": "\"matches\".\"game_no\" >= 1"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.players": {
+      "name": "players",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "team_id": {
+          "name": "team_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "batting_order": {
+          "name": "batting_order",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bowls": {
+          "name": "bowls",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "players_team_id_teams_id_fk": {
+          "name": "players_team_id_teams_id_fk",
+          "tableFrom": "players",
+          "tableTo": "teams",
+          "columnsFrom": ["team_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "players_team_order_key": {
+          "name": "players_team_order_key",
+          "nullsNotDistinct": false,
+          "columns": ["team_id", "batting_order"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "players_role_check": {
+          "name": "players_role_check",
+          "value": "\"players\".\"role\" IN ('bat', 'bowl', 'all', 'wk')"
+        },
+        "players_batting_order_check": {
+          "name": "players_batting_order_check",
+          "value": "\"players\".\"batting_order\" BETWEEN 1 AND 11"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.predictions": {
+      "name": "predictions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "match_id": {
+          "name": "match_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "game_no": {
+          "name": "game_no",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "innings": {
+          "name": "innings",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "over": {
+          "name": "over",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bucket": {
+          "name": "bucket",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'open'"
+        },
+        "points": {
+          "name": "points",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "actual_runs": {
+          "name": "actual_runs",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "resolved_at": {
+          "name": "resolved_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "predictions_open_over_idx": {
+          "name": "predictions_open_over_idx",
+          "columns": [
+            {
+              "expression": "match_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "game_no",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "innings",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "over",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"predictions\".\"status\" = 'open'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "predictions_user_id_users_id_fk": {
+          "name": "predictions_user_id_users_id_fk",
+          "tableFrom": "predictions",
+          "tableTo": "users",
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "predictions_match_id_matches_id_fk": {
+          "name": "predictions_match_id_matches_id_fk",
+          "tableFrom": "predictions",
+          "tableTo": "matches",
+          "columnsFrom": ["match_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "predictions_one_per_over_key": {
+          "name": "predictions_one_per_over_key",
+          "nullsNotDistinct": false,
+          "columns": ["user_id", "match_id", "game_no", "innings", "over"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "predictions_innings_check": {
+          "name": "predictions_innings_check",
+          "value": "\"predictions\".\"innings\" IN (1, 2) AND \"predictions\".\"over\" >= 0"
+        },
+        "predictions_bucket_check": {
+          "name": "predictions_bucket_check",
+          "value": "\"predictions\".\"bucket\" IN ('0-5', '6-10', '11+')"
+        },
+        "predictions_status_check": {
+          "name": "predictions_status_check",
+          "value": "\"predictions\".\"status\" IN ('open', 'scored', 'void')"
+        },
+        "predictions_points_check": {
+          "name": "predictions_points_check",
+          "value": "(\"predictions\".\"status\" = 'scored') = (\"predictions\".\"points\" IS NOT NULL) AND (\"predictions\".\"points\" IS NULL OR \"predictions\".\"points\" IN (0, 3, 10))"
+        },
+        "predictions_resolved_check": {
+          "name": "predictions_resolved_check",
+          "value": "(\"predictions\".\"status\" = 'open') = (\"predictions\".\"resolved_at\" IS NULL)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.push_subscriptions": {
+      "name": "push_subscriptions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "endpoint": {
+          "name": "endpoint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "p256dh": {
+          "name": "p256dh",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "auth": {
+          "name": "auth",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "last_error_at": {
+          "name": "last_error_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "push_subscriptions_user_idx": {
+          "name": "push_subscriptions_user_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "push_subscriptions_user_id_users_id_fk": {
+          "name": "push_subscriptions_user_id_users_id_fk",
+          "tableFrom": "push_subscriptions",
+          "tableTo": "users",
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "push_subscriptions_endpoint_key": {
+          "name": "push_subscriptions_endpoint_key",
+          "nullsNotDistinct": false,
+          "columns": ["endpoint"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "push_subscriptions_endpoint_check": {
+          "name": "push_subscriptions_endpoint_check",
+          "value": "\"push_subscriptions\".\"endpoint\" ~ '^https://' AND char_length(\"push_subscriptions\".\"endpoint\") <= 1024"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.teams": {
+      "name": "teams",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "short_name": {
+          "name": "short_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "teams_id_check": {
+          "name": "teams_id_check",
+          "value": "\"teams\".\"id\" ~ '^[A-Z]{2,4}$'"
+        },
+        "teams_short_name_check": {
+          "name": "teams_short_name_check",
+          "value": "char_length(\"teams\".\"short_name\") BETWEEN 2 AND 4"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.users": {
+      "name": "users",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "email": {
+          "name": "email",
+          "type": "citext",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "password_hash": {
+          "name": "password_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "google_sub": {
+          "name": "google_sub",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'fan'"
+        },
+        "token_version": {
+          "name": "token_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "totp_secret": {
+          "name": "totp_secret",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "totp_pending_secret": {
+          "name": "totp_pending_secret",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "totp_enabled_at": {
+          "name": "totp_enabled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "totp_last_step": {
+          "name": "totp_last_step",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "totp_recovery_hashes": {
+          "name": "totp_recovery_hashes",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "users_email_key": {
+          "name": "users_email_key",
+          "nullsNotDistinct": false,
+          "columns": ["email"]
+        },
+        "users_google_sub_key": {
+          "name": "users_google_sub_key",
+          "nullsNotDistinct": false,
+          "columns": ["google_sub"]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "users_token_version_check": {
+          "name": "users_token_version_check",
+          "value": "\"users\".\"token_version\" >= 0"
+        },
+        "users_email_check": {
+          "name": "users_email_check",
+          "value": "\"users\".\"email\" ~ '^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$' AND char_length(\"users\".\"email\") <= 254"
+        },
+        "users_name_check": {
+          "name": "users_name_check",
+          "value": "char_length(btrim(\"users\".\"name\")) BETWEEN 1 AND 50"
+        },
+        "users_role_check": {
+          "name": "users_role_check",
+          "value": "\"users\".\"role\" IN ('fan', 'admin')"
+        },
+        "users_password_hash_check": {
+          "name": "users_password_hash_check",
+          "value": "\"users\".\"password_hash\" IS NULL OR (\"users\".\"password_hash\" LIKE '$2%' AND char_length(\"users\".\"password_hash\") = 60)"
+        },
+        "users_credential_check": {
+          "name": "users_credential_check",
+          "value": "\"users\".\"password_hash\" IS NOT NULL OR \"users\".\"google_sub\" IS NOT NULL"
+        },
+        "users_totp_check": {
+          "name": "users_totp_check",
+          "value": "(\"users\".\"totp_enabled_at\" IS NULL) = (\"users\".\"totp_secret\" IS NULL) AND (\"users\".\"totp_secret\" IS NULL OR \"users\".\"password_hash\" IS NOT NULL)"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

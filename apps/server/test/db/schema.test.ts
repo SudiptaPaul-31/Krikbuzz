@@ -44,7 +44,7 @@ describe.skipIf(!hasTestDatabase)(`migrations and seed (${SKIP_REASON})`, () => 
     const { rows } = await t.migrate.query(
       'SELECT count(*)::int AS n FROM drizzle.__drizzle_migrations',
     );
-    expect(rows[0].n).toBe(4);
+    expect(rows[0].n).toBe(5);
   });
 
   it('creates every table, index, trigger and storage setting from DATABASE.md', async () => {

@@ -666,6 +666,8 @@ All configuration comes from environment variables, parsed once by `config/env.t
 | `JWT_SECRET_PREVIOUS` | no | — | Old secret still accepted for verification during a rotation (AUTHENTICATION §14) |
 | `JWT_TTL_SECONDS` | no | 86400 | Token lifetime |
 | `ADMIN_EMAILS` | no | empty | Comma-separated |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | no | — | Both or neither; enables Sign in with Google (AUTHENTICATION §18) |
+| `PASSWORD_BREACH_CHECK` | no | `true` | Relay for the breached-password warning (AUTHENTICATION §4.4) |
 | `ANTHROPIC_API_KEY` | no | — | Claude; missing → every AI agent uses its template fallback |
 | `AI_ENABLED`, `AI_MODEL_*`, `AI_BUDGET_*` | no | see AGENTS.md §11 | Per-agent model and daily call budgets |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | no | — | Missing → push disabled |

@@ -229,6 +229,8 @@ are most likely to touch.
 | `RETENTION_ENABLED` | no | `false` | Hourly pruning of chat older than `RETENTION_CHAT_DAYS` (30) and games older than `RETENTION_BALL_HOURS` (72) |
 | `TRUST_PROXY_HOPS` | no | `0` | Proxies in front of the app; set `1` on Railway so rate limits see real IPs |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | no | — | Enables wicket push notifications |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | no | — | Enables "Continue with Google" (SETUP.md has the steps) |
+| `PASSWORD_BREACH_CHECK` | no | `true` | Breached-password warning on new passwords |
 
 Never commit `.env`. Only `.env.example` belongs in git.
 
@@ -581,6 +583,7 @@ Results are only ever copied from real runs. A _TBD_ is better than an estimate.
 
 | Date | Change |
 |---|---|
+| 24 Dec 2026 | Sign-in security: optional Sign in with Google (OAuth code flow with PKCE, our own tokens), two-step sign-in with an authenticator app and 8 recovery codes, a breached-password warning (Pwned Passwords k-anonymity), and a strength bar, Show/Hide and Caps Lock note on password fields; migration 0004; API 1.2; 18 contract tests and a browser test |
 | 24 Dec 2026 | Lighthouse on the live site after the polish pass: match page 99, landing 100, sign-in 100, Accessibility 100 on all three, match page LCP 2.17 s |
 | 24 Dec 2026 | Signed out, Predict shows the three ranges disabled with the points rule and Ask shows example questions, each with Sign in and Create an account; new browser test |
 | 24 Dec 2026 | Motion: score digits roll, leaderboard rows slide to their new rank with rolling rank and points, tab changes fade in, tabs and send buttons press; forced-ball browser tests run one at a time in one project (they shared the match's single forced ball), and the wicket and prediction-lock tests no longer depend on old feed rows or an over that never starts |

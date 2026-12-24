@@ -65,6 +65,14 @@
   --team-mum: #1652b8;
   --team-kol: #9c3508;
   --team-other: #2b3240;
+  /* Google's brand colours, only for its G in "Continue with Google" (their branding rules). */
+  --brand-google-blue: #4285f4;
+  --brand-google-green: #34a853;
+  --brand-google-yellow: #fbbc05;
+  --brand-google-red: #ea4335;
+  /* A QR code is dark on light in both themes, so every scanner reads it. */
+  --qr-dark: #10141a;
+  --qr-light: #ffffff;
   /* The page's own colours, kept for menus that open inside the coloured score card. */
   --page-ink: var(--ink);
   --page-muted: var(--muted);

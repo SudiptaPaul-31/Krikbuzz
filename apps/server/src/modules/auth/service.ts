@@ -1,21 +1,34 @@
 // Signup, login and account management (API.md §4.2 and §4.11, AUTHENTICATION.md §6.5 and §8).
 // Admin comes only from configuration.
 import { createHmac } from 'node:crypto';
-import type {
-  AdminUsersQuery,
-  AdminUsersResponse,
-  AuthResponse,
-  ChangePasswordBody,
-  LoginBody,
-  PublicUser,
-  SignupBody,
+import {
+  NAME_MAX,
+  stripControlChars,
+  type AdminUsersQuery,
+  type AdminUsersResponse,
+  type AuthResponse,
+  type ChangePasswordBody,
+  type DeleteMeBody,
+  type LoginBody,
+  type PublicUser,
+  type SecurityResponse,
+  type SignupBody,
+  type TwoFactorDisableBody,
+  type TwoFactorEnableResponse,
+  type TwoFactorSetupResponse,
 } from '@krikbuzz/shared';
 import { uuidv7 } from 'uuidv7';
 import { AppError } from '../../http/errors.js';
 import type { Logger } from '../../observability/logger.js';
+import type { GoogleClaims } from './google.js';
 import { hashPassword, needsRehash, verifyPassword } from './passwords.js';
+import { generateRecoveryCodes, hashRecoveryCode, isRecoveryCodeShape } from './recovery-codes.js';
 import type { AuthRepo, AuthUser } from './repo.js';
+import type { SecretBox } from './secret-box.js';
 import type { Tokens } from './tokens.js';
+import { generateTotpSecret, otpauthUri, verifyTotp } from './totp.js';
+
+const TOTP_ISSUER = 'Krikbuzz Live';
 
 /** The only mapper to the public shape: no hash, token version or timestamps (API.md §3.1). */
 export const toPublicUser = (u: AuthUser): PublicUser => ({
@@ -36,7 +49,15 @@ export interface AuthService {
   /** New token for this device; every other token stops working. */
   changePassword(userId: string, input: ChangePasswordBody): Promise<AuthResponse>;
   logoutAll(userId: string): Promise<void>;
-  deleteAccount(userId: string, password: string): Promise<void>;
+  deleteAccount(userId: string, input: DeleteMeBody): Promise<void>;
+  /** Finds or creates the Google account; EMAIL_TAKEN when a password account has the email. */
+  googleSignIn(claims: GoogleClaims, ip: string): Promise<AuthUser>;
+  /** A token for a user the Google hand-over cookie names (null when they've gone since). */
+  issueFor(userId: string): Promise<AuthResponse | null>;
+  security(userId: string): Promise<SecurityResponse>;
+  twoFactorSetup(userId: string, password: string): Promise<TwoFactorSetupResponse>;
+  twoFactorEnable(userId: string, code: string): Promise<TwoFactorEnableResponse>;
+  twoFactorDisable(userId: string, input: TwoFactorDisableBody): Promise<void>;
   listUsers(query: AdminUsersQuery): Promise<AdminUsersResponse>;
   /** Moderation: never an admin, never the caller. */
   adminDeleteUser(adminId: string, targetId: string): Promise<void>;
@@ -51,7 +72,11 @@ export function createAuthService(d: {
   logger: Logger;
   /** After a deletion commits: drop the user from derived state (the Redis leaderboards). */
   onUserDeleted?: (userId: string) => Promise<void>;
+  /** Seals authenticator secrets at rest (AUTHENTICATION.md §19.3). */
+  secretBox: SecretBox;
+  now?: (() => number) | undefined;
 }): AuthService {
+  const now = d.now ?? Date.now;
   const issue = (user: AuthUser): AuthResponse => ({
     token: d.tokens.sign(user),
     user: toPublicUser(user),
@@ -68,9 +93,40 @@ export function createAuthService(d: {
       'WWW-Authenticate': 'Bearer realm="krikbuzz"',
     });
 
+  const googleOnly = () =>
+    new AppError('FORBIDDEN', 'This account signs in with Google, so it has no password.');
+  const badCode = () =>
+    new AppError('INVALID_TWO_FACTOR_CODE', 'That code is incorrect or has already been used.');
+
+  /**
+   * A 6-digit authenticator code (each 30 s step accepted once) or an unused recovery code.
+   * Never throws for a wrong code: the caller decides the error.
+   */
+  async function checkSecondFactor(
+    userId: string,
+    sealed: string,
+    lastStep: number | null,
+    code: string,
+  ): Promise<boolean> {
+    if (/^\d{6}$/.test(code)) {
+      const secret = d.secretBox.open(sealed);
+      if (!secret) {
+        d.logger.error({ msg: 'totp_secret_unreadable', userId });
+        return false;
+      }
+      const step = verifyTotp(secret, code, now(), lastStep);
+      return step !== null && (await d.repo.acceptTotpStep(userId, step));
+    }
+    if (!isRecoveryCodeShape(code)) return false;
+    const used = await d.repo.useRecoveryCode(userId, hashRecoveryCode(code));
+    if (used) d.logger.info({ msg: 'auth_recovery_code_used', userId });
+    return used;
+  }
+
   async function checkPassword(userId: string, password: string) {
     const creds = await d.repo.findCredentialsById(userId);
     if (!creds) throw gone();
+    if (creds.passwordHash === null) throw googleOnly();
     if (!(await verifyPassword(password, creds.passwordHash))) {
       d.logger.info({ msg: 'auth_password_check_failed', userId });
       throw wrongPassword();
@@ -117,11 +173,27 @@ export function createAuthService(d: {
           'WWW-Authenticate': 'Bearer realm="krikbuzz"',
         });
       }
-      if (needsRehash(creds.passwordHash)) {
+      if (creds.totpSecret !== null) {
+        if (input.code === undefined) {
+          throw new AppError('TWO_FACTOR_REQUIRED', 'Enter the code from your authenticator app.');
+        }
+        if (
+          !(await checkSecondFactor(creds.id, creds.totpSecret, creds.totpLastStep, input.code))
+        ) {
+          d.logger.info({ msg: 'auth_second_factor_failed', userId: creds.id, ip });
+          throw badCode();
+        }
+      }
+      if (creds.passwordHash !== null && needsRehash(creds.passwordHash)) {
         await d.repo.rehashPassword(creds.id, await hashPassword(input.password));
       }
-      d.logger.info({ msg: 'auth_login', userId: creds.id, ip });
-      const { passwordHash: _omit, ...user } = creds;
+      d.logger.info({
+        msg: 'auth_login',
+        userId: creds.id,
+        ip,
+        twoFactor: creds.totpSecret !== null,
+      });
+      const { passwordHash: _hash, totpSecret: _secret, totpLastStep: _step, ...user } = creds;
       return issue(user);
     },
 
@@ -144,10 +216,111 @@ export function createAuthService(d: {
       d.logger.info({ msg: 'auth_logout_all', userId });
     },
 
-    async deleteAccount(userId, password) {
-      await checkPassword(userId, password);
+    async deleteAccount(userId, input) {
+      const creds = await d.repo.findCredentialsById(userId);
+      if (!creds) throw gone();
+      if (creds.passwordHash === null) {
+        // Google-only: typing the account's email confirms (there is no password to check).
+        if (input.confirmEmail !== creds.email) {
+          throw new AppError('VALIDATION_FAILED', 'Type your email to confirm.', {
+            fields: { confirmEmail: "That doesn't match this account's email." },
+          });
+        }
+      } else {
+        await checkPassword(userId, input.password ?? '');
+      }
       await remove(userId);
       d.logger.info({ msg: 'auth_account_deleted', userId });
+    },
+
+    async googleSignIn(claims, ip) {
+      const existing = await d.repo.findByGoogleSub(claims.sub);
+      if (existing) {
+        d.logger.info({ msg: 'auth_login', userId: existing.id, ip, method: 'google' });
+        return existing;
+      }
+      const name =
+        stripControlChars(claims.name ?? '')
+          .trim()
+          .slice(0, NAME_MAX) ||
+        claims.email.split('@')[0]!.slice(0, NAME_MAX) ||
+        'Fan';
+      const created = await d.repo.insertGoogleUser({
+        id: uuidv7(),
+        email: claims.email,
+        name,
+        googleSub: claims.sub,
+      });
+      if (created === 'email_taken') {
+        throw new AppError(
+          'EMAIL_TAKEN',
+          'An account with this email already exists. Sign in with your password.',
+        );
+      }
+      let user = created;
+      if (d.adminEmails.has(user.email)) user = await d.repo.promoteToAdmin(user.id);
+      d.logger.info({ msg: 'auth_signup', userId: user.id, role: user.role, ip, method: 'google' });
+      return user;
+    },
+
+    async issueFor(userId) {
+      const user = await d.repo.findAuthById(userId);
+      return user ? issue(user) : null;
+    },
+
+    async security(userId) {
+      const row = await d.repo.findSecurity(userId);
+      if (!row) throw gone();
+      return {
+        hasPassword: row.hasPassword,
+        google: row.google,
+        twoFactor: { enabled: row.totpEnabled, recoveryCodesLeft: row.recoveryCodesLeft },
+      };
+    },
+
+    async twoFactorSetup(userId, password) {
+      const creds = await checkPassword(userId, password);
+      if (creds.totpSecret !== null) {
+        throw new AppError('FORBIDDEN', 'Two-step sign-in is already on. Turn it off first.');
+      }
+      const secret = generateTotpSecret();
+      await d.repo.setPendingTotp(userId, d.secretBox.seal(secret));
+      d.logger.info({ msg: 'auth_2fa_setup_started', userId });
+      return { secret, otpauthUri: otpauthUri(TOTP_ISSUER, creds.email, secret) };
+    },
+
+    async twoFactorEnable(userId, code) {
+      const row = await d.repo.findTotp(userId);
+      if (!row) throw gone();
+      if (row.totpSecret !== null) {
+        throw new AppError('FORBIDDEN', 'Two-step sign-in is already on.');
+      }
+      const pending = row.totpPendingSecret && d.secretBox.open(row.totpPendingSecret);
+      if (!pending) {
+        throw new AppError('VALIDATION_FAILED', 'Start the setup again.', {
+          fields: { code: 'Start the setup again.' },
+        });
+      }
+      const step = verifyTotp(pending, code, now(), null);
+      if (step === null) throw badCode();
+      const recoveryCodes = generateRecoveryCodes();
+      if (!(await d.repo.enableTotp(userId, step, recoveryCodes.map(hashRecoveryCode)))) {
+        throw new AppError('VALIDATION_FAILED', 'Start the setup again.', {
+          fields: { code: 'Start the setup again.' },
+        });
+      }
+      d.logger.info({ msg: 'auth_2fa_enabled', userId });
+      return { recoveryCodes };
+    },
+
+    async twoFactorDisable(userId, input) {
+      const creds = await checkPassword(userId, input.password);
+      if (creds.totpSecret === null) return;
+      if (!(await checkSecondFactor(userId, creds.totpSecret, creds.totpLastStep, input.code))) {
+        throw badCode();
+      }
+      await d.repo.disableTotp(userId);
+      d.logger.info({ msg: 'auth_2fa_disabled', userId });
     },
 
     async listUsers(query) {

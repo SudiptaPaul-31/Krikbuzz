@@ -1,4 +1,6 @@
 // Composition root: read config, build every dependency once, start the one http.Server.
+import { createGoogleOAuth } from './modules/auth/google.js';
+import { createPasswordRange } from './modules/auth/password-range.js';
 import { inspect } from 'node:util';
 import { DEFAULT_MATCH_ID } from '@krikbuzz/shared';
 import { existsSync } from 'node:fs';
@@ -297,6 +299,18 @@ async function main(): Promise<void> {
     },
     adminEmails: config.env.ADMIN_EMAILS,
     signupPerMinute: config.env.SIGNUP_RATE_LIMIT,
+    google:
+      config.env.GOOGLE_CLIENT_ID && config.env.GOOGLE_CLIENT_SECRET
+        ? {
+            oauth: createGoogleOAuth({
+              clientId: config.env.GOOGLE_CLIENT_ID,
+              clientSecret: config.env.GOOGLE_CLIENT_SECRET,
+              redirectUri: new URL('/api/auth/google/callback', config.env.PUBLIC_ORIGIN).href,
+            }),
+            secureCookies: config.env.PUBLIC_ORIGIN.startsWith('https://'),
+          }
+        : undefined,
+    passwordRange: config.env.PASSWORD_BREACH_CHECK ? createPasswordRange() : undefined,
     ballIntervalMs: config.env.BALL_INTERVAL_MS,
     healthToken: config.env.HEALTH_TOKEN,
     instanceId: config.instanceId,

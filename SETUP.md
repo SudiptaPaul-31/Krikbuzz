@@ -497,6 +497,9 @@ JWT_SECRET_PREVIOUS=
 JWT_TTL_SECONDS=86400
 ADMIN_EMAILS=
 SIGNUP_RATE_LIMIT=30
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+PASSWORD_BREACH_CHECK=true
 DEMO_FAN_EMAIL=fan@krikbuzz.demo
 DEMO_FAN_PASSWORD=
 
@@ -547,6 +550,16 @@ Generate the secrets and paste each into `.env`:
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | `npx web-push generate-vapid-keys` |
 
 Put your own email in `ADMIN_EMAILS` to get the admin role when you sign up.
+
+**Sign in with Google (optional).** In the Google Cloud console: APIs & Services → OAuth consent
+screen (external, scopes `openid email profile`, then publish it), then Credentials → Create OAuth
+client ID → Web application, with these authorised redirect URIs:
+`http://localhost:3000/api/auth/google/callback` (local) and
+`https://krikbuzz.up.railway.app/api/auth/google/callback` (production). The redirect URI is always
+`PUBLIC_ORIGIN` + `/api/auth/google/callback`, so add one for any other origin you use. Put the
+client ID and secret in `.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` locally, and in
+Railway's variables for production; never in git. Without them the button stays hidden
+(AUTHENTICATION §18). `PASSWORD_BREACH_CHECK=false` turns off the breached-password warning.
 
 ### 5.3 Rules for secrets
 

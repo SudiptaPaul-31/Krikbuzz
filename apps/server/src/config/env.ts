@@ -49,6 +49,11 @@ const EnvSchema = z
           ),
       ),
     SIGNUP_RATE_LIMIT: int(1, 1000).default(RATE_LIMITS.SIGNUP_PER_IP_DEFAULT.limit),
+    /** Sign in with Google (AUTHENTICATION.md §18): both set, or the button stays hidden. */
+    GOOGLE_CLIENT_ID: optional(z.string().min(1)),
+    GOOGLE_CLIENT_SECRET: optional(z.string().min(1)),
+    /** Breached-password warning via Pwned Passwords ranges (AUTHENTICATION.md §4.4). */
+    PASSWORD_BREACH_CHECK: bool.default(true),
     DEMO_FAN_EMAIL: optional(z.email()),
     DEMO_FAN_PASSWORD: optional(z.string().min(8)),
 
@@ -86,6 +91,13 @@ const EnvSchema = z
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === 'production' && !env.REDIS_URL) {
       ctx.addIssue({ code: 'custom', path: ['REDIS_URL'], message: 'Required in production.' });
+    }
+    if (Boolean(env.GOOGLE_CLIENT_ID) !== Boolean(env.GOOGLE_CLIENT_SECRET)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['GOOGLE_CLIENT_SECRET'],
+        message: 'Set both Google values or neither.',
+      });
     }
     if (Boolean(env.VAPID_PUBLIC_KEY) !== Boolean(env.VAPID_PRIVATE_KEY)) {
       ctx.addIssue({

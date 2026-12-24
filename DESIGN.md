@@ -223,6 +223,17 @@ won't fit or a symbol is universal.
 - Icon-only buttons always carry an `aria-label` ("Send message", "Ask by voice") and a visible tooltip on pointer devices.
 - Phosphor's mic and bell icons are outline drawings; they never switch to the Fill weight to show an "active" state. Show active with text or the accent underline instead.
 
+**Brand-mark exception.** "Continue with Google" shows Google's four-colour G, as Google's sign-in
+branding rules require: drawn in `components/auth/GoogleButton.tsx` from the
+`--brand-google-blue/green/yellow/red` tokens, which are used nowhere else. It is the only
+multicolour mark in the app and isn't an icon of ours: it never appears outside that button.
+
+**Sign-in and security forms**
+
+- New-password fields (sign-up, change password) show a four-step strength bar ("Strength: Weak … Strong"), Show/Hide (`aria-pressed`), a Caps Lock note, and, when the password is in known breaches, a `six`-bordered warning with the count. None of these block submitting.
+- The two-step code step replaces the sign-in form in place: heading "Two-step sign-in", one numeric `one-time-code` field, "Use a recovery code" and "Back" as text links.
+- The authenticator QR code is always dark on light (`--qr-dark` on `--qr-light`, both themes) with a 4-module quiet zone, so any camera can read it; the setup key shows beside it under "Can't scan it?". Recovery codes show once, in a monospace list, with Copy and Download.
+
 ## Motion
 
 Motion is the engagement layer, and it only fires on cricket.

@@ -15,7 +15,26 @@ export interface AuthUser {
 }
 
 export interface Credentials extends AuthUser {
-  passwordHash: string;
+  /** Null for a Google-only account. */
+  passwordHash: string | null;
+  /** Sealed authenticator secret when two-step sign-in is on. */
+  totpSecret: string | null;
+  totpLastStep: number | null;
+}
+
+/** Which sign-in methods an account has (GET /auth/security). */
+export interface SecurityRow {
+  hasPassword: boolean;
+  google: boolean;
+  totpEnabled: boolean;
+  recoveryCodesLeft: number;
+}
+
+export interface TotpRow {
+  passwordHash: string | null;
+  totpSecret: string | null;
+  totpPendingSecret: string | null;
+  totpLastStep: number | null;
 }
 
 const AUTH_COLUMNS = {
@@ -24,6 +43,13 @@ const AUTH_COLUMNS = {
   name: users.name,
   role: users.role,
   tokenVersion: users.tokenVersion,
+};
+
+const CREDENTIAL_COLUMNS = {
+  ...AUTH_COLUMNS,
+  passwordHash: users.passwordHash,
+  totpSecret: users.totpSecret,
+  totpLastStep: users.totpLastStep,
 };
 
 /** The role column is text with a CHECK; parse it so a bad row fails loudly, not silently. */
@@ -54,7 +80,29 @@ export interface AuthRepo {
     name: string;
     passwordHash: string;
   }): Promise<AuthUser | null>;
+  /**
+   * A Google-only account (no password). 'email_taken' when a password account already has the
+   * email: accounts are never linked automatically (AUTHENTICATION.md §18.3).
+   */
+  insertGoogleUser(user: {
+    id: string;
+    email: string;
+    name: string;
+    googleSub: string;
+  }): Promise<AuthUser | 'email_taken'>;
+  findByGoogleSub(sub: string): Promise<AuthUser | null>;
   findAuthById(id: string): Promise<AuthUser | null>;
+  findSecurity(id: string): Promise<SecurityRow | null>;
+  findTotp(id: string): Promise<TotpRow | null>;
+  /** Stores a sealed secret waiting for its first code; replaces any earlier pending one. */
+  setPendingTotp(id: string, sealed: string): Promise<void>;
+  /** Pending → active, with the step of the confirming code and the recovery-code hashes. */
+  enableTotp(id: string, step: number, recoveryHashes: string[]): Promise<boolean>;
+  disableTotp(id: string): Promise<void>;
+  /** Records a code's step only if it is newer than the last one: false means a replay. */
+  acceptTotpStep(id: string, step: number): Promise<boolean>;
+  /** Removes the code's hash if it is still unused; false when it was never there or used. */
+  useRecoveryCode(id: string, hash: string): Promise<boolean>;
   findCredentialsByEmail(email: string): Promise<Credentials | null>;
   /** Only ever called with a value from configuration (ADMIN_EMAILS), never from a request. */
   promoteToAdmin(id: string): Promise<AuthUser>;
@@ -95,16 +143,132 @@ export function createAuthRepo(db: Db): AuthRepo {
       }
     },
 
+    async insertGoogleUser(user) {
+      try {
+        const [row] = await db.insert(users).values(user).returning(AUTH_COLUMNS);
+        if (!row) throw new Error('insert returned no row');
+        return toAuthUser(row);
+      } catch (err) {
+        const pgError = pgErrorOf(err);
+        if (pgError?.code === PG.UNIQUE_VIOLATION && pgError.constraint === 'users_email_key') {
+          return 'email_taken';
+        }
+        if (
+          pgError?.code === PG.UNIQUE_VIOLATION &&
+          pgError.constraint === 'users_google_sub_key'
+        ) {
+          // Two sign-ins for one new Google account raced; the other one created it.
+          const [row] = await db
+            .select(AUTH_COLUMNS)
+            .from(users)
+            .where(eq(users.googleSub, user.googleSub));
+          if (row) return toAuthUser(row);
+        }
+        throw err;
+      }
+    },
+
+    async findByGoogleSub(sub) {
+      const [row] = await db.select(AUTH_COLUMNS).from(users).where(eq(users.googleSub, sub));
+      return row ? toAuthUser(row) : null;
+    },
+
+    async findSecurity(id) {
+      const [row] = await db
+        .select({
+          hasPassword: sql<boolean>`${users.passwordHash} IS NOT NULL`,
+          google: sql<boolean>`${users.googleSub} IS NOT NULL`,
+          totpEnabled: sql<boolean>`${users.totpEnabledAt} IS NOT NULL`,
+          recoveryCodesLeft: sql<number>`cardinality(${users.totpRecoveryHashes})::int`,
+        })
+        .from(users)
+        .where(eq(users.id, id));
+      return row ?? null;
+    },
+
+    async findTotp(id) {
+      const [row] = await db
+        .select({
+          passwordHash: users.passwordHash,
+          totpSecret: users.totpSecret,
+          totpPendingSecret: users.totpPendingSecret,
+          totpLastStep: users.totpLastStep,
+        })
+        .from(users)
+        .where(eq(users.id, id));
+      return row ?? null;
+    },
+
+    async setPendingTotp(id, sealed) {
+      await db.update(users).set({ totpPendingSecret: sealed }).where(eq(users.id, id));
+    },
+
+    async enableTotp(id, step, recoveryHashes) {
+      const rows = await db
+        .update(users)
+        .set({
+          totpSecret: sql`${users.totpPendingSecret}`,
+          totpPendingSecret: null,
+          totpEnabledAt: sql`now()`,
+          totpLastStep: step,
+          totpRecoveryHashes: recoveryHashes,
+          updatedAt: sql`now()`,
+        })
+        .where(
+          and(
+            eq(users.id, id),
+            sql`${users.totpPendingSecret} IS NOT NULL`,
+            sql`${users.passwordHash} IS NOT NULL`,
+          ),
+        )
+        .returning({ id: users.id });
+      return rows.length === 1;
+    },
+
+    async disableTotp(id) {
+      await db
+        .update(users)
+        .set({
+          totpSecret: null,
+          totpPendingSecret: null,
+          totpEnabledAt: null,
+          totpLastStep: null,
+          totpRecoveryHashes: [],
+          updatedAt: sql`now()`,
+        })
+        .where(eq(users.id, id));
+    },
+
+    async acceptTotpStep(id, step) {
+      const rows = await db
+        .update(users)
+        .set({ totpLastStep: step })
+        .where(
+          and(
+            eq(users.id, id),
+            or(sql`${users.totpLastStep} IS NULL`, lt(users.totpLastStep, step)),
+          ),
+        )
+        .returning({ id: users.id });
+      return rows.length === 1;
+    },
+
+    async useRecoveryCode(id, hash) {
+      const rows = await db
+        .update(users)
+        .set({ totpRecoveryHashes: sql`array_remove(${users.totpRecoveryHashes}, ${hash})` })
+        .where(and(eq(users.id, id), sql`${hash} = ANY(${users.totpRecoveryHashes})`))
+        .returning({ id: users.id });
+      return rows.length === 1;
+    },
+
     async findAuthById(id) {
       const [row] = await db.select(AUTH_COLUMNS).from(users).where(eq(users.id, id));
       return row ? toAuthUser(row) : null;
     },
 
     async findCredentialsByEmail(email) {
-      const [row] = await db
-        .select({ ...AUTH_COLUMNS, passwordHash: users.passwordHash })
-        .from(users)
-        .where(eq(users.email, email));
+      const [row] = await db.select(CREDENTIAL_COLUMNS).from(users).where(eq(users.email, email));
       return row ? toAuthUser(row) : null;
     },
 
@@ -123,10 +287,7 @@ export function createAuthRepo(db: Db): AuthRepo {
     },
 
     async findCredentialsById(id) {
-      const [row] = await db
-        .select({ ...AUTH_COLUMNS, passwordHash: users.passwordHash })
-        .from(users)
-        .where(eq(users.id, id));
+      const [row] = await db.select(CREDENTIAL_COLUMNS).from(users).where(eq(users.id, id));
       return row ? toAuthUser(row) : null;
     },
 

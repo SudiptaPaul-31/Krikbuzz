@@ -1,12 +1,16 @@
 'use client';
-// Account self-service (AUTHENTICATION.md §8.2, API §4.2 version 1.1): display name, password,
-// sign out everywhere, delete account. Forms follow DESIGN.md Forms: labels above 48px inputs,
-// errors under their field, one status line per section read out politely.
+// Account self-service (AUTHENTICATION.md §8.2, §18, §19; API §4.2): display name, password,
+// two-step sign-in, sign out everywhere, delete account. Google-only accounts have no password,
+// so they see neither the password nor the two-step forms, and confirm deletion with their email.
+// Forms follow DESIGN.md Forms: labels above 48px inputs, errors under their field, one status
+// line per section read out politely.
 // TEXT_LIMITS, not the schema module's constants: that module would pull zod into the page.
 import { TEXT_LIMITS } from '@krikbuzz/shared';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { QrCode } from '@/components/account/QrCode';
+import { PasswordField } from '@/components/auth/PasswordField';
 import { api, type ApiError } from '@/lib/api';
 import { setSession, signOut, useSession, type Session } from '@/lib/session';
 
@@ -20,6 +24,12 @@ const danger =
   'type-title h-12 rounded-control border border-wicket px-5 text-ink hover:bg-surface-2 active:scale-[0.98] disabled:text-muted';
 
 type Errors = Record<string, string>;
+
+interface Security {
+  hasPassword: boolean;
+  google: boolean;
+  twoFactor: { enabled: boolean; recoveryCodesLeft: number };
+}
 
 /** Field errors from a 400, or one form-level line for everything else. */
 function errorsOf(r: ApiError): Errors {
@@ -37,7 +47,7 @@ function Field(props: {
   id: string;
   label: string;
   error: string | undefined;
-  hint?: string;
+  hint?: string | undefined;
   value: string;
   onChange: (v: string) => void;
   input: React.InputHTMLAttributes<HTMLInputElement>;
@@ -180,32 +190,268 @@ function PasswordForm({ session }: { session: Session }) {
   return (
     <Section id="account-password" title="Password">
       <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-3" noValidate>
-        <Field
+        <PasswordField
           id="current-password"
           label="Current password"
           error={errors.currentPassword}
           value={values.currentPassword}
           onChange={(v) => setValues((s) => ({ ...s, currentPassword: v }))}
-          input={{ type: 'password', autoComplete: 'current-password' }}
         />
-        <Field
+        <PasswordField
           id="new-password"
           label="New password"
           error={errors.newPassword}
           hint={`At least ${TEXT_LIMITS.PASSWORD_MIN} characters. Other devices will be signed out.`}
           value={values.newPassword}
           onChange={(v) => setValues((s) => ({ ...s, newPassword: v }))}
-          input={{
-            type: 'password',
-            autoComplete: 'new-password',
-            minLength: TEXT_LIMITS.PASSWORD_MIN,
-          }}
+          isNew
         />
         <button type="submit" disabled={busy} className={secondary}>
           {busy ? 'Changing…' : 'Change password'}
         </button>
         <Status errors={errors} ok={ok} />
       </form>
+    </Section>
+  );
+}
+
+type TwoStep =
+  | { step: 'idle' }
+  | { step: 'password' }
+  | { step: 'scan'; secret: string; otpauthUri: string }
+  | { step: 'codes'; recoveryCodes: string[] };
+
+function TwoFactor({
+  session,
+  security,
+  reload,
+}: {
+  session: Session;
+  security: Security;
+  reload: () => void;
+}) {
+  const [state, setState] = useState<TwoStep>({ step: 'idle' });
+  const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
+  const [errors, setErrors] = useState<Errors>({});
+  const [ok, setOk] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const on = security.twoFactor.enabled;
+
+  const call = async <T,>(path: string, body: unknown) => {
+    setBusy(true);
+    setErrors({});
+    setOk(null);
+    const r = await api<T>(path, { method: 'POST', token: session.token, body });
+    setBusy(false);
+    if (!r.ok && r.status === 401 && r.code === 'UNAUTHORIZED') signOut();
+    return r;
+  };
+  const wrong = (r: ApiError): Errors =>
+    r.code === 'INVALID_CREDENTIALS'
+      ? { password: 'That password is incorrect.' }
+      : r.code === 'INVALID_TWO_FACTOR_CODE'
+        ? { code: r.message }
+        : errorsOf(r);
+
+  const start = async (e: FormEvent) => {
+    e.preventDefault();
+    const r = await call<{ secret: string; otpauthUri: string }>('/api/auth/2fa/setup', {
+      password,
+    });
+    if (r.ok) {
+      setPassword('');
+      setCode('');
+      setState({ step: 'scan', ...r.data });
+    } else setErrors(wrong(r));
+  };
+
+  const confirm = async (e: FormEvent) => {
+    e.preventDefault();
+    const r = await call<{ recoveryCodes: string[] }>('/api/auth/2fa/enable', { code });
+    if (r.ok) {
+      setCode('');
+      setState({ step: 'codes', recoveryCodes: r.data.recoveryCodes });
+    } else setErrors(wrong(r));
+  };
+
+  const turnOff = async (e: FormEvent) => {
+    e.preventDefault();
+    const r = await call<null>('/api/auth/2fa/disable', { password, code });
+    if (r.ok) {
+      setPassword('');
+      setCode('');
+      setOk('Two-step sign-in is off.');
+      reload();
+    } else setErrors(wrong(r));
+  };
+
+  const codeField = (label: string, allowRecovery: boolean) => (
+    <Field
+      id="two-step-code"
+      label={label}
+      error={errors.code}
+      hint={allowRecovery ? 'Or one of your recovery codes.' : undefined}
+      value={code}
+      onChange={setCode}
+      input={{
+        inputMode: allowRecovery ? 'text' : 'numeric',
+        autoComplete: 'one-time-code',
+        autoCapitalize: 'none',
+        spellCheck: false,
+        maxLength: allowRecovery ? 9 : 6,
+      }}
+    />
+  );
+
+  if (state.step === 'codes') {
+    const text = state.recoveryCodes.join('\n');
+    return (
+      <Section id="account-two-step" title="Two-step sign-in">
+        <p>Two-step sign-in is on. Save these recovery codes somewhere safe.</p>
+        <p className="type-small text-muted">
+          Each one signs you in once if you lose your phone. They won&rsquo;t be shown again.
+        </p>
+        <ul
+          aria-label="Recovery codes"
+          className="grid grid-cols-2 gap-2 rounded-control bg-surface-2 p-3 font-mono tabular-nums"
+        >
+          {state.recoveryCodes.map((c) => (
+            <li key={c}>{c}</li>
+          ))}
+        </ul>
+        <div className="flex flex-wrap gap-3">
+          <button
+            type="button"
+            className={secondary}
+            onClick={() =>
+              void navigator.clipboard?.writeText(text).then(
+                () => setCopied(true),
+                () => setCopied(false),
+              )
+            }
+          >
+            {copied ? 'Copied' : 'Copy codes'}
+          </button>
+          <a
+            className={`${secondary} inline-flex items-center`}
+            href={`data:text/plain;charset=utf-8,${encodeURIComponent(`Krikbuzz Live recovery codes for ${session.user.email}\n\n${text}\n`)}`}
+            download="krikbuzz-recovery-codes.txt"
+          >
+            Download
+          </a>
+        </div>
+        <button
+          type="button"
+          className={primary}
+          onClick={() => {
+            setState({ step: 'idle' });
+            reload();
+          }}
+        >
+          I&rsquo;ve saved them
+        </button>
+      </Section>
+    );
+  }
+
+  if (state.step === 'scan') {
+    return (
+      <Section id="account-two-step" title="Two-step sign-in">
+        <ol className="flex list-decimal flex-col gap-3 pl-5">
+          <li>
+            Scan this with an authenticator app (Google Authenticator, Microsoft Authenticator,
+            1Password and others).
+          </li>
+        </ol>
+        <QrCode text={state.otpauthUri} label="QR code for your authenticator app" />
+        <details className="type-small text-muted">
+          <summary className="cursor-pointer text-ink underline">Can&rsquo;t scan it?</summary>
+          <p className="mt-2">Type this key into the app instead:</p>
+          <p className="mt-1 font-mono text-ink break-all select-all" data-totp-secret>
+            {state.secret.match(/.{1,4}/g)?.join(' ')}
+          </p>
+        </details>
+        <form onSubmit={(e) => void confirm(e)} className="flex flex-col gap-3" noValidate>
+          {codeField('2. Enter the 6-digit code it shows', false)}
+          <button type="submit" disabled={busy} className={primary}>
+            {busy ? 'Checking…' : 'Turn on'}
+          </button>
+          <button
+            type="button"
+            className="type-small h-11 self-start text-muted underline"
+            onClick={() => setState({ step: 'idle' })}
+          >
+            Cancel
+          </button>
+          <Status errors={errors} ok={null} />
+        </form>
+      </Section>
+    );
+  }
+
+  return (
+    <Section id="account-two-step" title="Two-step sign-in">
+      {on ? (
+        <>
+          <p>
+            <span className="font-semibold">On.</span> Signing in needs a code from your
+            authenticator app.
+          </p>
+          <p className="type-small text-muted">
+            {security.twoFactor.recoveryCodesLeft} of 8 recovery codes left.
+          </p>
+          <form onSubmit={(e) => void turnOff(e)} className="flex flex-col gap-3" noValidate>
+            <PasswordField
+              id="two-step-password"
+              label="Your password"
+              error={errors.password}
+              value={password}
+              onChange={setPassword}
+            />
+            {codeField('Code', true)}
+            <button type="submit" disabled={busy} className={danger}>
+              {busy ? 'Turning off…' : 'Turn off two-step sign-in'}
+            </button>
+            <Status errors={errors} ok={ok} />
+          </form>
+        </>
+      ) : state.step === 'password' ? (
+        <form onSubmit={(e) => void start(e)} className="flex flex-col gap-3" noValidate>
+          <p className="type-small text-muted">Confirm it&rsquo;s you to set it up.</p>
+          <PasswordField
+            id="two-step-password"
+            label="Your password"
+            error={errors.password}
+            value={password}
+            onChange={setPassword}
+          />
+          <button type="submit" disabled={busy} className={secondary}>
+            {busy ? 'Checking…' : 'Continue'}
+          </button>
+          <Status errors={errors} ok={null} />
+        </form>
+      ) : (
+        <>
+          <p className="type-small text-muted">
+            Ask for a 6-digit code from an authenticator app as well as your password, so a stolen
+            password alone can&rsquo;t sign in.
+            {session.user.role === 'admin' ? ' Recommended for admin accounts.' : ''}
+          </p>
+          <button
+            type="button"
+            className={secondary}
+            onClick={() => {
+              setErrors({});
+              setState({ step: 'password' });
+            }}
+          >
+            Set up two-step sign-in
+          </button>
+          <Status errors={errors} ok={ok} />
+        </>
+      )}
     </Section>
   );
 }
@@ -241,9 +487,10 @@ function SignOutEverywhere({ session }: { session: Session }) {
   );
 }
 
-function DeleteAccount({ session }: { session: Session }) {
+function DeleteAccount({ session, hasPassword }: { session: Session; hasPassword: boolean }) {
   const router = useRouter();
   const [password, setPassword] = useState('');
+  const [confirmEmail, setConfirmEmail] = useState('');
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
 
@@ -255,7 +502,7 @@ function DeleteAccount({ session }: { session: Session }) {
     const r = await api<null>('/api/auth/me', {
       method: 'DELETE',
       token: session.token,
-      body: { password },
+      body: hasPassword ? { password } : { confirmEmail },
     });
     setBusy(false);
     if (r.ok) {
@@ -274,14 +521,24 @@ function DeleteAccount({ session }: { session: Session }) {
         shown as from &ldquo;Deleted fan&rdquo;.
       </p>
       <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-3" noValidate>
-        <Field
-          id="delete-password"
-          label="Your password"
-          error={errors.password}
-          value={password}
-          onChange={setPassword}
-          input={{ type: 'password', autoComplete: 'current-password' }}
-        />
+        {hasPassword ? (
+          <PasswordField
+            id="delete-password"
+            label="Your password"
+            error={errors.password}
+            value={password}
+            onChange={setPassword}
+          />
+        ) : (
+          <Field
+            id="delete-email"
+            label={`Type ${session.user.email} to confirm`}
+            error={errors.confirmEmail}
+            value={confirmEmail}
+            onChange={setConfirmEmail}
+            input={{ type: 'email', autoComplete: 'off', inputMode: 'email' }}
+          />
+        )}
         <button type="submit" disabled={busy} className={danger}>
           {busy ? 'Deleting…' : 'Delete my account'}
         </button>
@@ -291,8 +548,22 @@ function DeleteAccount({ session }: { session: Session }) {
   );
 }
 
+function useSecurity(session: Session | null) {
+  const [security, setSecurity] = useState<Security | null>(null);
+  const load = useCallback(() => {
+    if (!session) return;
+    void api<Security>('/api/auth/security', { token: session.token }).then((r) => {
+      if (r.ok) setSecurity(r.data);
+      else if (r.status === 401) signOut();
+    });
+  }, [session]);
+  useEffect(load, [load]);
+  return [security, load] as const;
+}
+
 export function AccountSettings() {
   const session = useSession();
+  const [security, reload] = useSecurity(session);
   if (!session) {
     return (
       <p>
@@ -305,12 +576,38 @@ export function AccountSettings() {
   }
   return (
     <div className="flex flex-col gap-5">
-      <p className="type-small text-muted">Signed in as {session.user.email}.</p>
+      <p className="type-small text-muted">
+        Signed in as {session.user.email}
+        {security?.google ? ' with Google' : ''}.
+      </p>
       {/* Keyed by user so the forms reset if another tab signs in as someone else. */}
       <NameForm key={`name-${session.user.id}`} session={session} />
-      <PasswordForm key={`pw-${session.user.id}`} session={session} />
+      {security?.hasPassword ? (
+        <>
+          <PasswordForm key={`pw-${session.user.id}`} session={session} />
+          <TwoFactor
+            key={`2fa-${session.user.id}`}
+            session={session}
+            security={security}
+            reload={reload}
+          />
+        </>
+      ) : security?.google ? (
+        <Section id="account-google" title="Sign-in">
+          <p className="type-small text-muted">
+            You sign in with Google, so there&rsquo;s no password here. Google&rsquo;s own security
+            settings, two-step verification included, protect this account.
+          </p>
+        </Section>
+      ) : null}
       <SignOutEverywhere session={session} />
-      <DeleteAccount key={`del-${session.user.id}`} session={session} />
+      {security ? (
+        <DeleteAccount
+          key={`del-${session.user.id}`}
+          session={session}
+          hasPassword={security.hasPassword}
+        />
+      ) : null}
       <button type="button" className={primary} onClick={signOut}>
         Sign out on this device
       </button>

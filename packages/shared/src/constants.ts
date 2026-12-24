@@ -77,6 +77,8 @@ export const RATE_LIMITS = {
   LOGIN_PER_ACCOUNT: { limit: 20, windowMs: 15 * MINUTE },
   SIGNUP_PER_IP_DEFAULT: { limit: 30, windowMs: MINUTE },
   SENSITIVE_PER_USER: { limit: 5, windowMs: 15 * MINUTE },
+  PASSWORD_RANGE_PER_IP: { limit: 60, windowMs: MINUTE },
+  GOOGLE_PER_IP: { limit: 20, windowMs: MINUTE },
   CHAT_PER_USER: { limit: 5, windowMs: 10_000 },
   ASK_PER_USER: { limit: 10, windowMs: MINUTE },
   PREDICTIONS_PER_USER: { limit: 30, windowMs: MINUTE },

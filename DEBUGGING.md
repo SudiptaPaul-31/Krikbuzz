@@ -193,6 +193,13 @@ text (AUTHENTICATION §13).
 | Login 401 for a correct password | Password stored before the SHA-256 pre-hash change; NFKC differences | Hash created date vs deploy | Never change hashing without a migration path; re-hash on next successful login only works if compare still succeeds |
 | 429 on login during testing | Per-IP (10/min) or per-email (20/15 min) limit | `RateLimit-Remaining`, `Retry-After` | Wait; in tests use unique emails and the test env limits |
 | All requests look like one IP (everyone rate limited together) | `trust proxy` wrong | Log `req.ip` once on production | Set the exact proxy hop count (ARCHITECTURE §13.1) |
+| No "Continue with Google" button | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` not both set | `curl $URL/api/auth/providers` → `{"google":false}` | Set both on the host (AUTHENTICATION §18.1) and redeploy |
+| Google shows `redirect_uri_mismatch` | The OAuth client lacks `PUBLIC_ORIGIN` + `/api/auth/google/callback` | Compare `PUBLIC_ORIGIN` with the client's Authorised redirect URIs | Add the exact URI (scheme, host, no trailing slash) |
+| Back on `/login?error=google_failed` after consenting | State cookie missing (other browser, blocked cookies, >10 min) or the token exchange failed (wrong secret) | Server log around the callback; is `kb_google_state` sent to `/api/auth/google/callback`? | Start again from the same browser; check the client secret |
+| `/login?error=google_email_taken` | A password account already has that email (no automatic linking, AUTHENTICATION D11) | `SELECT google_sub IS NULL FROM users WHERE email='…'` | Sign in with the password |
+| `INVALID_TWO_FACTOR_CODE` with a code that looks right | Phone clock more than ~30 s off, or the code was already used | Phone's automatic time setting | Turn on automatic time; wait for the next code |
+| A fan lost their phone and every recovery code | — | `SELECT totp_enabled_at FROM users WHERE email='…'` | After confirming identity out of band, an operator turns it off: `UPDATE users SET totp_secret=NULL, totp_pending_secret=NULL, totp_enabled_at=NULL, totp_last_step=NULL, totp_recovery_hashes='{}', token_version=token_version+1 WHERE email='…';` |
+| Two-step codes stop working for everyone after a secret rotation | `JWT_SECRET` changed without `JWT_SECRET_PREVIOUS`, so sealed authenticator secrets can't be opened (`totp_secret_unreadable` in logs) | Log search | Put the old secret back as `JWT_SECRET_PREVIOUS` (AUTHENTICATION §19.3) |
 
 ---
 
