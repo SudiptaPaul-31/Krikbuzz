@@ -19,6 +19,7 @@ test('admin forces a wicket; the fan page shows it', async ({ browser, baseURL }
 
   const fanContext = await browser.newContext();
   const fan = await fanContext.newPage();
+  // The wicket tint must keep text on the team-coloured score card readable.
   await fan.goto('/match/demo');
   await expect(fan.getByRole('list', { name: 'Ball by ball' })).toBeVisible({ timeout: 15_000 });
   const wicketsBefore = await fan.getByRole('img', { name: /^Wicket/ }).count();
@@ -33,6 +34,7 @@ test('admin forces a wicket; the fan page shows it', async ({ browser, baseURL }
   // arrives in between (it used to stay until the next ball).
   const wicketLine = fan.locator('header').getByText('Wicket', { exact: true });
   await expect(wicketLine).toBeVisible({ timeout: 20_000 });
+  await expectNoAxeViolations(fan, 'header during the wicket wash');
   await expect(wicketLine).toBeHidden({ timeout: 3_000 });
   await expect
     .poll(() => fan.getByRole('img', { name: /^Wicket/ }).count(), { timeout: 20_000 })

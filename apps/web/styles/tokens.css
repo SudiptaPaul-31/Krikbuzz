@@ -2,70 +2,52 @@
  * DESIGN.md tokens as CSS custom properties. This file is the only place hex values are allowed;
  * components use the Tailwind names mapped in globals.css (bg-canvas, text-ink, rounded-card …).
  *
- * Theme choice: night is the default. Day applies when the OS prefers light, unless the page
- * pins a theme with <html data-theme="night|day"> (the header menu sets it later).
+ * Two themes, each from a Color Hunt palette with neutral surfaces and one accent:
+ * day, "Daylight blue" (colorhunt.co/palette/f6f1f119a7ce146c94000000), is the default; night,
+ * "Black & ocean" (colorhunt.co/palette/0000000b60b040a2d8f0edcf), applies with
+ * <html data-theme="night">. lib/theme.ts sets the attribute from the fan's choice: day, dark, or
+ * auto by the time of day. 4s, 6s and wickets never share the accent's hue. Every text pair is AA
+ * (4.5:1) on canvas, surface and surface-2, also under the wicket tint.
  */
 
 :root,
-:root[data-theme='night'] {
-  color-scheme: dark;
-  --canvas: #0c0e0c;
-  --surface: #151815;
-  --surface-2: #1e221e;
-  --hairline: #2a2f2a;
-  --ink: #f2f0e8;
-  --muted: #9aa096;
-  --faint: #6b7168;
-  --accent: #ffc83d;
-  /* Night has no separate accent-ink: accent reads well as text on the dark canvas. */
-  --accent-ink: #ffc83d;
-  --on-accent: #14120a;
-  /* Text on four, six and wicket fills: on-accent at night, white by day (DESIGN.md chips). */
-  --on-outcome: #14120a;
-  --wicket: #ff4a3d;
-  --four: #3dd68c;
-  --six: #4fb3ff;
-  --elevation-raised: 0 8px 24px rgb(0 0 0 / 0.35);
-}
-
 :root[data-theme='day'] {
   color-scheme: light;
-  --canvas: #f5f2ea;
+  --canvas: #f5f6f8;
   --surface: #ffffff;
-  --surface-2: #ece8dd;
-  --hairline: #ddd7c8;
-  --ink: #16150f;
-  --muted: #5e5b50;
-  --faint: #9c978a;
-  --accent: #ffc83d;
-  --accent-ink: #8a6200;
-  --on-accent: #14120a;
+  --surface-2: #eceef2;
+  --hairline: #dde0e6;
+  --ink: #10141a;
+  --muted: #545b66;
+  --faint: #8a909a;
+  --accent: #146c94;
+  --accent-ink: #146c94;
+  --on-accent: #ffffff;
+  /* Text on four, six and wicket fills. */
   --on-outcome: #ffffff;
-  --wicket: #d92d20;
-  --four: #12865a;
-  --six: #1f6fd1;
-  --elevation-raised: 0 8px 24px rgb(22 21 15 / 0.12);
+  --wicket: #c8102e;
+  --four: #0b7a4b;
+  --six: #8a5a00;
+  --elevation-raised: 0 8px 24px rgb(16 20 26 / 0.12);
 }
 
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme='night']) {
-    color-scheme: light;
-    --canvas: #f5f2ea;
-    --surface: #ffffff;
-    --surface-2: #ece8dd;
-    --hairline: #ddd7c8;
-    --ink: #16150f;
-    --muted: #5e5b50;
-    --faint: #9c978a;
-    --accent: #ffc83d;
-    --accent-ink: #8a6200;
-    --on-accent: #14120a;
-    --on-outcome: #ffffff;
-    --wicket: #d92d20;
-    --four: #12865a;
-    --six: #1f6fd1;
-    --elevation-raised: 0 8px 24px rgb(22 21 15 / 0.12);
-  }
+:root[data-theme='night'] {
+  color-scheme: dark;
+  --canvas: #0a0b0d;
+  --surface: #121418;
+  --surface-2: #1b1e23;
+  --hairline: #262a31;
+  --ink: #eef0f3;
+  --muted: #9aa2ad;
+  --faint: #6d7580;
+  --accent: #40a2d8;
+  --accent-ink: #5cb4e6;
+  --on-accent: #04121c;
+  --on-outcome: #0a0b0d;
+  --wicket: #ff5a4f;
+  --four: #3ccf8e;
+  --six: #f2c14e;
+  --elevation-raised: 0 10px 30px rgb(0 0 0 / 0.55);
 }
 
 :root {
@@ -76,101 +58,19 @@
 }
 
 /*
- * The header block (score header and tabs) paints --hero-bg. Without a palette it is the plain
- * surface, so nothing changes. --page-* keep the page's own values for menus that open inside
- * the header (data-hero-off), since [data-hero] repaints text for the coloured header.
+ * Team colours for the score card (styles/fills.css). White text on each
+ * is AA, also under the wicket tint. An unknown team falls back to slate.
  */
 :root {
-  --hero-bg: var(--surface);
+  --team-mum: #1652b8;
+  --team-kol: #9c3508;
+  --team-other: #2b3240;
+  /* The page's own colours, kept for menus that open inside the coloured score card. */
   --page-ink: var(--ink);
   --page-muted: var(--muted);
+  --page-faint: var(--faint);
   --page-surface-2: var(--surface-2);
   --page-hairline: var(--hairline);
   --page-accent: var(--accent);
   --page-accent-ink: var(--accent-ink);
-}
-
-/*
- * Colour directions (PLAN 5.8), previewed with ?palette=stadium|pitch|pop on the match page.
- * Every text pair is AA (4.5:1) on canvas, surface and surface-2, and on each gradient stop.
- */
-:root[data-palette='stadium'] {
-  color-scheme: dark;
-  --canvas: #0d1030;
-  --surface: #161b45;
-  --surface-2: #212863;
-  --hairline: #2e3778;
-  --ink: #f4f3ff;
-  --muted: #a9b0e0;
-  --faint: #7880b8;
-  --accent: #ffd23f;
-  --accent-ink: #ffd23f;
-  --on-accent: #1a1400;
-  --on-outcome: #10122b;
-  --wicket: #ff5a5f;
-  --four: #2ee59d;
-  --six: #4cc9ff;
-  --elevation-raised: 0 10px 30px rgb(5 6 30 / 0.55);
-  --hero-bg: linear-gradient(135deg, #2a1b7a 0%, #4b1fa8 55%, #a3237f 100%);
-}
-
-:root[data-palette='pitch'] {
-  color-scheme: dark;
-  --canvas: #061c1a;
-  --surface: #0c2b27;
-  --surface-2: #143d37;
-  --hairline: #1f544c;
-  --ink: #effcf6;
-  --muted: #9fd0c0;
-  --faint: #6f9f90;
-  --accent: #ff9f1c;
-  --accent-ink: #ffb04a;
-  --on-accent: #1d1000;
-  --on-outcome: #061c1a;
-  --wicket: #ff5c7a;
-  --four: #3ee6a8;
-  --six: #5cb8ff;
-  --elevation-raised: 0 10px 30px rgb(0 10 8 / 0.55);
-  --hero-bg: linear-gradient(135deg, #0d6a54 0%, #0a5560 55%, #0b3f5e 100%);
-}
-
-:root[data-palette='pop'] {
-  color-scheme: light;
-  --canvas: #f3f4ff;
-  --surface: #ffffff;
-  --surface-2: #eceefe;
-  --hairline: #d9dcf5;
-  --ink: #15172e;
-  --muted: #545978;
-  --faint: #8d91b3;
-  --accent: #d6125b;
-  --accent-ink: #c00f51;
-  --on-accent: #ffffff;
-  --on-outcome: #ffffff;
-  --wicket: #d4141f;
-  --four: #0b7f50;
-  --six: #1d4ed8;
-  --elevation-raised: 0 10px 30px rgb(55 48 163 / 0.18);
-  --hero-bg: linear-gradient(135deg, #3730a3 0%, #6527c9 55%, #9d174d 100%);
-}
-
-/* Text on the coloured header: white, soft white and a warm yellow mark, in every palette. */
-:root[data-palette] [data-hero] {
-  color: var(--ink);
-  --ink: #ffffff;
-  --muted: rgb(255 255 255 / 0.82);
-  --surface-2: rgb(255 255 255 / 0.14);
-  --hairline: rgb(255 255 255 / 0.2);
-  --accent: #ffd23f;
-  --accent-ink: #ffd23f;
-}
-
-[data-hero-off] {
-  color: var(--ink);
-  --ink: var(--page-ink);
-  --muted: var(--page-muted);
-  --surface-2: var(--page-surface-2);
-  --hairline: var(--page-hairline);
-  --accent: var(--page-accent);
-  --accent-ink: var(--page-accent-ink);
 }

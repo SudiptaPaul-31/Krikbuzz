@@ -1,44 +1,51 @@
 ---
 # Design tokens. Guides below refer to these by name, e.g. {colors.night.accent}.
 name: Krikbuzz Live
-themes: [night, day]   # night is the default; day follows prefers-color-scheme: light
+themes: [day, night]   # day is the default; the fan picks Light, Dark or Auto (by time of day)
 colors:
-  night:
-    canvas: "#0C0E0C"      # page background, warm pitch-black
-    surface: "#151815"     # cards, sticky header, tab bar
-    surface-2: "#1E221E"   # pressed rows, inputs, skeletons
-    hairline: "#2A2F2A"    # dividers, input borders
-    ink: "#F2F0E8"         # primary text (chalk)
-    muted: "#9AA096"       # secondary text, captions
-    faint: "#6B7168"       # disabled, decorative only, never body text
-    accent: "#FFC83D"      # floodlight: the one action colour
-    on-accent: "#14120A"
-    wicket: "#FF4A3D"      # leather red: wickets and the LIVE dot only
-    four: "#3DD68C"        # turf green: fours only
-    six: "#4FB3FF"         # sky blue: sixes only
-  day:
-    canvas: "#F5F2EA"      # scorebook paper
-    surface: "#FFFFFF"
-    surface-2: "#ECE8DD"
-    hairline: "#DDD7C8"
-    ink: "#16150F"
-    muted: "#5E5B50"
-    faint: "#9C978A"
-    accent: "#FFC83D"      # fills only in day; use accent-ink for accent text
-    accent-ink: "#8A6200"
-    on-accent: "#14120A"
-    wicket: "#D92D20"
-    four: "#12865A"
-    six: "#1F6FD1"
+  day:                     # "Daylight blue", colorhunt.co/palette/f6f1f119a7ce146c94000000
+    canvas: "#F5F6F8"      # page background, cool paper
+    surface: "#FFFFFF"     # cards, tab bar, sheets
+    surface-2: "#ECEEF2"   # pressed rows, inputs, skeletons, plain chips
+    hairline: "#DDE0E6"    # dividers, input borders
+    ink: "#10141A"         # primary text
+    muted: "#545B66"       # secondary text, captions
+    faint: "#8A909A"       # disabled, decorative only, never body text
+    accent: "#146C94"      # deep sea blue: the one action colour, filled tab, selection
+    accent-ink: "#146C94"
+    on-accent: "#FFFFFF"
+    on-outcome: "#FFFFFF"  # text on four, six and wicket fills
+    wicket: "#C8102E"      # wickets and the Live dot only
+    four: "#0B7A4B"        # fours only
+    six: "#8A5A00"         # sixes only (amber, never the accent's blue)
+  night:                   # "Black & ocean", colorhunt.co/palette/0000000b60b040a2d8f0edcf
+    canvas: "#0A0B0D"
+    surface: "#121418"
+    surface-2: "#1B1E23"
+    hairline: "#262A31"
+    ink: "#EEF0F3"
+    muted: "#9AA2AD"
+    faint: "#6D7580"
+    accent: "#40A2D8"      # ocean blue
+    accent-ink: "#5CB4E6"
+    on-accent: "#04121C"
+    on-outcome: "#0A0B0D"
+    wicket: "#FF5A4F"
+    four: "#3CCF8E"
+    six: "#F2C14E"
+  team:                    # the score card while that side bats, white text on each
+    MUM: "#1652B8"         # Mumbai Monsoons
+    KOL: "#9C3508"         # Kolkata Comets
+    other: "#2B3240"
 typography:
   family: "Archivo, system-ui, -apple-system, 'Segoe UI', sans-serif"   # variable, wdth 62–125
   numerals: "font-variant-numeric: tabular-nums lining-nums"            # on every number
-  score:    { size: 44px, weight: 800, wdth: 75, line-height: 1.0,  tracking: -0.02em }
-  display:  { size: 28px, weight: 750, wdth: 85, line-height: 1.1,  tracking: -0.015em }
-  title:    { size: 18px, weight: 650, wdth: 100, line-height: 1.3, tracking: -0.005em }
+  score:    { size: 44px, weight: 600, wdth: 75, line-height: 1.0,  tracking: -0.02em }
+  display:  { size: 28px, weight: 600, wdth: 85, line-height: 1.1,  tracking: -0.015em }
+  title:    { size: 18px, weight: 600, wdth: 100, line-height: 1.3, tracking: -0.005em }
   body:     { size: 15px, weight: 420, wdth: 100, line-height: 1.5, tracking: 0 }
   small:    { size: 13px, weight: 450, wdth: 100, line-height: 1.4, tracking: 0 }
-  label:    { size: 11px, weight: 650, wdth: 110, line-height: 1.2, tracking: 0.08em, case: uppercase }
+  label:    { size: 12px, weight: 500, wdth: 100, line-height: 1.2, tracking: 0.01em, case: sentence }
 rounded:
   chip: 8px
   control: 12px
@@ -80,30 +87,45 @@ thing besides the score, it shows this.
 
 ## Colors
 
-| Token | Night | Day | Use |
+Two themes, each built from a popular Color Hunt palette: neutral surfaces and one accent, with
+the colour spent on content (the team's score card, 4s, 6s and wickets) rather than on chrome.
+**Light ("Daylight blue") is the default.** The header menu offers Light, Dark ("Black & ocean")
+and Auto, which follows the fan's clock: light from 6 am to 6 pm, dark in the evening, so a
+morning match is light and an evening match dark. The choice is kept on the device
+(`lib/theme.ts`) and applied before the first paint.
+
+| Token | Day | Night | Use |
 |---|---|---|---|
-| canvas | #0C0E0C | #F5F2EA | Page background |
-| surface | #151815 | #FFFFFF | Sticky header, cards, tab bar, sheets |
-| surface-2 | #1E221E | #ECE8DD | Inputs, pressed rows, skeleton blocks |
-| hairline | #2A2F2A | #DDD7C8 | 1px dividers, input borders, chip outlines |
-| ink | #F2F0E8 | #16150F | Headings, body, score numerals |
-| muted | #9AA096 | #5E5B50 | Secondary text, timestamps, "as of" tags |
-| faint | #6B7168 | #9C978A | Disabled controls, empty pips. Never for text you must read |
-| accent | #FFC83D | #FFC83D | Primary button fill, active tab underline, selected prediction, focus ring |
-| accent-ink | — | #8A6200 | Accent used as text on day canvas (links, "Live" pill text) |
-| on-accent | #14120A | #14120A | Text and icons on accent fills |
-| wicket | #FF4A3D | #D92D20 | Wicket chip, wicket moment, the LIVE dot |
-| four | #3DD68C | #12865A | Four chip and its moment |
-| six | #4FB3FF | #1F6FD1 | Six chip and its moment |
+| canvas | #F5F6F8 | #0A0B0D | Page background |
+| surface | #FFFFFF | #121418 | Tab bar, cards, sheets |
+| surface-2 | #ECEEF2 | #1B1E23 | Inputs, pressed rows, skeletons, plain chips |
+| hairline | #DDE0E6 | #262A31 | 1px dividers, input borders, chip outlines |
+| ink | #10141A | #EEF0F3 | Headings, body |
+| muted | #545B66 | #9AA2AD | Secondary text, timestamps |
+| faint | #8A909A | #6D7580 | Disabled controls, empty pips. Never for text you must read |
+| accent | #146C94 | #40A2D8 | Primary button, the open tab's pill, selected prediction, focus ring |
+| accent-ink | #146C94 | #5CB4E6 | Accent used as text |
+| on-accent | #FFFFFF | #04121C | Text on accent fills |
+| on-outcome | #FFFFFF | #0A0B0D | Text on four, six and wicket fills |
+| wicket | #C8102E | #FF5A4F | Wicket chip and row, wicket moment, the Live dot |
+| four | #0B7A4B | #3CCF8E | Four chip and row |
+| six | #8A5A00 | #F2C14E | Six chip and row |
+| team MUM / KOL | #1652B8 / #9C3508 | same | The score card while that side bats |
+
+**Colour fills** (`styles/fills.css`): colour covers whole areas, solid, never as a gradient or a glow.
+
+- The score card is the batting team's colour with white text, and changes when the innings does.
+- The open tab is a filled accent pill.
+- A 4, 6 or wicket tints its whole feed row (14%) with a 4px solid bar on the left.
+- Each prediction range is its own tile (accent, four, six); the pick fills solid.
 
 **Rules**
 
-- **Accent budget: one per screen.** The accent marks the thing to do next: "Predict over 17", "Send", "Sign in". If two things want it, one of them is secondary.
-- Outcome colours never leave the cricket. No green "success" toasts, no red "delete" buttons borrowed from the wicket colour. System feedback uses ink on surface with an icon; errors use the wicket colour only as a 2px left rule plus text, so nobody mistakes an error for a dismissal.
-- Dots, singles, twos and threes are **ink on surface-2** chips. Wides, no-balls, byes and leg byes are **outlined** chips (hairline border, muted text). Colour is earned by a boundary or a wicket.
-- Night is the default because most cricket is watched in the evening and the scoreboard reads best light-on-dark. Both themes ship; neither is an afterthought.
-- Never put accent text on day canvas (fails contrast); use accent-ink.
-- All text pairs meet WCAG AA; ink and muted on canvas and surface meet AAA in night.
+- **Accent budget: one per screen** outside the fills above. The accent marks the thing to do next.
+- Outcome colours never leave the cricket. No green "success" toasts, no red "delete" buttons borrowed from the wicket colour.
+- Dots, singles, twos and threes are ink on surface-2 chips. Extras are outlined chips. Colour is earned by a boundary or a wicket.
+- A six is never the accent's hue, so the eye never confuses "a six" with "tap here".
+- All text pairs meet WCAG AA in both themes, also under the wicket tint and on both team colours.
 
 ## Typography
 
@@ -114,18 +136,18 @@ numerals, normal for reading, slightly expanded for labels. Self-host the woff2 
 
 | Token | Size / line | Weight | Width | Tracking | Use |
 |---|---|---|---|---|---|
-| score | 44 / 1.0 | 800 | 75 | -0.02em | `141/4` in the header. One per screen |
-| display | 28 / 1.1 | 750 | 85 | -0.015em | Page titles, innings-summary headline, result toasts ("+10") |
-| title | 18 / 1.3 | 650 | 100 | -0.005em | Card titles, player names in the header, section heads |
+| score | 44 / 1.0 | 600 | 75 | -0.02em | `141/4` in the header. One per screen |
+| display | 28 / 1.1 | 600 | 85 | -0.015em | Page titles, innings-summary headline, result toasts ("+10") |
+| title | 18 / 1.3 | 600 | 100 | -0.005em | Card titles, player names in the header, section heads |
 | body | 15 / 1.5 | 420 | 100 | 0 | Commentary, chat, answers |
 | small | 13 / 1.4 | 450 | 100 | 0 | Figures (`3-0-24-1`), timestamps, helper text |
-| label | 11 / 1.2 | 650 | 110 | 0.08em, uppercase | Tab names, chip text, "CRR", "TARGET", status pill |
+| label | 12 / 1.2 | 500 | 100 | 0.01em | Chip text, "Run rate", "Target", status pill, table heads |
 
 - **Every number is tabular** (`tabular-nums lining-nums`) so scores, overs and leaderboard points never jiggle as they change.
 - Score numerals sit on their own; the overs (`16.3 ov`) sit beside them at title size in muted, baseline-aligned.
 - Commentary is body text, sentence case, never italic, never in quotes.
-- Uppercase is for labels only. Headlines and buttons are sentence case.
-- Minimum readable size is 13px. 11px labels must be uppercase, bold and short (one or two words).
+- Sentence case everywhere, labels included; no uppercase tracked labels. Weights stay at 600 or below: hierarchy comes from size and colour.
+- Minimum readable size is 13px; 12px labels are one or two words.
 
 ## Layout
 
@@ -222,10 +244,10 @@ Motion is the engagement layer, and it only fires on cricket.
 
 ### Scoreboard header
 
-The most important component. Opaque surface, hairline bottom, sticky.
+The most important component. Sticky, filled with the batting team's colour (white text), so the side at the crease is clear at a glance.
 
 - **Row 1:** batting team short name (label) · connection pill on the right.
-- **Row 2:** score in `score` style (`141/4`), overs beside it in title/muted (`16.3 ov`). Right side: `CRR 8.54` in small; in the 2nd innings `TARGET 178` and `RRR 11.10` stack here instead.
+- **Row 2:** score in `score` style (`141/4`), overs beside it in title/muted (`16.3 ov`). Right side: `Run rate 8.54` in small; in the 2nd innings `Target 178` and `Need 11.10` stack here instead.
 - **Row 3:** two batter lines and the bowler line, small: `Arjun Rao* 48 (31)` / `Dev Iyer 12 (9)` / `Kabir Sen 3-0-24-1`. The striker's asterisk is accent-coloured, the only accent in the header.
 - **Row 4: the over strip.** Six pips (faint when empty, ink when bowled, outcome colour when the ball was a 4/6/W) and, beneath them, the last six delivery chips.
 - **Collapsed state** (after 80px of scroll): one 56px row: `141/4 · 16.3 ov` + last three chips + pill. Transition at base speed.
@@ -263,7 +285,7 @@ Full radius, label style, 24px tall.
 
 ### Tabs
 
-Five equal tabs under the header, label style, 44px tall. Active tab: ink text + 2px accent underline. Inactive: muted. Arrow keys move between tabs, `aria-selected` set. Chat shows an unread count in a small surface-2 pill; nothing else gets a badge.
+Five equal tabs under the header, small text, in a 48px bar. Active tab: a filled accent pill, 36px tall, on-accent text. Inactive: muted. Arrow keys move between tabs, `aria-selected` set. Chat shows an unread count in a small surface-2 pill; nothing else gets a badge.
 
 ### Predict card
 

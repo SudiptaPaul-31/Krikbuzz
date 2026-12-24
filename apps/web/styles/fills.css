@@ -1,0 +1,111 @@
+/*
+ * Colour fills (PLAN 5.8): colour covers whole areas, solid, never as a gradient or glow. The score
+ * card takes the batting team's colour, the open tab is a filled pill, 4s, 6s and wickets tint
+ * their feed rows, and each prediction range is its own tile. Unlayered, so these win over
+ * Tailwind's utilities.
+ */
+
+/* Score card: the batting team's colour, white text. */
+[data-team-card] {
+  --team-bg: var(--team-other);
+  isolation: isolate;
+  background: var(--team-bg);
+  border-color: transparent;
+  --ink: #fff;
+  --muted: rgb(255 255 255 / 0.9);
+  --faint: rgb(255 255 255 / 0.72);
+  --hairline: rgb(255 255 255 / 0.22);
+  --surface-2: rgb(255 255 255 / 0.16);
+  --accent: #fff;
+  --accent-ink: #fff;
+  color: var(--ink);
+}
+[data-team-card][data-team='MUM'] {
+  --team-bg: var(--team-mum);
+}
+[data-team-card][data-team='KOL'] {
+  --team-bg: var(--team-kol);
+}
+/* A red W gets a light ring on the team colour, so it still reads on blue or orange. */
+[data-team-card] [data-chip='wicket'] {
+  box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.5);
+}
+/* Menus that open from the card go back to the page's colours. */
+[data-page-colors] {
+  --ink: var(--page-ink);
+  --muted: var(--page-muted);
+  --faint: var(--page-faint);
+  --surface-2: var(--page-surface-2);
+  --hairline: var(--page-hairline);
+  --accent: var(--page-accent);
+  --accent-ink: var(--page-accent-ink);
+  color: var(--ink);
+}
+
+/* Tabs: the open tab is a filled pill in the accent. */
+[data-tabbar] [role='tablist'] {
+  gap: 4px;
+  padding: 6px 8px;
+}
+[data-tabbar] [role='tab'] {
+  height: 36px;
+  border: 0;
+  border-radius: 9999px;
+  transition:
+    background-color 160ms var(--ease-krik-out),
+    color 160ms var(--ease-krik-out);
+}
+[data-tabbar] [role='tab'][aria-selected='true'] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* Feed: a boundary or a wicket tints its whole row, with a solid bar on the left edge. */
+li[data-outcome='four'],
+li[data-outcome='six'],
+li[data-outcome='wicket'] {
+  --row-tone: var(--four);
+  margin-inline: -16px;
+  padding-inline: 16px;
+  background: color-mix(in srgb, var(--row-tone) 14%, transparent);
+  box-shadow: inset 4px 0 0 var(--row-tone);
+}
+li[data-outcome='six'] {
+  --row-tone: var(--six);
+}
+li[data-outcome='wicket'] {
+  --row-tone: var(--wicket);
+}
+@media (min-width: 640px) {
+  li[data-outcome] {
+    margin-inline: -24px;
+    padding-inline: 24px;
+  }
+}
+
+/* Predict: each range is its own colour tile; the pick fills solid. */
+[data-bucket] {
+  --tile: var(--accent);
+  --tile-ink: var(--on-accent);
+  background: color-mix(in srgb, var(--tile) 16%, var(--surface));
+  box-shadow: inset 4px 0 0 var(--tile);
+}
+[data-bucket='6-10'] {
+  --tile: var(--four);
+  --tile-ink: var(--on-outcome);
+}
+[data-bucket='11+'] {
+  --tile: var(--six);
+  --tile-ink: var(--on-outcome);
+}
+[data-bucket][aria-pressed='true'] {
+  background: var(--tile);
+  color: var(--tile-ink);
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-tabbar] [role='tab'] {
+    transition: none;
+  }
+}

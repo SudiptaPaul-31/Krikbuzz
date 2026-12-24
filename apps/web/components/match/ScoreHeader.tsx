@@ -28,7 +28,7 @@ export function ScoreHeader({
   collapsed = false,
 }: ScoreHeaderProps) {
   const moment = useMoment(recent.at(-1));
-  // The header block's background (bg-hero) sits on the sticky wrapper; the wash lies over it.
+  // The header block's background sits on the sticky wrapper; the wash lies over it.
   const wash =
     moment?.kind === 'wicket' ? (
       <span
@@ -57,13 +57,15 @@ export function ScoreHeader({
   if (collapsed && state && score) {
     return (
       <header
+        data-team-card
+        data-team={state.battingTeam.id}
         className={`relative flex h-14 items-center gap-3 border-b border-hairline px-4 sm:px-6`}
       >
         <p
           className="type-title flex items-baseline gap-1.5"
           aria-label={`${state.battingTeam.name} ${score.runs} for ${score.wickets} after ${score.overs} overs`}
         >
-          <span className="font-bold">
+          <span className="font-semibold">
             {score.runs}/{score.wickets}
           </span>
           <span className="type-small text-muted">· {score.overs} ov</span>
@@ -83,6 +85,8 @@ export function ScoreHeader({
   }
   return (
     <header
+      data-team-card
+      data-team={state?.battingTeam.id}
       className={`relative flex flex-col gap-3 border-b border-hairline px-4 pt-3 pb-4 sm:px-6`}
     >
       <div className="flex items-center justify-between gap-2">
@@ -116,14 +120,14 @@ export function ScoreHeader({
                   <dd className="text-ink">{score.target}</dd>
                   {state.requiredRate !== null ? (
                     <>
-                      <dt className="type-label self-center">RRR</dt>
+                      <dt className="type-label self-center">Need</dt>
                       <dd className="text-ink">{state.requiredRate.toFixed(2)}</dd>
                     </>
                   ) : null}
                 </>
               ) : (
                 <>
-                  <dt className="type-label self-center">CRR</dt>
+                  <dt className="type-label self-center">Run rate</dt>
                   <dd className="text-ink">{score.runRate.toFixed(2)}</dd>
                 </>
               )}

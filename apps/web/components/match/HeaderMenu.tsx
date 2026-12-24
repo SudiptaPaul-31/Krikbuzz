@@ -1,5 +1,5 @@
 'use client';
-// The header menu: "Notify me of wickets" (API §4.10, FEATURES F17) and "Announce every ball"
+// The header menu: the theme (lib/theme.ts), "Notify me of wickets" (API §4.10, FEATURES F17) and "Announce every ball"
 // (DESIGN.md Accessibility), which makes the live region read out every delivery instead of only
 // wickets, boundaries and over ends.
 import Link from 'next/link';
@@ -7,6 +7,8 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { setAnnounceEveryBall, useAnnounceEveryBall } from '@/lib/announcer';
 import { disablePush, enablePush, needsHomeScreen, pushState, type PushState } from '@/lib/push';
 import { useSession } from '@/lib/session';
+import { setThemeChoice, useThemeChoice, type ThemeChoice } from '@/lib/theme';
+import { Segmented } from '../ui/Segmented';
 import { Icon } from '../ui/Icon';
 
 const PUSH_NOTES: Record<PushState, string> = {
@@ -82,6 +84,32 @@ function WicketAlerts() {
   );
 }
 
+const THEME_OPTIONS: Array<{ value: ThemeChoice; label: string }> = [
+  { value: 'day', label: 'Light' },
+  { value: 'night', label: 'Dark' },
+  { value: 'auto', label: 'Auto' },
+];
+
+function ThemeSetting() {
+  const choice = useThemeChoice();
+  return (
+    <div className="flex flex-col gap-2 border-b border-hairline pb-3">
+      <span>Theme</span>
+      <Segmented
+        label="Theme"
+        value={choice}
+        options={THEME_OPTIONS}
+        onChange={(v) => setThemeChoice(v as ThemeChoice)}
+      />
+      <p className="type-small text-muted">
+        {choice === 'auto'
+          ? 'Light from 6 am to 6 pm, dark in the evening.'
+          : 'Auto follows the time of day.'}
+      </p>
+    </div>
+  );
+}
+
 export function HeaderMenu() {
   const session = useSession();
   const [open, setOpen] = useState(false);
@@ -127,9 +155,11 @@ export function HeaderMenu() {
         <div
           ref={panel}
           id={id}
-          data-hero-off
+
+          data-page-colors
           className="absolute top-12 right-0 z-30 flex w-72 flex-col gap-3 rounded-card border border-hairline bg-surface p-3 shadow-raised"
         >
+          <ThemeSetting />
           <WicketAlerts />
           <div>
             <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3">

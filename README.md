@@ -574,6 +574,7 @@ Results are only ever copied from real runs. A _TBD_ is better than an estimate.
 
 | Date | Change |
 |---|---|
+| 24 Dec 2026 | New look: light "Daylight blue" by default and a dark "Black & ocean" theme, picked from Color Hunt, with Light / Dark / Auto in the menu (Auto is light 6 am to 6 pm); the score card takes the batting team's colour, the open tab is a filled pill, 4s, 6s and wickets tint their feed rows, prediction ranges are colour tiles; sentence-case labels and lighter weights; the wicket highlight now clears after 1.2 s |
 | 24 Dec 2026 | Account management: rename, change password (other devices signed out), sign out everywhere and delete account on a new `/account` page; admins list, search and delete fan accounts on `/admin`; an empty POST is no longer refused as non-JSON; 20 new contract tests and 4 new browser tests |
 | 23 Dec 2026 | Security and operations: CSP with a per-request nonce and security headers on every page, `GET /api/openapi.json` with contract tests over its route table, optional retention job, `pnpm restore:drill` with a ledger consistency check, `pnpm audit` clean |
 | 23 Dec 2026 | Load test on the live site: 500 clients (p99 231 ms) and 1,000 clients (p99 628 ms) for 5 minutes each, 0 missed and 0 duplicated balls; `load-ws.ts` now separates mid-stream gaps from clients still reconnecting at the end |

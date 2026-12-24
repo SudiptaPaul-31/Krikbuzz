@@ -17,6 +17,7 @@ export function DeliveryChip({ ball, className = '' }: { ball: WireBall; classNa
   return (
     <span
       role="img"
+      data-chip={chip.tone}
       aria-label={chip.label}
       className={`inline-grid h-7 min-w-7 shrink-0 place-items-center rounded-chip px-1.5 text-[13px] leading-none font-bold ${TONE[chip.tone]} ${className}`}
     >

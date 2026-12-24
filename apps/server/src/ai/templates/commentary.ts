@@ -15,7 +15,7 @@ export const COMMENTARY_TEMPLATES: Readonly<Record<CommentaryEvent, readonly Lin
     (f) => `${last(f.bowler)} to ${last(f.batter)}, no run.`,
     (f) => `Dot ball. ${last(f.batter)} defends it back to ${last(f.bowler)}.`,
     (f) => `${last(f.batter)} blocks, and ${last(f.bowler)} keeps it tight.`,
-    (f) => `Beaten! ${last(f.bowler)} gets it past the edge of ${last(f.batter)}.`,
+    (f) => `Beaten. ${last(f.bowler)} gets it past the edge of ${last(f.batter)}.`,
     (f) => `Good length from ${last(f.bowler)}, ${last(f.batter)} leaves it alone.`,
   ],
   single: [

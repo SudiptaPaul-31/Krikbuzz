@@ -21,7 +21,6 @@ import { LivePanel } from './LivePanel';
 import { PredictPanel } from './PredictPanel';
 import { ResultToast } from './ResultToast';
 import { ScoreHeader } from './ScoreHeader';
-import { PalettePicker } from './PalettePicker';
 import { ScorecardPanel } from './ScorecardPanel';
 import { panelId, tabId, TABS, Tabs, type TabId } from './Tabs';
 
@@ -136,7 +135,7 @@ export function MatchCentre({ matchId }: { matchId: string }) {
   return (
     <div className="mx-auto flex w-full justify-center gap-6 lg:max-w-[944px]">
       <div className="flex min-h-dvh w-full max-w-[560px] flex-col pb-[env(safe-area-inset-bottom)]">
-        <div data-hero className="bg-hero sticky top-0 z-20">
+        <div className="sticky top-0 z-20 bg-surface">
           <ScoreHeader
             state={state}
             score={score}
@@ -152,7 +151,6 @@ export function MatchCentre({ matchId }: { matchId: string }) {
             unreadChat={chatVisible ? 0 : chatCount - seenChat}
           />
         </div>
-        <PalettePicker />
         <main id="main" className="flex flex-1 flex-col">
           <h1 className="sr-only">Live match</h1>
           <Announcer store={store} />

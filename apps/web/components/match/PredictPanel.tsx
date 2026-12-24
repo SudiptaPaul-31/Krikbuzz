@@ -168,6 +168,7 @@ export function PredictPanel({
               return (
                 <button
                   key={bucket}
+                  data-bucket={bucket}
                   type="button"
                   disabled={disabled}
                   aria-pressed={chosen}

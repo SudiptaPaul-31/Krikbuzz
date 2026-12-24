@@ -1,7 +1,7 @@
 // Rows of the Live feed (DESIGN.md Feed row): a delivery with its commentary, or a scorebook
 // ruling for an over end, innings end or new game. Rows sit on canvas, split by hairlines.
 import type { BallMessage } from '@krikbuzz/shared';
-import { dismissalLine, plainLine } from '@/lib/delivery';
+import { chipFor, dismissalLine, plainLine } from '@/lib/delivery';
 import type { FeedEvent } from '@/stores/match-store';
 import { DeliveryChip } from './DeliveryChip';
 
@@ -11,6 +11,7 @@ export function BallRow({ ball, pending = false }: { ball: BallMessage; pending?
   return (
     <li
       data-seq={ball.seq}
+      data-outcome={chipFor(ball).tone}
       className="grid animate-row-in grid-cols-[44px_auto_1fr] items-start gap-3 border-b border-hairline py-3"
     >
       <span className="type-small pt-1 text-muted">{ball.display}</span>

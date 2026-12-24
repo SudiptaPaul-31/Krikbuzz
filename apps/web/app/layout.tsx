@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
+import { headers } from 'next/headers';
 import { connection } from 'next/server';
 import type { ReactNode } from 'react';
+import { THEME_COLOR, THEME_SCRIPT } from '@/lib/theme';
 import '../styles/globals.css';
 
 // Archivo variable (SIL OFL), self-hosted from @fontsource-variable/archivo: one file with the
@@ -31,16 +33,22 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
-  colorScheme: 'dark light',
-  themeColor: '#0c0e0c',
+  colorScheme: 'light dark',
+  // The default theme's canvas; THEME_SCRIPT switches it for the dark theme.
+  themeColor: THEME_COLOR.day,
 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   // Rendered per request: the CSP nonce (middleware.ts) changes every time, and Next can only put
   // it on the scripts of a page it renders now.
   await connection();
+  const nonce = (await headers()).get('x-nonce') ?? undefined;
   return (
-    <html lang="en" className={archivo.variable}>
+    // The theme script sets data-theme before React loads, so React must not object to it.
+    <html lang="en" className={archivo.variable} suppressHydrationWarning>
+      <head>
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body>
         <a
           href="#main"
