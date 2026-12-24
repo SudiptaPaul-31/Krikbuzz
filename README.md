@@ -614,6 +614,7 @@ Results are only ever copied from real runs. A _TBD_ is better than an estimate.
 
 | Date | Change |
 |---|---|
+| 24 Dec 2026 | Boundary rain: on a live four or six, small 4 or 6 tiles in the match's colours fall once across the screen (about 2 s, skipped under reduced motion) |
 | 24 Dec 2026 | Judging-day polish: one-tap guest accounts (`POST /api/auth/guest`) from the signed-out Predict, Chat and Ask tabs and the sign-in page; a link preview card (Open Graph image) for the site; commentary templates grow to 60+ lines and no line repeats within an over |
 | 24 Dec 2026 | Uptime monitor live: UptimeRobot checks `/api/health` and `/match/demo` every 5 minutes with email alerts |
 | 24 Dec 2026 | Free fixes for judging: Ask answers by rule when Claude is off (offline eval 11/20 → 20/20, 0 invented numbers); local filter phrase rules for threats, hate, insults and spam (34/60 → 60/60, 0 harmless lines blocked), both with held-out tests; README status, progress, requirement rows and Known limits brought up to date; screenshots and a wicket GIF |

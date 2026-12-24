@@ -208,6 +208,24 @@
     transform: scale(1.08);
   }
 }
+/* Boundary rain: a small 4 or 6 tile falls from above the screen to below it, drifting and
+   turning a little. Transform and opacity only; each drop's timing and drift are set inline. */
+@keyframes krik-rain {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -12vh, 0) rotate(0deg);
+  }
+  8% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(var(--rain-drift, 0px), 105vh, 0) rotate(var(--rain-spin, 0deg));
+  }
+}
 /* A changed score digit rolling up into its slot. */
 @keyframes krik-roll-in {
   from {
@@ -263,6 +281,11 @@
 @utility animate-moment-pop {
   animation: krik-moment-pop 1.2s var(--ease-krik-out) forwards;
 }
+@utility animate-rain {
+  animation-name: krik-rain;
+  animation-timing-function: cubic-bezier(0.3, 0.1, 0.7, 1);
+  animation-fill-mode: both;
+}
 @utility animate-roll-in {
   animation: krik-roll-in var(--duration-base) var(--ease-krik-out);
 }
@@ -283,6 +306,7 @@
 @media (prefers-reduced-motion: reduce) {
   .wicket-wash,
   .animate-moment-pop,
+  .animate-rain,
   .animate-breath,
   .animate-spin-slow {
     animation: none !important;
