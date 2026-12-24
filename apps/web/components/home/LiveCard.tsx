@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { DeliveryChip } from '../match/DeliveryChip';
+import { RollingNumber } from '../ui/RollingNumber';
 
 const REFRESH_MS = 4000;
 
@@ -70,7 +71,12 @@ export function LiveCard({ matchId }: { matchId: string }) {
         <span className="type-title">{state.battingTeam.name}</span>
         <span className="flex items-baseline gap-3">
           <span className="type-hero">
-            {score.runs}/{score.wickets}
+            <span aria-hidden="true">
+              <RollingNumber value={score.runs} />/<RollingNumber value={score.wickets} />
+            </span>
+            <span className="sr-only">
+              {score.runs}/{score.wickets}
+            </span>
           </span>
           <span className="type-title text-muted">{score.overs} ov</span>
         </span>

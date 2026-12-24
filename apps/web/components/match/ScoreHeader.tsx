@@ -4,6 +4,7 @@
 import type { BallMessage, MatchState, Score } from '@krikbuzz/shared';
 import { dismissalLine } from '@/lib/delivery';
 import { useMoment } from '@/lib/use-moment';
+import { RollingNumber } from '../ui/RollingNumber';
 import { MomentPop } from './MomentPop';
 import type { ConnectionStatus } from '@/lib/ws-client';
 import { ConnectionPill } from './ConnectionPill';
@@ -67,7 +68,7 @@ export function ScoreHeader({
           aria-label={`${state.battingTeam.name} ${score.runs} for ${score.wickets} after ${score.overs} overs`}
         >
           <span className="font-semibold">
-            {score.runs}/{score.wickets}
+            <RollingNumber value={score.runs} />/<RollingNumber value={score.wickets} />
           </span>
           <span className="type-small text-muted">· {score.overs} ov</span>
         </p>
@@ -110,7 +111,7 @@ export function ScoreHeader({
               aria-label={`${state.battingTeam.name} ${score.runs} for ${score.wickets} after ${score.overs} overs`}
             >
               <span className="type-score">
-                {score.runs}/{score.wickets}
+                <RollingNumber value={score.runs} />/<RollingNumber value={score.wickets} />
               </span>
               <span className="type-title text-muted">{score.overs} ov</span>
             </p>

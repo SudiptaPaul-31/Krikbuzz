@@ -2,13 +2,15 @@
 // The leaderboard (DESIGN.md Leaderboard): 48px rows, rank 1 in ink, the rest muted, no medals.
 // Your row is pinned to the bottom when you are outside the top 20. Refreshes after each over.
 import type { LeaderboardEntry } from '@krikbuzz/shared';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { useForcedState } from '@/lib/forced-state';
 import type { Session } from '@/lib/session';
+import { useFlip } from '@/lib/use-flip';
 import { useMatchView } from '@/lib/use-match-feed';
 import type { MatchStore, MatchView } from '@/stores/match-store';
 import { Icon } from '../ui/Icon';
+import { RollingNumber } from '../ui/RollingNumber';
 import { Segmented } from '../ui/Segmented';
 
 type Scope = 'all' | 'game';
@@ -60,6 +62,13 @@ export function LeaderboardPanel({
   const shownFailed = forced === 'error' || (failed && !forced);
   const meId = session?.user.id;
   const meInTop = shownBoard?.leaderboard.some((e) => e.userId === meId) ?? false;
+  // Rows slide to their new rank when an over is scored; switching scope just swaps the list.
+  const listRef = useRef<HTMLOListElement>(null);
+  useFlip(
+    listRef,
+    shownBoard?.leaderboard.map((e) => `${e.userId}:${e.rank}`).join(',') ?? '',
+    scope,
+  );
 
   return (
     <section aria-labelledby="board-title" className="flex flex-col gap-3">
@@ -94,7 +103,7 @@ export function LeaderboardPanel({
       ) : shownBoard.leaderboard.length === 0 ? (
         <p>No predictions yet. Be first.</p>
       ) : (
-        <ol aria-label="Top fans">
+        <ol ref={listRef} aria-label="Top fans">
           {shownBoard.leaderboard.map((e) => (
             <Row key={e.userId} entry={e} me={e.userId === meId} />
           ))}
@@ -114,19 +123,23 @@ export function LeaderboardPanel({
 function Row({ entry, me }: { entry: LeaderboardEntry; me: boolean }) {
   return (
     <li
+      data-flip-key={entry.userId}
       className={`flex h-12 items-center gap-3 border-b border-hairline ${
         me ? 'border-l-2 border-l-accent bg-surface pl-3' : ''
       }`}
     >
       <span className={`type-title w-8 ${entry.rank === 1 ? 'text-ink' : 'text-muted'}`}>
-        {entry.rank}
+        <RollingNumber value={entry.rank} />
       </span>
       <span className="min-w-0 flex-1 truncate">
         {entry.name}
         {me ? <span className="type-small text-muted"> · you</span> : null}
       </span>
-      <span className="type-title" aria-label={`${entry.points} points`}>
-        {entry.points}
+      <span className="type-title">
+        <span aria-hidden="true">
+          <RollingNumber value={entry.points} />
+        </span>
+        <span className="sr-only">{entry.points} points</span>
       </span>
     </li>
   );

@@ -230,14 +230,16 @@ Motion is the engagement layer, and it only fires on cricket.
 | Event | What moves | Duration |
 |---|---|---|
 | New ball arrives | Row slides down 8px and fades in at the top of the feed; newest chip enters the over strip from the right | base, ease-out |
-| Runs scored | Score numerals roll (each changed digit translates up 100% and is replaced) | base |
+| Runs scored | Score numerals roll (each changed digit, matched from the right, enters from 100% below its clipped slot), in the header and on the landing live card | base |
 | Four / six | Chip scales 0.85 → 1, and a 2px rule in the outcome colour sweeps across the bottom of the header once | slow |
 | Wicket | Header background crossfades to wicket at 16% mix for 1.2s, "WICKET" label + dismissal line appear under the score, optional `navigator.vibrate(60)` | slow in, slow out |
 | Big moment (wicket, four, six) | A 64px tile in the outcome colour with a large W, 4 or 6 rises (12px, scale 0.6 → 1) and fades in on the right of the score card beside the batters, holds, then fades as it grows to 1.08. Never over the score, target or over strip; full header only, hidden from screen readers | 1.2s, ease-out |
 | Commentary ready | Skeleton line crossfades to text | base |
 | Over ends | Pips flash once to ink, then reset to empty; over-end row appears with runs in the over | slow |
 | Prediction locks | The countdown bar on the Predict card empties and the buttons dim to locked state | linear to lock |
-| Leaderboard change | Your row moves to its new rank with a vertical translate; rank number rolls | slow, ease-in-out |
+| Leaderboard change | Every row that changed rank slides to its new place (FLIP, transform only); rank and points roll. Switching scope swaps the list without sliding | slow, ease-in-out |
+| Tab change | The new panel fades in and rises 4px | base, ease-out |
+| Press | Buttons, tabs and send scale to 0.94–0.98 while pressed | quick |
 
 - **`prefers-reduced-motion: reduce`** turns every row above into an instant swap. The wicket moment keeps its colour change (it carries meaning) but drops the crossfade and vibration; the big W, 4 or 6 tile shows still for the 1.2s moment.
 - Nothing loops. No pulsing buttons, no shimmer that runs forever: skeletons pulse at most 3 times, then hold.

@@ -574,6 +574,7 @@ Results are only ever copied from real runs. A _TBD_ is better than an estimate.
 
 | Date | Change |
 |---|---|
+| 24 Dec 2026 | Motion: score digits roll, leaderboard rows slide to their new rank with rolling rank and points, tab changes fade in, tabs and send buttons press; forced-ball browser tests run one at a time in one project (they shared the match's single forced ball), and the wicket and prediction-lock tests no longer depend on old feed rows or an over that never starts |
 | 24 Dec 2026 | Big moments: a large W, 4 or 6 tile pops up beside the batters on the score card for 1.2 s when a wicket, four or six arrives live, still under reduced motion; browser tests for the wicket and a reduced-motion six |
 | 24 Dec 2026 | Landing page at `/`: headline, Watch live and Create an account, the live match card in the batting team's colour, a predictions tile with chat and Ask beside it, top predictors of the game, and the match list only when there is more than one match; checked against unslop (no logo dot, no pill buttons, no side bars, headings at weight 500) |
 | 24 Dec 2026 | New look: light "Daylight blue" by default and a dark "Black & ocean" theme, picked from Color Hunt, with Light / Dark / Auto in the menu (Auto is light 6 am to 6 pm); the score card takes the batting team's colour, the open tab is a filled pill, 4s, 6s and wickets tint their feed rows, prediction ranges are colour tiles; sentence-case labels and lighter weights; the wicket highlight now clears after 1.2 s |

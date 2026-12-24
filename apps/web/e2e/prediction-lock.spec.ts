@@ -18,13 +18,16 @@ test('a pick locks when the over starts and is scored when it ends', async ({ pa
   const over = (await picked.innerText()).match(/over (\d+)/)![1];
 
   // Once its first ball is bowled the over is locked, and it says so (the buttons then open for
-  // the over after it).
-  await expect(page.getByText(`Locked. Over ${over} is underway, your pick 0–5.`)).toBeVisible({
-    timeout: 30_000,
-  });
+  // the over after it). If the innings ends before the over starts (a last-over pick, and other
+  // tests' forced wickets can bowl the side out), the pick is voided instead and never locks.
+  const voided = page
+    .getByRole('status')
+    .filter({ hasText: new RegExp(`Over ${over} wasn't completed`) });
+  const locked = page.getByText(`Locked. Over ${over} is underway, your pick 0–5.`);
+  await expect(locked.or(voided)).toBeVisible({ timeout: 30_000 });
+  if (await voided.isVisible()) return;
 
-  // When the over ends, the result appears (void if the innings ends first, which other tests'
-  // forced wickets can cause).
+  // When the over ends, the result appears (void if the innings ends first).
   await expect(
     page
       .getByRole('status')

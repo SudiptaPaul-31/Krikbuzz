@@ -179,7 +179,7 @@ export function AskPanel({
           <button
             type="submit"
             disabled={!question.trim() || thinking || wait > 0}
-            className="type-title h-12 rounded-control bg-accent px-5 font-semibold text-on-accent disabled:bg-surface-2 disabled:text-muted"
+            className="type-title h-12 rounded-control bg-accent px-5 font-semibold text-on-accent transition-transform active:scale-[0.98] disabled:bg-surface-2 disabled:text-muted"
           >
             Ask
           </button>

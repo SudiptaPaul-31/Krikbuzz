@@ -161,17 +161,19 @@ export function MatchCentre({ matchId }: { matchId: string }) {
             aria-labelledby={tabId(active)}
             className="flex flex-1 flex-col"
           >
-            {active === 'live' ? <LivePanel store={store} /> : null}
-            {active === 'scorecard' ? (
-              <ScorecardPanel matchId={matchId} store={store} game={game} />
-            ) : null}
-            {active === 'predict' ? (
-              <PredictPanel matchId={matchId} store={store} session={session} />
-            ) : null}
-            {active === 'chat' ? chat : null}
-            {active === 'ask' ? (
-              <AskPanel matchId={matchId} store={store} session={session} />
-            ) : null}
+            <div key={active} className="animate-tab-in flex flex-1 flex-col">
+              {active === 'live' ? <LivePanel store={store} /> : null}
+              {active === 'scorecard' ? (
+                <ScorecardPanel matchId={matchId} store={store} game={game} />
+              ) : null}
+              {active === 'predict' ? (
+                <PredictPanel matchId={matchId} store={store} session={session} />
+              ) : null}
+              {active === 'chat' ? chat : null}
+              {active === 'ask' ? (
+                <AskPanel matchId={matchId} store={store} session={session} />
+              ) : null}
+            </div>
           </div>
         </main>
       </div>

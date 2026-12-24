@@ -194,7 +194,7 @@ export function ChatPanel({
                 aria-label="Send message"
                 title="Send message"
                 disabled={length === 0 || over || sending || wait > 0}
-                className={`grid size-12 place-items-center rounded-control ${
+                className={`grid size-12 place-items-center rounded-control transition-transform active:scale-[0.94] ${
                   length > 0 && !over && !sending && wait === 0
                     ? 'bg-accent text-on-accent'
                     : 'text-faint'

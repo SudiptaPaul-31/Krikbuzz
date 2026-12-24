@@ -208,6 +208,19 @@
     transform: scale(1.08);
   }
 }
+/* A changed score digit rolling up into its slot. */
+@keyframes krik-roll-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+/* A tab's panel arriving: a short fade and rise. */
+@keyframes krik-tab-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
 @keyframes krik-breath {
   50% {
     opacity: 0.4;
@@ -249,6 +262,12 @@
 }
 @utility animate-moment-pop {
   animation: krik-moment-pop 1.2s var(--ease-krik-out) forwards;
+}
+@utility animate-roll-in {
+  animation: krik-roll-in var(--duration-base) var(--ease-krik-out);
+}
+@utility animate-tab-in {
+  animation: krik-tab-in var(--duration-base) var(--ease-krik-out);
 }
 /* The LIVE dot: the only ambient animation. */
 @utility animate-breath {
