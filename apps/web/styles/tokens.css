@@ -74,3 +74,103 @@
   --duration-base: 220ms;
   --duration-slow: 420ms;
 }
+
+/*
+ * The header block (score header and tabs) paints --hero-bg. Without a palette it is the plain
+ * surface, so nothing changes. --page-* keep the page's own values for menus that open inside
+ * the header (data-hero-off), since [data-hero] repaints text for the coloured header.
+ */
+:root {
+  --hero-bg: var(--surface);
+  --page-ink: var(--ink);
+  --page-muted: var(--muted);
+  --page-surface-2: var(--surface-2);
+  --page-hairline: var(--hairline);
+  --page-accent: var(--accent);
+  --page-accent-ink: var(--accent-ink);
+}
+
+/*
+ * Colour directions (PLAN 5.8), previewed with ?palette=stadium|pitch|pop on the match page.
+ * Every text pair is AA (4.5:1) on canvas, surface and surface-2, and on each gradient stop.
+ */
+:root[data-palette='stadium'] {
+  color-scheme: dark;
+  --canvas: #0d1030;
+  --surface: #161b45;
+  --surface-2: #212863;
+  --hairline: #2e3778;
+  --ink: #f4f3ff;
+  --muted: #a9b0e0;
+  --faint: #7880b8;
+  --accent: #ffd23f;
+  --accent-ink: #ffd23f;
+  --on-accent: #1a1400;
+  --on-outcome: #10122b;
+  --wicket: #ff5a5f;
+  --four: #2ee59d;
+  --six: #4cc9ff;
+  --elevation-raised: 0 10px 30px rgb(5 6 30 / 0.55);
+  --hero-bg: linear-gradient(135deg, #2a1b7a 0%, #4b1fa8 55%, #a3237f 100%);
+}
+
+:root[data-palette='pitch'] {
+  color-scheme: dark;
+  --canvas: #061c1a;
+  --surface: #0c2b27;
+  --surface-2: #143d37;
+  --hairline: #1f544c;
+  --ink: #effcf6;
+  --muted: #9fd0c0;
+  --faint: #6f9f90;
+  --accent: #ff9f1c;
+  --accent-ink: #ffb04a;
+  --on-accent: #1d1000;
+  --on-outcome: #061c1a;
+  --wicket: #ff5c7a;
+  --four: #3ee6a8;
+  --six: #5cb8ff;
+  --elevation-raised: 0 10px 30px rgb(0 10 8 / 0.55);
+  --hero-bg: linear-gradient(135deg, #0d6a54 0%, #0a5560 55%, #0b3f5e 100%);
+}
+
+:root[data-palette='pop'] {
+  color-scheme: light;
+  --canvas: #f3f4ff;
+  --surface: #ffffff;
+  --surface-2: #eceefe;
+  --hairline: #d9dcf5;
+  --ink: #15172e;
+  --muted: #545978;
+  --faint: #8d91b3;
+  --accent: #d6125b;
+  --accent-ink: #c00f51;
+  --on-accent: #ffffff;
+  --on-outcome: #ffffff;
+  --wicket: #d4141f;
+  --four: #0b7f50;
+  --six: #1d4ed8;
+  --elevation-raised: 0 10px 30px rgb(55 48 163 / 0.18);
+  --hero-bg: linear-gradient(135deg, #3730a3 0%, #6527c9 55%, #9d174d 100%);
+}
+
+/* Text on the coloured header: white, soft white and a warm yellow mark, in every palette. */
+:root[data-palette] [data-hero] {
+  color: var(--ink);
+  --ink: #ffffff;
+  --muted: rgb(255 255 255 / 0.82);
+  --surface-2: rgb(255 255 255 / 0.14);
+  --hairline: rgb(255 255 255 / 0.2);
+  --accent: #ffd23f;
+  --accent-ink: #ffd23f;
+}
+
+[data-hero-off] {
+  color: var(--ink);
+  --ink: var(--page-ink);
+  --muted: var(--page-muted);
+  --surface-2: var(--page-surface-2);
+  --hairline: var(--page-hairline);
+  --accent: var(--page-accent);
+  --accent-ink: var(--page-accent-ink);
+}

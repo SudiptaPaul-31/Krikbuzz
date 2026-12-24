@@ -28,7 +28,15 @@ export function ScoreHeader({
   collapsed = false,
 }: ScoreHeaderProps) {
   const moment = useMoment(recent.at(-1));
-  const wash = moment?.kind === 'wicket' ? 'bg-wicket-wash' : 'bg-surface';
+  // The header block's background (bg-hero) sits on the sticky wrapper; the wash lies over it.
+  const wash =
+    moment?.kind === 'wicket' ? (
+      <span
+        key={`wash-${moment.ball.seq}`}
+        aria-hidden="true"
+        className="wicket-wash pointer-events-none absolute inset-0 -z-10"
+      />
+    ) : null;
   // The 2px rule that sweeps the bottom edge once on a boundary or a wicket.
   const sweep = moment ? (
     <span
@@ -49,7 +57,7 @@ export function ScoreHeader({
   if (collapsed && state && score) {
     return (
       <header
-        className={`relative flex h-14 items-center gap-3 border-b border-hairline px-4 transition-colors duration-(--duration-slow) sm:px-6 ${wash}`}
+        className={`relative flex h-14 items-center gap-3 border-b border-hairline px-4 sm:px-6`}
       >
         <p
           className="type-title flex items-baseline gap-1.5"
@@ -68,13 +76,14 @@ export function ScoreHeader({
           ))}
         </ol>
         {pill}
+        {wash}
         {sweep}
       </header>
     );
   }
   return (
     <header
-      className={`relative flex flex-col gap-3 border-b border-hairline px-4 pt-3 pb-4 transition-colors duration-(--duration-slow) sm:px-6 ${wash}`}
+      className={`relative flex flex-col gap-3 border-b border-hairline px-4 pt-3 pb-4 sm:px-6`}
     >
       <div className="flex items-center justify-between gap-2">
         <span className="type-label text-muted">
@@ -168,6 +177,7 @@ export function ScoreHeader({
           <span className="h-10 rounded-chip bg-surface-2 animate-skeleton" />
         </div>
       )}
+      {wash}
       {sweep}
     </header>
   );

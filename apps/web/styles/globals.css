@@ -156,6 +156,19 @@
     transform: scale(0.85);
   }
 }
+/* The wicket wash: in fast, held, out; the whole thing lasts the 1.2 s moment. */
+@keyframes krik-wash {
+  from {
+    opacity: 0;
+  }
+  15%,
+  75% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
 @keyframes krik-sweep {
   from {
     transform: scaleX(0);
@@ -199,10 +212,15 @@
   transform-origin: left;
   animation: krik-sweep var(--duration-slow) var(--ease-krik-out) forwards;
 }
-/* The wicket moment: the header takes 16% of the wicket colour for 1.2 s. Under reduced motion the
-   colour change stays (it carries meaning) but arrives instantly. */
-@utility bg-wicket-wash {
-  background-color: color-mix(in srgb, var(--wicket) 16%, var(--surface));
+/* The header block's background: the plain surface, or a palette's gradient (tokens.css). */
+@utility bg-hero {
+  background: var(--hero-bg);
+}
+/* The wicket moment: a layer of the wicket colour over the header for 1.2 s. Under reduced motion
+   the colour stays (it carries meaning) but arrives and leaves instantly. */
+@utility wicket-wash {
+  background-color: color-mix(in srgb, var(--wicket) 22%, transparent);
+  animation: krik-wash 1.2s linear forwards;
 }
 @utility animate-boundary {
   animation: krik-boundary var(--duration-slow) var(--ease-krik-out);
@@ -219,6 +237,7 @@
   animation: krik-spin 1s linear infinite;
 }
 @media (prefers-reduced-motion: reduce) {
+  .wicket-wash,
   .animate-breath,
   .animate-spin-slow {
     animation: none !important;

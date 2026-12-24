@@ -84,3 +84,15 @@ test('settings: announce every ball is a labelled switch that persists', async (
   await page.getByRole('button', { name: 'Settings' }).click();
   await expect(page.getByRole('switch', { name: 'Announce every ball' })).toBeChecked();
 });
+
+for (const palette of ['stadium', 'pitch', 'pop']) {
+  test(`axe: colour preview ${palette}, every match tab`, async ({ page }) => {
+    await page.goto(`/match/demo?palette=${palette}`);
+    await expect(page.locator('html')).toHaveAttribute('data-palette', palette);
+    for (const name of TABS) {
+      await page.getByRole('tab', { name }).click();
+      await expect(page.getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true');
+      await expectNoAxeViolations(page, `/match/demo ${name} (${palette})`);
+    }
+  });
+}

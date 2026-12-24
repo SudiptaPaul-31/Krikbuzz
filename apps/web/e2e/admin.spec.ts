@@ -29,6 +29,11 @@ test('admin forces a wicket; the fan page shows it', async ({ browser, baseURL }
   await admin.goto('/admin');
   await admin.getByRole('button', { name: 'Wicket' }).click();
 
+  // The header's wicket line shows, then clears after 1.2 s even though the ball's commentary
+  // arrives in between (it used to stay until the next ball).
+  const wicketLine = fan.locator('header').getByText('Wicket', { exact: true });
+  await expect(wicketLine).toBeVisible({ timeout: 20_000 });
+  await expect(wicketLine).toBeHidden({ timeout: 3_000 });
   await expect
     .poll(() => fan.getByRole('img', { name: /^Wicket/ }).count(), { timeout: 20_000 })
     .toBeGreaterThan(wicketsBefore);

@@ -127,6 +127,7 @@ export function HeaderMenu() {
         <div
           ref={panel}
           id={id}
+          data-hero-off
           className="absolute top-12 right-0 z-30 flex w-72 flex-col gap-3 rounded-card border border-hairline bg-surface p-3 shadow-raised"
         >
           <WicketAlerts />

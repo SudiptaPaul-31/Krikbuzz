@@ -23,6 +23,16 @@ export function momentOf(ball: WireBall): MomentKind | null {
 export function useMoment(latest: WireBall | undefined): Moment | null {
   const [moment, setMoment] = useState<Moment | null>(null);
   const seen = useRef<number | null>(null);
+  // The clearing timer lives outside the effect: the same ball arrives again as a new object when
+  // its commentary lands, and an effect cleanup would cancel the timer and leave the moment stuck.
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!latest) return;
@@ -41,8 +51,11 @@ export function useMoment(latest: WireBall | undefined): Moment | null {
     ) {
       navigator.vibrate(60);
     }
-    const t = setTimeout(() => setMoment(null), MOMENT_MS);
-    return () => clearTimeout(t);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      timer.current = null;
+      setMoment(null);
+    }, MOMENT_MS);
   }, [latest]);
 
   return moment;
