@@ -82,6 +82,13 @@ export const ROUTES: readonly RouteDoc[] = [
   },
   {
     method: 'post',
+    path: '/auth/guest',
+    access: 'public',
+    summary: 'Create a guest fan account and get its token (no body)',
+    ok: { status: 201, schema: AuthResponse },
+  },
+  {
+    method: 'post',
     path: '/auth/login',
     access: 'public',
     summary: 'Get a token',

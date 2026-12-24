@@ -78,6 +78,8 @@ two-step sign-in (`GET /api/auth/security`, `POST /api/auth/2fa/setup|enable|dis
 `GET /api/passwords/range/:prefix`. `DELETE /api/auth/me` also takes `confirmEmail` for accounts
 without a password. An account without two-step sign-in logs in exactly as before.
 
+API 1.3 adds, also optional: `POST /api/auth/guest`, a one-tap fan account (§8.5).
+
 ---
 
 ## 2. Threat model
@@ -636,6 +638,24 @@ As built (`modules/auth/{repo,service,routes}.ts`, `modules/admin/users-routes.t
   Delete offered only on fans other than the caller.
 
 ---
+
+### 8.5 Guest accounts (API 1.3)
+
+`POST /api/auth/guest` (no body) creates a fan account and returns `201 { token, user }`, like
+signup. It exists so a visitor, a judge included, can try predictions, chat and Ask in one tap
+from the signed-out Predict, Chat and Ask tabs or the sign-in page, without a form. A shared demo
+login would not do: two people on one account collide on "one prediction per fan per over" and
+share one chat limit.
+
+- **Name:** "Guest" and a cricket word ("Guest Yorker", "Guest Cover Drive"), never a code. Names
+  need not be unique, as for every account.
+- **Email:** `guest-<id>@krikbuzz.invalid`. `.invalid` is reserved (RFC 2606), so nothing can ever
+  be sent to it and it can never clash with a real address.
+- **Password:** 32 random bytes, bcrypt-hashed and never shown, so the account lives as long as
+  its 24 h token in that browser. Nothing personal is stored, so a forgotten guest holds no data.
+- **Role:** always `fan`; any body is ignored (a role in it changes nothing).
+- **Limits:** shares the signup budget per IP (`SIGNUP_RATE_LIMIT`, 30 a minute by default), so it
+  can't be used to make accounts faster than signup can.
 
 ## 9. Admin provisioning
 

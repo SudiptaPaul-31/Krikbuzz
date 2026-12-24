@@ -312,7 +312,7 @@ npx wscat -c "wss://krikbuzz.up.railway.app/ws?matchId=demo&since=0"
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
 | GET | `/api/health` | — | Always `{"status":"ok"}` |
-| POST | `/api/auth/signup`, `/api/auth/login` | — | Get a token |
+| POST | `/api/auth/signup`, `/api/auth/login`, `/api/auth/guest` | — | Get a token (guest: a one-tap fan account, no body) |
 | GET | `/api/matches`, `/api/matches/:id` | — | Matches, live state, predictable overs |
 | GET | `/api/matches/:id/balls?since=` | — | Replay balls after a `seq` |
 | WS | `/ws?matchId=&since=` | optional | Replay, then live balls and events |
@@ -614,6 +614,7 @@ Results are only ever copied from real runs. A _TBD_ is better than an estimate.
 
 | Date | Change |
 |---|---|
+| 24 Dec 2026 | Judging-day polish: one-tap guest accounts (`POST /api/auth/guest`) from the signed-out Predict, Chat and Ask tabs and the sign-in page; a link preview card (Open Graph image) for the site; commentary templates grow to 60+ lines and no line repeats within an over |
 | 24 Dec 2026 | Uptime monitor live: UptimeRobot checks `/api/health` and `/match/demo` every 5 minutes with email alerts |
 | 24 Dec 2026 | Free fixes for judging: Ask answers by rule when Claude is off (offline eval 11/20 → 20/20, 0 invented numbers); local filter phrase rules for threats, hate, insults and spam (34/60 → 60/60, 0 harmless lines blocked), both with held-out tests; README status, progress, requirement rows and Known limits brought up to date; screenshots and a wicket GIF |
 | 24 Dec 2026 | Review pass: page CSP now lets sockets open only back to this site (was any `wss:` host), with a test that a strange Host header can't reach the policy; feed 4/6/W rows drop their left edge bar |

@@ -100,6 +100,24 @@ describe.skipIf(!hasTestDatabase)(`auth contract (${SKIP_REASON})`, () => {
       expect(res.headers['ratelimit-limit']).toBe('30');
     });
 
+    it('POST /api/auth/guest: 201, a fan of its own with a cricket name each time', async () => {
+      const from = nextIp();
+      const a = await request(app).post('/api/auth/guest').set('X-Forwarded-For', from).send({});
+      const b = await request(app).post('/api/auth/guest').set('X-Forwarded-For', from);
+      for (const res of [a, b]) {
+        expect(res.status).toBe(201);
+        const body = AuthResponse.parse(res.body);
+        expect(body.user.role).toBe('fan');
+        expect(body.user.name).toMatch(/^Guest [A-Z][a-z]+( [A-Z][a-z]+)?$/);
+        expect(body.user.email).toMatch(/^guest-[0-9a-f-]{36}@krikbuzz\.invalid$/);
+        expect((await me(body.token)).status).toBe(200);
+      }
+      expect(a.body.user.id).not.toBe(b.body.user.id);
+      // A role in the body changes nothing: a guest is always a fan.
+      const c = await request(app).post('/api/auth/guest').send({ role: 'admin' });
+      expect(c.body.user.role).toBe('fan');
+    });
+
     it('ignores "role":"admin" in the body', async () => {
       const email = uniqueEmail('sneaky');
       const res = await signup({

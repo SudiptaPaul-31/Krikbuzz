@@ -3,6 +3,7 @@
 // counter, the 429 countdown and the 422 moderation line. Text is always rendered as text.
 import { chatLength, TEXT_LIMITS, type ChatWireMessage } from '@krikbuzz/shared';
 import Link from 'next/link';
+import { GuestButton } from '@/components/auth/GuestButton';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { api } from '@/lib/api';
 import { useForcedState } from '@/lib/forced-state';
@@ -240,13 +241,15 @@ export function ChatPanel({
           </form>
         ) : (
           <p className="flex h-12 items-center">
+            <GuestButton variant="link" label="Join as a guest" />
+            <span className="text-muted">&nbsp;or&nbsp;</span>
             <Link
               href={`/login?next=${encodeURIComponent(`/match/${matchId}`)}`}
               className="text-ink underline"
             >
-              Sign in
+              sign in
             </Link>
-            <span className="text-muted">&nbsp;to join the chat.</span>
+            <span className="text-muted">&nbsp;to chat.</span>
           </p>
         )}
       </div>

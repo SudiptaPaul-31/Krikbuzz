@@ -32,6 +32,7 @@ the OpenAPI document is generated from it.
 | GET | `/api/health` | — | Liveness, exactly `{"status":"ok"}` | PRD |
 | GET | `/api/health/details` | admin or health token | Dependency and runtime status | Added |
 | POST | `/api/auth/signup` | — | Create a fan account | PRD |
+| POST | `/api/auth/guest` | — | Create a guest fan account (1.3) | Added |
 | POST | `/api/auth/login` | — | Get a token | PRD |
 | GET | `/api/auth/me` | user | Current user | Added |
 | PATCH | `/api/auth/me` | user | Change display name | Added 1.1 |
@@ -370,6 +371,23 @@ Rate limit: `SIGNUP_RATE_LIMIT` per minute per IP (default 30). The PRD suggests
 | 400 | `VALIDATION_FAILED` | Bad email, short password, empty name. `details.fields` = `{ "password": "Must be at least 8 characters." }` |
 | 409 | `EMAIL_TAKEN` | Email already registered (case-insensitive) |
 | 429 | `RATE_LIMITED` | Too many signups from this IP |
+
+#### `POST /api/auth/guest`
+
+Version 1.3, optional. No body (any body is ignored). Creates a fan account of the caller's own
+with a name such as "Guest Yorker", an email under the reserved `krikbuzz.invalid` domain and a
+random password nobody sees (AUTHENTICATION.md §8.5). Response `201`, the same shape as signup:
+
+```json
+{
+  "token": "eyJhbGciOiJIUzI1NiIs…",
+  "user": { "id": "01940f6e-…", "email": "guest-01940f6e-…@krikbuzz.invalid", "name": "Guest Yorker", "role": "fan" }
+}
+```
+
+| Status | Code | When |
+|---|---|---|
+| 429 | `RATE_LIMITED` | Shares the signup limit per IP |
 
 #### `POST /api/auth/login`
 

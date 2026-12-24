@@ -38,7 +38,7 @@ execution out of our process for no gain.
 
 | Agent | Trigger | Runs on | Model calls | Output | Budget | Fallback |
 |---|---|---|---|---|---|---|
-| **Commentator** | Every committed ball, only while ≥ 1 fan is connected | Leader instance, `p-queue` concurrency 4 | 1 | One line, ≤ 20 words | 3 s timeout | Template (40+ variants) |
+| **Commentator** | Every committed ball, only while ≥ 1 fan is connected | Leader instance, `p-queue` concurrency 4 | 1 | One line, ≤ 20 words | 3 s timeout | Template (60+ variants, none repeated within an over) |
 | **Moderator** | Every chat message that passed the local filter | Any instance, inline in `POST /chat` | 1 | `{allowed, category}` | 1.5 s timeout | Publish now, re-check in background (§5.3) |
 | **Re-checker** | Moderator timed out or errored | Any instance, background queue | 1 | `{allowed, category}` | 10 s timeout, 2 retries | Leave the message visible, log it |
 | **Ask planner** | `POST /ask` | Any instance, inline | 1–3 (tool rounds) | Tool calls, or a `cannot_answer` call | 4 s total | Refusal template |

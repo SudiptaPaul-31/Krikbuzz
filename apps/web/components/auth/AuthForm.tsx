@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { GoogleButton } from '@/components/auth/GoogleButton';
+import { GuestButton } from '@/components/auth/GuestButton';
 import { PasswordField } from '@/components/auth/PasswordField';
 import { api } from '@/lib/api';
 import { nextPath } from '@/lib/next-path';
@@ -222,6 +223,15 @@ export function AuthForm({ mode }: { mode: Mode }) {
           >
             {mode === 'signup' ? 'Sign in' : 'Create an account'}
           </Link>
+        </p>
+        <p className="type-small text-muted">
+          Just looking?{' '}
+          <GuestButton
+            variant="link"
+            label="Try it as a guest"
+            onSignedIn={() => router.push(next)}
+          />
+          , no email needed.
         </p>
         <p className="type-small text-muted">
           <Link href="/privacy" className="underline">

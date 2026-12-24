@@ -3,6 +3,7 @@
 // ball-by-ball data. A refusal looks like any other answer: calm, no warning icon.
 import { TEXT_LIMITS } from '@krikbuzz/shared';
 import Link from 'next/link';
+import { GuestButton } from '@/components/auth/GuestButton';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api } from '@/lib/api';
 import { useForcedState } from '@/lib/forced-state';
@@ -153,20 +154,18 @@ export function AskPanel({
             </li>
           ))}
         </ul>
-        <p>Sign in to ask your own.</p>
+        <p>Join to ask your own: one tap, no form.</p>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <Link
-            href={`/login?next=${encodeURIComponent(`/match/${matchId}`)}`}
-            className="type-title grid h-12 flex-1 place-items-center rounded-control bg-accent px-5 font-semibold text-on-accent transition-transform hover:brightness-95 active:scale-[0.98]"
-          >
-            Sign in
-          </Link>
-          <Link
-            href={`/signup?next=${encodeURIComponent(`/match/${matchId}`)}`}
-            className="type-small flex h-11 items-center text-ink underline"
-          >
-            Create an account
-          </Link>
+          <GuestButton className="flex-1" />
+          <span className="type-small flex h-11 items-center gap-1 text-muted">
+            or
+            <Link
+              href={`/login?next=${encodeURIComponent(`/match/${matchId}`)}`}
+              className="text-ink underline"
+            >
+              sign in
+            </Link>
+          </span>
         </div>
       </div>
     );

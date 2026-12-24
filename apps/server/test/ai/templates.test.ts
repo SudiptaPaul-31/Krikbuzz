@@ -80,10 +80,30 @@ describe('commentary templates', () => {
     });
   });
 
-  it('the same ball always gets the same line; neighbours vary', () => {
+  it('the same ball always gets the same line', () => {
     const f = ballFor('four');
     expect(commentaryTemplate(f, 1842)).toBe(commentaryTemplate(f, 1842));
-    expect(new Set([0, 1, 2, 3, 4].map((s) => commentaryTemplate(f, s))).size).toBe(5);
+  });
+
+  it('no line repeats within an over, for any common event in any over', () => {
+    for (const event of ['dot', 'single', 'two', 'four', 'six'] as const) {
+      expect(COMMENTARY_TEMPLATES[event].length).toBeGreaterThanOrEqual(6);
+      for (let over = 0; over < 20; over += 1) {
+        const lines = [1, 2, 3, 4, 5, 6].map((ball) =>
+          commentaryTemplate({ ...ballFor(event), display: `${over}.${ball}` }, over * 6 + ball),
+        );
+        expect({ event, over, distinct: new Set(lines).size }).toEqual({
+          event,
+          over,
+          distinct: 6,
+        });
+      }
+    }
+  });
+
+  it('two wides at the same display read differently', () => {
+    const f = { ...ballFor('wide'), display: '8.2' };
+    expect(commentaryTemplate(f, 50)).not.toBe(commentaryTemplate(f, 51));
   });
 
   it('the event key: wicket beats extras beats runs', () => {

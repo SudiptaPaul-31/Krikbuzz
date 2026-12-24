@@ -1,6 +1,6 @@
 // Signup, login and account management (API.md §4.2 and §4.11, AUTHENTICATION.md §6.5 and §8).
 // Admin comes only from configuration.
-import { createHmac } from 'node:crypto';
+import { createHmac, randomBytes, randomInt } from 'node:crypto';
 import {
   NAME_MAX,
   stripControlChars,
@@ -28,6 +28,35 @@ import type { SecretBox } from './secret-box.js';
 import type { Tokens } from './tokens.js';
 import { generateTotpSecret, otpauthUri, verifyTotp } from './totp.js';
 
+/** Guest names read like a fan's handle, never like a code ("Guest Yorker", not "Guest 1d89b2"). */
+const GUEST_WORDS = [
+  'Yorker',
+  'Bouncer',
+  'Googly',
+  'Doosra',
+  'Cover Drive',
+  'Square Cut',
+  'Pull Shot',
+  'Late Cut',
+  'Sweep',
+  'Flick',
+  'Helicopter',
+  'Inswinger',
+  'Outswinger',
+  'Leg Glance',
+  'Straight Drive',
+  'Hook Shot',
+  'Slower Ball',
+  'Off Break',
+  'Leg Break',
+  'Carrom Ball',
+  'Upper Cut',
+  'Scoop',
+  'Lofted Drive',
+  'Reverse Sweep',
+] as const;
+export const guestName = (): string => `Guest ${GUEST_WORDS[randomInt(GUEST_WORDS.length)]}`;
+
 const TOTP_ISSUER = 'Krikbuzz Live';
 
 /** The only mapper to the public shape: no hash, token version or timestamps (API.md §3.1). */
@@ -42,6 +71,11 @@ export const INVALID_CREDENTIALS_MESSAGE = 'Email or password is incorrect.';
 
 export interface AuthService {
   signup(input: SignupBody, ip: string): Promise<AuthResponse>;
+  /**
+   * A fan account of the visitor's own with a cricket name and a random password nobody sees:
+   * one tap to try predictions, chat and Ask (AUTHENTICATION.md §8.5).
+   */
+  guest(ip: string): Promise<AuthResponse>;
   login(input: LoginBody, ip: string): Promise<AuthResponse>;
   /** Short keyed hash of an email for logs and rate-limit keys: never the address itself. */
   emailHash(email: string): string;
@@ -162,6 +196,31 @@ export function createAuthService(d: {
       if (d.adminEmails.has(user.email)) user = await d.repo.promoteToAdmin(user.id);
       d.logger.info({ msg: 'auth_signup', userId: user.id, role: user.role, ip });
       return issue(user);
+    },
+
+    async guest(ip) {
+      const passwordHash = await hashPassword(randomBytes(32).toString('base64url'));
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        const id = uuidv7();
+        const user = await d.repo.insertFan({
+          id,
+          // `.invalid` is reserved (RFC 2606): no mail can ever be sent to it.
+          email: `guest-${id}@krikbuzz.invalid`,
+          name: guestName(),
+          passwordHash,
+        });
+        if (user) {
+          d.logger.info({
+            msg: 'auth_signup',
+            userId: user.id,
+            role: user.role,
+            ip,
+            method: 'guest',
+          });
+          return issue(user);
+        }
+      }
+      throw new Error('could not create a guest account');
     },
 
     async login(input, ip) {

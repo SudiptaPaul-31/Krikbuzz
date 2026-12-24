@@ -70,6 +70,19 @@ export function authRoutes({
     },
   );
 
+  // Shares the signup budget per IP: a guest is an account like any other.
+  router.post(
+    '/auth/guest',
+    rateLimit({
+      limiter,
+      rule: { ...RATE_LIMITS.SIGNUP_PER_IP_DEFAULT, limit: signupPerMinute },
+      key: (req) => keys.rateLimit('signup:ip', clientIp(req)),
+    }),
+    async (req, res) => {
+      res.status(201).json(await service.guest(clientIp(req)));
+    },
+  );
+
   router.post(
     '/auth/login',
     rateLimit({

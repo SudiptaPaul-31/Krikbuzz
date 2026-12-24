@@ -11,7 +11,8 @@ test('signed out, Predict shows the ranges and Ask shows example questions', asy
   await expect(ranges).toHaveCount(3);
   for (const range of await ranges.all()) await expect(range).toBeDisabled();
   await expect(page.getByText(/An exact call scores 10 points/)).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Sign in' })).toHaveAttribute(
+  await expect(page.getByRole('button', { name: 'Try as a guest' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'sign in', exact: true })).toHaveAttribute(
     'href',
     '/login?next=%2Fmatch%2Fdemo',
   );
@@ -21,8 +22,5 @@ test('signed out, Predict shows the ranges and Ask shows example questions', asy
   await expect(
     page.getByRole('list', { name: 'Questions you can ask' }).getByRole('listitem'),
   ).toHaveCount(4);
-  await expect(page.getByRole('link', { name: 'Create an account' })).toHaveAttribute(
-    'href',
-    '/signup?next=%2Fmatch%2Fdemo',
-  );
+  await expect(page.getByRole('button', { name: 'Try as a guest' })).toBeVisible();
 });

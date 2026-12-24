@@ -21,13 +21,35 @@ const archivo = localFont({
   fallback: ['system-ui', '-apple-system', 'Segoe UI', 'sans-serif'],
 });
 
-export const metadata: Metadata = {
-  title: { default: 'Krikbuzz Live', template: '%s · Krikbuzz Live' },
-  description: 'Live cricket match centre: ball by ball, predictions, chat and answers.',
-  applicationName: 'Krikbuzz Live',
-  icons: { icon: '/icons/icon-192.png', apple: '/icons/apple-touch-icon.png' },
-  appleWebApp: { capable: true, title: 'Krikbuzz', statusBarStyle: 'black-translucent' },
-};
+const DESCRIPTION =
+  'A T20 match that never stops: every ball live, predict each over against other fans, chat and ask the scorebook.';
+
+/** This request's own origin, so link previews point at the site they were shared from. */
+async function origin(): Promise<URL | undefined> {
+  const h = await headers();
+  const host = h.get('host');
+  if (!host || !/^[a-z0-9.-]+(:\d{1,5})?$/i.test(host)) return undefined;
+  const local = /^(localhost|127\.0\.0\.1)(:|$)/.test(host);
+  return new URL(`${local ? 'http' : 'https'}://${host}`);
+}
+
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    metadataBase: await origin(),
+    title: { default: 'Krikbuzz Live', template: '%s · Krikbuzz Live' },
+    description: DESCRIPTION,
+    applicationName: 'Krikbuzz Live',
+    icons: { icon: '/icons/icon-192.png', apple: '/icons/apple-touch-icon.png' },
+    appleWebApp: { capable: true, title: 'Krikbuzz', statusBarStyle: 'black-translucent' },
+    openGraph: {
+      type: 'website',
+      siteName: 'Krikbuzz Live',
+      title: 'Krikbuzz Live: every ball, live',
+      description: DESCRIPTION,
+    },
+    twitter: { card: 'summary_large_image' },
+  };
+}
 
 export const viewport: Viewport = {
   width: 'device-width',
