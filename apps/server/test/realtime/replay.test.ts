@@ -211,7 +211,11 @@ describe.skipIf(!hasTestDatabase || !REDIS_URL)(`Two instances over Redis (${SKI
     await onOther.waitFor((m) => m.seq === top + 6);
     expect(onOther.seqs()).toEqual(range(top + 1, top + 6));
     expect(onOther.seqs()).toEqual(onLeader.seqs());
-    expect(onOther.messages.map((m) => m.type)).toEqual(onLeader.messages.map((m) => m.type));
+    // Messages that follow a ball (an over_end after the sixth) may still be in flight on one
+    // socket, so wait for both lists to settle rather than compare at one instant.
+    const types = (c: typeof onLeader) => c.messages.map((m) => m.type);
+    await expect.poll(() => types(onOther), { timeout: 3_000 }).toEqual(types(onLeader));
+    await expect.poll(() => types(onLeader), { timeout: 3_000 }).toEqual(types(onOther));
 
     // The leader's instance shuts down: its fan reconnects to the other one with `since`.
     leader.hub.close();
