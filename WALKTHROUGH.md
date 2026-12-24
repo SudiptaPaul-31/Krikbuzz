@@ -77,7 +77,7 @@ Redis-first predictions flushed to Postgres in batches.
 - [ ] Repo public, README.md and ARCHITECTURE.md at the root
 - [ ] In a private window: `/api/health`, `/ws?matchId=demo&since=0` and the UI all work from the live link
 - [ ] Sign up with a brand-new email; the demo fan login in the README works
-- [ ] The match is live when checked from your phone on mobile data
+- [x] The match is live when checked from your phone on mobile data (Android, 24 Dec 2026)
 - [ ] CI green; load and eval results in the README
 - [ ] Railway plan won't sleep or expire before 31 Jan 2027; uptime monitor on
 - [ ] You can explain every file
