@@ -439,9 +439,9 @@ Run at the end of each day against the **live URL**. A failed gate is fixed befo
   - Found on the way: `requireJsonBody` refused a bodiless POST (`Content-Length: 0`, which browsers send for logout-all) with 415. An empty request now passes; a test covers it.
   - Kept zod out of the account page (31.4 → 3.37 kB) by using the zod-free `TEXT_LIMITS`.
   - Tests: `test/contract/account.test.ts` (20: every §15.2 management row, the sensitive limit, admin paging and search, no secrets in logs), `e2e/account.spec.ts` (3) and one more admin spec. Unit 1,002, browser 74 (3 full runs clean).
-  - Not done here: deleting the two "Gate Check" test accounts on the live site needs an admin login on it; that's in 5.8.
+  - Not done here: deleting the "Gate Check" test accounts on the live site needed an admin login; done in 5.8.
 
-#### [ ] 5.8 UI polish pass
+#### [x] 5.8 UI polish pass
 - **When:** after 5.7, before the 6.1 code freeze (owner's call, 22 Dec: polish in one pass, not piecemeal).
 - **Found on the live site (22 Dec, 375 px):**
   - The wicket wash and "Wicket" line stay on past 1.2 s: in `apps/web/lib/use-moment.ts` the effect re-runs when a ball's commentary arrives (same seq, new object), and its cleanup cancels the timer that clears the moment.
@@ -456,7 +456,7 @@ Run at the end of each day against the **live URL**. A failed gate is fixed befo
   - **Anything else that lifts the look**, proposed and shown before it lands.
   - **DESIGN.md changes in the same commit:** its Colors section (dark, near-black canvas), its Motion section, and the don'ts that rule out gradients and celebratory effects get rewritten to match what the owner picks. Accessibility stays: text contrast AA, axe 0, reduced motion honoured, Lighthouse still passing.
 - **Done when:** each item fixed or consciously dropped, axe still 0, Lighthouse still passing.
-- **Lighthouse (24 Dec, live site, mobile, median of 3):** match page Performance 99, LCP 2.17 s; landing 100, LCP 0.83 s; sign-in 100; Accessibility and Best practices 100 on all three. Still open: the two Gate Check test accounts on the live leaderboard (owner's admin login).
+- **Lighthouse (24 Dec, live site, mobile, median of 3):** match page Performance 99, LCP 2.17 s; landing 100, LCP 0.83 s; sign-in 100; Accessibility and Best practices 100 on all three. The three Gate test accounts were deleted from the live site by the owner on 24 Dec; the live leaderboard is empty.
 - **Sign-in security (24 Dec, owner's request, in place of a hosted auth service):** optional Sign in with Google (OAuth code flow + PKCE, our own tokens, no automatic linking by email), two-step sign-in with an authenticator app and 8 recovery codes, a breached-password warning (Pwned Passwords k-anonymity), and a strength bar, Show/Hide and Caps Lock note. AUTHENTICATION §4.4, §18, §19; API 1.2; migration 0004. Google needs the owner's OAuth client in Railway to switch on.
 - **Commit:** `fix(web): polish the match centre`
 

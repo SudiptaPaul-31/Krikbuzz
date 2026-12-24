@@ -583,6 +583,7 @@ Results are only ever copied from real runs. A _TBD_ is better than an estimate.
 
 | Date | Change |
 |---|---|
+| 24 Dec 2026 | UI polish pass finished: the Day 3 gate test accounts removed from the live site; Sign in with Google live (Google app published, consent screen links the privacy page) |
 | 24 Dec 2026 | Privacy page at `/privacy` (what is stored, Google sign-in, other services, deletion), linked from the landing footer and the sign-in forms; Google's consent screen links to it |
 | 24 Dec 2026 | Sign-in security: optional Sign in with Google (OAuth code flow with PKCE, our own tokens), two-step sign-in with an authenticator app and 8 recovery codes, a breached-password warning (Pwned Passwords k-anonymity), and a strength bar, Show/Hide and Caps Lock note on password fields; migration 0004; API 1.2; 18 contract tests and a browser test |
 | 24 Dec 2026 | Lighthouse on the live site after the polish pass: match page 99, landing 100, sign-in 100, Accessibility 100 on all three, match page LCP 2.17 s |
