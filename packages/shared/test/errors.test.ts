@@ -38,6 +38,8 @@ describe('error codes', () => {
     VALIDATION_FAILED: 400,
     UNAUTHORIZED: 401,
     INVALID_CREDENTIALS: 401,
+    TWO_FACTOR_REQUIRED: 401,
+    INVALID_TWO_FACTOR_CODE: 401,
     FORBIDDEN: 403,
     NOT_FOUND: 404,
     MATCH_NOT_FOUND: 404,
@@ -56,9 +58,9 @@ describe('error codes', () => {
     AI_UNAVAILABLE: 503,
   };
 
-  it('matches API §6 exactly (19 codes, same statuses)', () => {
+  it('matches API §6 exactly (21 codes, same statuses)', () => {
     expect(ERROR_HTTP_STATUS).toEqual(apiTable);
-    expect(ErrorCode.options).toHaveLength(19);
+    expect(ErrorCode.options).toHaveLength(21);
   });
 
   it('only uses 4xx and 5xx statuses', () => {
