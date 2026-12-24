@@ -8,12 +8,12 @@ the interview checks that you understand every line.
 
 > Krikbuzz Live is a mobile-first cricket match centre: an always-live simulated match streams
 > every ball over plain WebSockets with seq-based, gap-free reconnect replay, plus over
-> predictions locked in one SQL statement, a live leaderboard, rate-limited moderated chat, and
-> Claude commentary and Q&A that only phrase SQL-computed facts, checked by a number verifier
-> with template fallbacks. Next.js + Express/ws, Postgres, Redis pub/sub; 1,000 live clients,
-> 0 missed balls. Next: sharded chat and ring-buffer replay for 100k fans.
+> predictions locked in one SQL statement, a live leaderboard and moderated chat. Claude
+> commentary and Q&A only phrase SQL-computed facts, checked by a number verifier; the live site
+> runs without an API key, on the template and rule fallbacks. Next.js + Express/ws, Postgres,
+> Redis pub/sub; 1,000 live clients, 0 missed balls.
 
-(529 characters. Check the count after you edit it.)
+(504 characters. Check the count after you edit it.)
 
 ## The three known questions
 
