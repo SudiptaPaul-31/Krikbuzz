@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useEffect, useId, useRef, useState } from 'react';
 import { setAnnounceEveryBall, useAnnounceEveryBall } from '@/lib/announcer';
 import { disablePush, enablePush, needsHomeScreen, pushState, type PushState } from '@/lib/push';
-import { useSession } from '@/lib/session';
+import { signOut, useSession } from '@/lib/session';
 import { setThemeChoice, useThemeChoice, type ThemeChoice } from '@/lib/theme';
 import { Segmented } from '../ui/Segmented';
 import { Icon } from '../ui/Icon';
@@ -177,12 +177,23 @@ export function HeaderMenu() {
             </p>
           </div>
           {session ? (
-            <Link
-              href="/account"
-              className="flex min-h-11 items-center border-t border-hairline pt-3 text-ink underline"
-            >
-              Account settings
-            </Link>
+            <div className="flex flex-col border-t border-hairline pt-3">
+              <p className="type-small text-muted">Signed in as {session.user.name}</p>
+              <Link href="/account" className="flex min-h-11 items-center text-ink underline">
+                Account settings
+              </Link>
+              <button
+                type="button"
+                onClick={() => {
+                  signOut();
+                  setOpen(false);
+                  button.current?.focus();
+                }}
+                className="flex min-h-11 items-center text-left text-ink underline"
+              >
+                Sign out
+              </button>
+            </div>
           ) : null}
         </div>
       ) : null}

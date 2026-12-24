@@ -11,9 +11,18 @@ export function HomeNav() {
         Krikbuzz Live
       </Link>
       {session ? (
-        <Link href="/account" className="type-small flex h-11 items-center text-ink underline">
-          {session.user.name}
-        </Link>
+        <div className="type-small flex items-center gap-4">
+          <Link href="/account" className="flex h-11 items-center text-ink underline">
+            {session.user.name}
+          </Link>
+          <button
+            type="button"
+            onClick={signOut}
+            className="flex h-11 items-center rounded-control border border-hairline px-4 font-medium hover:bg-surface-2"
+          >
+            Sign out
+          </button>
+        </div>
       ) : (
         <Link
           href="/login"
@@ -48,7 +57,7 @@ export function HeroActions({ matchId }: { matchId: string }) {
   );
 }
 
-/** Who is signed in, with account, admin and sign-out links (moved here from the match list). */
+/** Who is signed in, with account and admin links. Sign out sits in the top bar. */
 export function HomeAccount() {
   const session = useSession();
   if (!session) return null;
@@ -63,9 +72,6 @@ export function HomeAccount() {
           Admin
         </Link>
       ) : null}
-      <button type="button" onClick={signOut} className="h-11 text-ink hover:underline">
-        Sign out
-      </button>
     </div>
   );
 }
