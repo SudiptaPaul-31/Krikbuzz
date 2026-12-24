@@ -109,3 +109,18 @@ li[data-outcome='wicket'] {
     transition: none;
   }
 }
+
+/* Tinted tiles on the landing page: a soft fill of one colour. */
+[data-tint] {
+  --tint: var(--accent);
+  background: color-mix(in srgb, var(--tint) 14%, var(--surface));
+}
+[data-tint='four'] {
+  --tint: var(--four);
+}
+[data-tint='six'] {
+  --tint: var(--six);
+}
+[data-tint='wicket'] {
+  --tint: var(--wicket);
+}

@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { useForcedState } from '@/lib/forced-state';
-import { signOut, useSession } from '@/lib/session';
 import { Icon } from '../ui/Icon';
 
 export interface MatchSummary {
@@ -25,7 +24,6 @@ const STATUS: Record<MatchSummary['status'], string> = {
 
 /** `initial` is the list the server rendered, if it could; the browser refreshes it either way. */
 export function MatchList({ initial = null }: { initial?: MatchSummary[] | null }) {
-  const session = useSession();
   const [matches, setMatches] = useState<MatchSummary[] | null>(initial);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -91,34 +89,6 @@ export function MatchList({ initial = null }: { initial?: MatchSummary[] | null 
           ))}
         </ul>
       )}
-
-      <div className="type-small flex flex-wrap items-center gap-x-3 gap-y-1 text-muted">
-        {session ? (
-          <>
-            <span>Signed in as {session.user.name}</span>
-            <Link href="/account" className="flex h-11 items-center text-ink underline">
-              Account
-            </Link>
-            {session.user.role === 'admin' ? (
-              <Link href="/admin" className="text-ink underline">
-                Admin
-              </Link>
-            ) : null}
-            <button type="button" onClick={signOut} className="h-11 text-ink hover:underline">
-              Sign out
-            </button>
-          </>
-        ) : (
-          <>
-            <Link href="/login" className="flex h-11 items-center text-ink underline">
-              Sign in
-            </Link>
-            <Link href="/signup" className="flex h-11 items-center text-ink underline">
-              Create an account
-            </Link>
-          </>
-        )}
-      </div>
     </div>
   );
 }

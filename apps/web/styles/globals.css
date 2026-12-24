@@ -53,17 +53,25 @@
   font-variation-settings: 'wdth' 75;
   letter-spacing: -0.02em;
 }
+/* The landing headline and the live card's score: one per screen. */
+@utility type-hero {
+  font-size: clamp(40px, 9vw, 64px);
+  line-height: 1;
+  font-weight: 500;
+  font-variation-settings: 'wdth' 80;
+  letter-spacing: -0.02em;
+}
 @utility type-display {
   font-size: 28px;
   line-height: 1.1;
-  font-weight: 600;
+  font-weight: 500;
   font-variation-settings: 'wdth' 85;
   letter-spacing: -0.015em;
 }
 @utility type-title {
   font-size: 18px;
   line-height: 1.3;
-  font-weight: 600;
+  font-weight: 500;
   font-variation-settings: 'wdth' 100;
   letter-spacing: -0.005em;
 }

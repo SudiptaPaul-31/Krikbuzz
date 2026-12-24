@@ -21,6 +21,7 @@ export function BallRow({ ball, pending = false }: { ball: BallMessage; pending?
           <p className="animate-fade-in">{ball.commentary}</p>
         ) : pending ? (
           <span
+            role="img"
             className="mt-1.5 block h-4 w-3/5 rounded-chip bg-surface-2 animate-skeleton"
             aria-label="Commentary on its way"
           />

@@ -574,6 +574,7 @@ Results are only ever copied from real runs. A _TBD_ is better than an estimate.
 
 | Date | Change |
 |---|---|
+| 24 Dec 2026 | Landing page at `/`: headline, Watch live and Create an account, the live match card in the batting team's colour, a predictions tile with chat and Ask beside it, top predictors of the game, and the match list only when there is more than one match; checked against unslop (no logo dot, no pill buttons, no side bars, headings at weight 500) |
 | 24 Dec 2026 | New look: light "Daylight blue" by default and a dark "Black & ocean" theme, picked from Color Hunt, with Light / Dark / Auto in the menu (Auto is light 6 am to 6 pm); the score card takes the batting team's colour, the open tab is a filled pill, 4s, 6s and wickets tint their feed rows, prediction ranges are colour tiles; sentence-case labels and lighter weights; the wicket highlight now clears after 1.2 s |
 | 24 Dec 2026 | Account management: rename, change password (other devices signed out), sign out everywhere and delete account on a new `/account` page; admins list, search and delete fan accounts on `/admin`; an empty POST is no longer refused as non-JSON; 20 new contract tests and 4 new browser tests |
 | 23 Dec 2026 | Security and operations: CSP with a per-request nonce and security headers on every page, `GET /api/openapi.json` with contract tests over its route table, optional retention job, `pnpm restore:drill` with a ledger consistency check, `pnpm audit` clean |

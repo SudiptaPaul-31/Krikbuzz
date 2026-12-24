@@ -41,8 +41,9 @@ typography:
   family: "Archivo, system-ui, -apple-system, 'Segoe UI', sans-serif"   # variable, wdth 62–125
   numerals: "font-variant-numeric: tabular-nums lining-nums"            # on every number
   score:    { size: 44px, weight: 600, wdth: 75, line-height: 1.0,  tracking: -0.02em }
-  display:  { size: 28px, weight: 600, wdth: 85, line-height: 1.1,  tracking: -0.015em }
-  title:    { size: 18px, weight: 600, wdth: 100, line-height: 1.3, tracking: -0.005em }
+  hero:     { size: 40-64px, weight: 500, wdth: 80, line-height: 1.0, tracking: -0.02em }
+  display:  { size: 28px, weight: 500, wdth: 85, line-height: 1.1,  tracking: -0.015em }
+  title:    { size: 18px, weight: 500, wdth: 100, line-height: 1.3, tracking: -0.005em }
   body:     { size: 15px, weight: 420, wdth: 100, line-height: 1.5, tracking: 0 }
   small:    { size: 13px, weight: 450, wdth: 100, line-height: 1.4, tracking: 0 }
   label:    { size: 12px, weight: 500, wdth: 100, line-height: 1.2, tracking: 0.01em, case: sentence }
@@ -137,8 +138,9 @@ numerals, normal for reading, slightly expanded for labels. Self-host the woff2 
 | Token | Size / line | Weight | Width | Tracking | Use |
 |---|---|---|---|---|---|
 | score | 44 / 1.0 | 600 | 75 | -0.02em | `141/4` in the header. One per screen |
-| display | 28 / 1.1 | 600 | 85 | -0.015em | Page titles, innings-summary headline, result toasts ("+10") |
-| title | 18 / 1.3 | 600 | 100 | -0.005em | Card titles, player names in the header, section heads |
+| hero | 40–64 / 1.0 | 500 | 80 | -0.02em | The landing headline and the live card's score. One per screen |
+| display | 28 / 1.1 | 500 | 85 | -0.015em | Page titles, innings-summary headline, result toasts ("+10") |
+| title | 18 / 1.3 | 500 | 100 | -0.005em | Card titles, player names in the header, section heads |
 | body | 15 / 1.5 | 420 | 100 | 0 | Commentary, chat, answers |
 | small | 13 / 1.4 | 450 | 100 | 0 | Figures (`3-0-24-1`), timestamps, helper text |
 | label | 12 / 1.2 | 500 | 100 | 0.01em | Chip text, "Run rate", "Target", status pill, table heads |
@@ -146,7 +148,7 @@ numerals, normal for reading, slightly expanded for labels. Self-host the woff2 
 - **Every number is tabular** (`tabular-nums lining-nums`) so scores, overs and leaderboard points never jiggle as they change.
 - Score numerals sit on their own; the overs (`16.3 ov`) sit beside them at title size in muted, baseline-aligned.
 - Commentary is body text, sentence case, never italic, never in quotes.
-- Sentence case everywhere, labels included; no uppercase tracked labels. Weights stay at 600 or below: hierarchy comes from size and colour.
+- Sentence case everywhere, labels included; no uppercase tracked labels. Weights stay at 600 or below (headings 500, only the header score 600): hierarchy comes from size and colour.
 - Minimum readable size is 13px; 12px labels are one or two words.
 
 ## Layout
@@ -241,6 +243,16 @@ Motion is the engagement layer, and it only fires on cricket.
 - The LIVE dot is the only ambient animation: a 2s opacity breath between 1 and 0.4, disabled under reduced motion.
 
 ## Components
+
+### Landing page (`/`)
+
+- Top bar: the "Krikbuzz Live" wordmark alone (no logo dot) and a Sign in button, or the fan's name.
+- Hero, split on wide screens and stacked on phones: the headline "Every ball, live. Call the next over.", one line of copy, a primary **Watch live** and a secondary **Create an account** button. Beside it the live card: the current match in the batting team's colour (as the scoreboard header), score, overs, chase or run rate, both batters, the bowler and the last six delivery chips, refreshed every 4 s while the tab is visible.
+- "Three ways to play along": a large predictions tile with the one preview (the three run ranges, one picked in the accent), and one smaller panel with chat and Ask as text rows split by a hairline.
+- "Top predictors this game": the top three, softly tinted gold, green and blue, only when someone has points.
+- The match list appears only with more than one match (or when it couldn't load on the server); with one, the live card is the list.
+- Footer: "Signed in as…" with Account, Admin and Sign out, and one line about the simulated match.
+- Buttons use the control radius (12px); only small chips are fully round. No side bars or tinted boxes behind previews.
 
 ### Scoreboard header
 
