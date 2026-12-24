@@ -6,19 +6,37 @@ const directives = (csp: string) =>
 
 describe('content security policy', () => {
   it('allows only our own scripts plus the nonce, and no eval, in production', () => {
-    const d = directives(contentSecurityPolicy({ nonce: 'abc', dev: false, insecureLocal: false }));
+    const d = directives(
+      contentSecurityPolicy({
+        nonce: 'abc',
+        dev: false,
+        insecureLocal: false,
+        host: 'krikbuzz.up.railway.app',
+      }),
+    );
     expect(d['script-src']).toEqual(["'self'", "'nonce-abc'", "'strict-dynamic'"]);
-    expect(d['connect-src']).toEqual(["'self'", 'wss:']);
+    expect(d['connect-src']).toEqual(["'self'", 'wss://krikbuzz.up.railway.app']);
     expect(d['frame-ancestors']).toEqual(["'none'"]);
     expect(d['object-src']).toEqual(["'none'"]);
     expect(d['upgrade-insecure-requests']).toEqual([]);
   });
 
   it('adds eval for next dev, and ws: for a plain-http local run', () => {
-    const d = directives(contentSecurityPolicy({ nonce: 'n', dev: true, insecureLocal: true }));
+    const d = directives(
+      contentSecurityPolicy({ nonce: 'n', dev: true, insecureLocal: true, host: 'localhost:3101' }),
+    );
     expect(d['script-src']).toContain("'unsafe-eval'");
-    expect(d['connect-src']).toContain('ws:');
+    expect(d['connect-src']).toEqual(["'self'", 'wss://localhost:3101', 'ws://localhost:3101']);
     expect(d['upgrade-insecure-requests']).toBeUndefined();
+  });
+  it('never lets a strange Host header into the policy', () => {
+    for (const host of ['evil.com; script-src *', 'a b', '', null]) {
+      const d = directives(
+        contentSecurityPolicy({ nonce: 'n', dev: false, insecureLocal: false, host }),
+      );
+      expect(d['connect-src']).toEqual(["'self'"]);
+      expect(d['script-src']).toEqual(["'self'", "'nonce-n'", "'strict-dynamic'"]);
+    }
   });
 });
 

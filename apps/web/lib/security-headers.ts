@@ -5,24 +5,32 @@
 // ('strict-dynamic' lets those scripts load the chunks they need). Styles allow inline because
 // next/font and a few React style attributes write them; styles can't run code.
 
+/** A Host header we will echo into the CSP: a plain host name with an optional port, nothing else. */
+const SAFE_HOST = /^[a-z0-9.-]+(:\d{1,5})?$/i;
+
 export function contentSecurityPolicy({
   nonce,
   dev,
   insecureLocal,
+  host,
 }: {
   nonce: string;
   /** next dev needs eval for hot reload. */
   dev: boolean;
   /** A plain-http local run: the match socket is ws:, not wss:. */
   insecureLocal: boolean;
+  /** This site's host (and port), so sockets may open only back to it, never to any wss: host. */
+  host: string | null;
 }): string {
+  const own = host && SAFE_HOST.test(host) ? host.toLowerCase() : null;
+  const sockets = own ? ` wss://${own}${insecureLocal ? ` ws://${own}` : ''}` : '';
   return [
     `default-src 'self'`,
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ''}`,
     `style-src 'self' 'unsafe-inline'`,
     `img-src 'self' data: blob:`,
     `font-src 'self'`,
-    `connect-src 'self' wss:${insecureLocal ? ' ws:' : ''}`,
+    `connect-src 'self'${sockets}`,
     `worker-src 'self'`,
     `manifest-src 'self'`,
     `media-src 'none'`,

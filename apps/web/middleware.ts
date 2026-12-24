@@ -15,6 +15,7 @@ export function middleware(request: NextRequest) {
     nonce,
     dev: process.env.NODE_ENV === 'development',
     insecureLocal: local && !https,
+    host: request.headers.get('host') ?? request.nextUrl.host,
   });
 
   const requestHeaders = new Headers(request.headers);
