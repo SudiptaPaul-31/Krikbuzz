@@ -235,6 +235,7 @@ anywhere else. A new one goes in this table and that file together, with a reaso
 | Users | `Users` | Admin "Users" |
 | Show / Hide | `Eye` / `EyeSlash` | Password fields |
 | Copy / Download | `Copy` / `DownloadSimple` | Recovery codes |
+| Emoji | `Smiley` | Chat composer emoji picker |
 
 **Rules**
 
@@ -353,7 +354,8 @@ Rows 48px: rank (title, tabular, muted for 4+), name, points right-aligned (titl
 ### Chat
 
 - Messages are left-aligned plain rows, not bubbles: name in small/ink weight 650, text in body, time in small/faint on the right. Your own messages get a 2px accent left rule, no different fill.
-- Composer: sticky at the bottom, surface, input 44px with 12px radius, counter `214/280` in small/muted (wicket colour past 270), send icon button 48px with accent fill only when the input has text.
+- Composer: sticky at the bottom, surface, input 44px with 12px radius, counter `214/280` in small/muted (wicket colour past 270), an emoji button and the send icon button, both 48px; send has accent fill only when the input has text.
+- Emoji picker: the `Smiley` button opens a 6 × 4 grid of 24 emoji suited to cricket chat (`lib/emoji.ts`), above the composer on surface with a hairline. A tap inserts at the cursor and the panel stays open; arrow keys move through the grid, Escape or a tap outside closes it and returns focus to the button. Each emoji is one code point, so it counts as one character, and each has a spoken label ("clapping hands").
 - 429: inline line under the composer, muted: "Slow down, try again in 4 s" with a live countdown.
 - 422: inline line with the 2px wicket-colour rule: "Message blocked: abusive language". The text stays in the input to edit.
 - A removed message collapses to "Message removed by moderation" in small/faint italic. That is the only italic in the product.
@@ -394,7 +396,7 @@ To see any column of this table, add `?state=loading`, `?state=empty` or `?state
 ## Voice and copy
 
 - Speak like a good scorer, not a hype man: short, specific, cricket-literate. "Over 17 went for 12", not "Wow, what an over! 🔥".
-- No emoji anywhere in the UI. No exclamation marks except in commentary that earned one.
+- Emoji only in fans' own chat messages and the chat emoji picker; never in the app's own text, buttons, notifications or AI output. No exclamation marks except in commentary that earned one.
 - Numbers as numerals: "3 wickets", "over 5". Overs always as `16.3`.
 - Errors say what happened and what to do: "Slow down, try again in 4 s."
 - Button labels are verbs: "Predict", "Send", "Ask", "Notify me of wickets".

@@ -583,6 +583,7 @@ Results are only ever copied from real runs. A _TBD_ is better than an estimate.
 
 | Date | Change |
 |---|---|
+| 24 Dec 2026 | Emoji picker in the chat composer: 24 emoji suited to cricket chat, inserted at the cursor; emoji allowed only in fans' chat |
 | 24 Dec 2026 | Icons beside their words: match tabs (icon above label), header menu, landing feature titles, account and admin headings, password Show/Hide, recovery-code Copy/Download; DESIGN's icon rule widened to match |
 | 24 Dec 2026 | Sign out from the match page menu (with who is signed in) and from the landing page's top bar |
 | 24 Dec 2026 | UI polish pass finished: the Day 3 gate test accounts removed from the live site; Sign in with Google live (Google app published, consent screen links the privacy page) |

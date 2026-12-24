@@ -24,6 +24,7 @@ import { Play } from '@phosphor-icons/react/dist/ssr/Play';
 import { Question } from '@phosphor-icons/react/dist/ssr/Question';
 import { ShieldCheck } from '@phosphor-icons/react/dist/ssr/ShieldCheck';
 import { SignOut } from '@phosphor-icons/react/dist/ssr/SignOut';
+import { Smiley } from '@phosphor-icons/react/dist/ssr/Smiley';
 import { SpeakerHigh } from '@phosphor-icons/react/dist/ssr/SpeakerHigh';
 import { Table } from '@phosphor-icons/react/dist/ssr/Table';
 import { Target } from '@phosphor-icons/react/dist/ssr/Target';
@@ -66,6 +67,7 @@ const ICONS = {
   hide: EyeSlash,
   copy: Copy,
   download: DownloadSimple,
+  emoji: Smiley,
 } as const;
 
 export type IconName = keyof typeof ICONS;

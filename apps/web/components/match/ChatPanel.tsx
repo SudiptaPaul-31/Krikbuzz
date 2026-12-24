@@ -11,6 +11,7 @@ import { useCountdown } from '@/lib/use-countdown';
 import { useMatchView } from '@/lib/use-match-feed';
 import type { ChatRow, MatchStore, MatchView } from '@/stores/match-store';
 import { Icon } from '../ui/Icon';
+import { EmojiPicker } from './EmojiPicker';
 
 type ChatMessage = Omit<ChatWireMessage, 'type' | 'matchId'>;
 
@@ -86,6 +87,20 @@ export function ChatPanel({
 
   const length = chatLength(text.trim());
   const over = length > TEXT_LIMITS.CHAT_MAX;
+
+  // An emoji goes in at the cursor (or replaces the selection), and the cursor moves past it.
+  const input = useRef<HTMLInputElement>(null);
+  const insert = (emoji: string) => {
+    const el = input.current;
+    const start = el?.selectionStart ?? text.length;
+    const stop = el?.selectionEnd ?? text.length;
+    const next = text.slice(0, start) + emoji + text.slice(stop);
+    if (chatLength(next.trim()) > TEXT_LIMITS.CHAT_MAX) return;
+    setText(next);
+    setBlocked(null);
+    const caret = start + emoji.length;
+    requestAnimationFrame(() => el?.setSelectionRange(caret, caret));
+  };
 
   const send = async (e: FormEvent) => {
     e.preventDefault();
@@ -177,6 +192,7 @@ export function ChatPanel({
                 Message
               </label>
               <input
+                ref={input}
                 id="chat-input"
                 value={text}
                 onChange={(e) => {
@@ -189,6 +205,7 @@ export function ChatPanel({
                 aria-describedby="chat-count chat-status"
                 className="h-11 min-w-0 flex-1 rounded-control border border-hairline bg-surface-2 px-3 text-ink placeholder:text-faint focus:border-accent focus:outline-none"
               />
+              <EmojiPicker onPick={insert} disabled={wait > 0} />
               <button
                 type="submit"
                 aria-label="Send message"

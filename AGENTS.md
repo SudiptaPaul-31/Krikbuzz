@@ -581,7 +581,7 @@ behaviour they describe updates the document in the same commit.
 6. Only `ai/llm.ts` imports `@anthropic-ai/sdk`. No model call on the ball's critical path. Every AI output passes the verifier or uses a template.
 7. Never commit secrets. `.env` stays ignored; add new variables to `.env.example` and the config table in ARCHITECTURE §15.
 8. `signup` must ignore `role`. Admin comes only from `ADMIN_EMAILS` or the seed.
-9. UI follows DESIGN.md: tokens only (no raw hex), only the Phosphor icons in DESIGN.md's Icons table, no gradients, no emoji.
+9. UI follows DESIGN.md: tokens only (no raw hex), only the Phosphor icons in DESIGN.md's Icons table, no gradients, no emoji outside fans' chat and its picker.
 
 ## B3. Commands
 

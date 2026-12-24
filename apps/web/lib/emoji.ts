@@ -1,0 +1,28 @@
+// The chat emoji picker's set (DESIGN.md Chat). Each is a single code point, so each counts as one
+// of the 280 characters (chatLength counts code points), and each has a label for screen readers.
+export const EMOJI: ReadonlyArray<{ char: string; label: string }> = [
+  { char: '👏', label: 'clapping hands' },
+  { char: '🔥', label: 'fire' },
+  { char: '🏏', label: 'cricket bat and ball' },
+  { char: '😱', label: 'screaming in fear' },
+  { char: '😂', label: 'tears of joy' },
+  { char: '🙌', label: 'raising hands' },
+  { char: '💪', label: 'flexed biceps' },
+  { char: '😤', label: 'huffing face' },
+  { char: '🤞', label: 'crossed fingers' },
+  { char: '🎉', label: 'party popper' },
+  { char: '💯', label: 'hundred points' },
+  { char: '😍', label: 'heart eyes' },
+  { char: '🙏', label: 'folded hands' },
+  { char: '😭', label: 'loudly crying' },
+  { char: '🤯', label: 'mind blown' },
+  { char: '👀', label: 'eyes' },
+  { char: '⚡', label: 'lightning' },
+  { char: '🥳', label: 'partying face' },
+  { char: '😬', label: 'grimacing face' },
+  { char: '🤦', label: 'facepalm' },
+  { char: '👍', label: 'thumbs up' },
+  { char: '👎', label: 'thumbs down' },
+  { char: '💙', label: 'blue heart' },
+  { char: '😎', label: 'smiling with sunglasses' },
+];
