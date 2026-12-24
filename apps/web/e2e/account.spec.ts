@@ -14,6 +14,7 @@ async function signUp(page: Page, name: string) {
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByRole('heading', { name: 'Display name' })).toBeVisible();
+  await expect(page).toHaveTitle('Account · Krikbuzz Live');
   return { email, password };
 }
 

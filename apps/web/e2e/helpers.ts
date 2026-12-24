@@ -6,6 +6,9 @@ import { randomUUID } from 'node:crypto';
 export async function expectNoAxeViolations(page: Page, what: string) {
   // Settled colours only: a 150 ms colour transition caught halfway reads as low contrast.
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  // After a client-side navigation Next.js sets the new page's <title> just after its content
+  // renders; checking in that gap reports a missing title that no settled page has.
+  await expect(page).toHaveTitle(/\S/);
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze();
