@@ -487,8 +487,10 @@ Production runs on **Railway** in Singapore: one app service built from
    previous version serving.
 4. One replica for now. The app is ready for two (`pnpm test:failover`); switching costs a second
    instance's compute on Railway, so it waits for the owner's go-ahead.
-5. Point an uptime monitor at `/api/health` and `/api/health/details` (header `X-Health-Token`)
-   every 5 minutes, and set spending limits on Railway and the Anthropic Console.
+5. Point an uptime monitor at `/api/health` and the match page every 5 minutes with email alerts,
+   and set spending limits on Railway and the Anthropic Console. The live site's monitor is
+   UptimeRobot (free plan), set up on 24 Dec 2026. `/api/health/details` needs the
+   `X-Health-Token` secret, so check it by hand rather than giving the token to a monitor.
 
 The single site address serves pages, the API and `/ws` together. Full guide:
 [SETUP.md §7](SETUP.md), architecture in [ARCHITECTURE.md §18](ARCHITECTURE.md).
@@ -612,6 +614,7 @@ Results are only ever copied from real runs. A _TBD_ is better than an estimate.
 
 | Date | Change |
 |---|---|
+| 24 Dec 2026 | Uptime monitor live: UptimeRobot checks `/api/health` and `/match/demo` every 5 minutes with email alerts |
 | 24 Dec 2026 | Free fixes for judging: Ask answers by rule when Claude is off (offline eval 11/20 → 20/20, 0 invented numbers); local filter phrase rules for threats, hate, insults and spam (34/60 → 60/60, 0 harmless lines blocked), both with held-out tests; README status, progress, requirement rows and Known limits brought up to date; screenshots and a wicket GIF |
 | 24 Dec 2026 | Review pass: page CSP now lets sockets open only back to this site (was any `wss:` host), with a test that a strange Host header can't reach the policy; feed 4/6/W rows drop their left edge bar |
 | 24 Dec 2026 | Connection pill text at full strength in every state (Reconnecting failed contrast on the blue score card); the reconnect browser test now runs an accessibility check mid-outage |

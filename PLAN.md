@@ -476,6 +476,7 @@ Only documentation and bug-fix commits after this point.
 - Uptime monitor on `/api/health` and `/api/health/details` every 5 min with email alerts.
 - Spending limits on the host and the Anthropic Console; confirm plans cover 6 weeks.
 - Demo fan account works from a private window.
+- **Done 24 Dec:** UptimeRobot (owner's free account) checks `/api/health` and `/match/demo` every 5 min, email alerts on. The match page stands in for `/api/health/details`, which needs the `X-Health-Token` secret; that token stays out of a third-party service. Demo fan login checked on the live site. Still open: the owner confirms the Railway plan and spending limit cover the site until 31 Jan 2027.
 
 #### [ ] 6.4 Submit by 8 PM IST
 Run the §11 checklist, then submit the repo, the live link and the 3-line description (PRD §18).

@@ -45,7 +45,7 @@ flowchart LR
 | Grader clients | Same origin | REST contract + plain WebSocket |
 | LLM providers | Leader instance (commentary, summary, push text) and any instance (moderation, Ask) | HTTPS, server-side keys only |
 | Push services | Leader instance | Web Push (VAPID) |
-| Uptime monitor | `/api/health`, `/api/health/details` | HTTPS every 5 min |
+| Uptime monitor | `/api/health`, `/match/demo` (UptimeRobot) | HTTPS every 5 min, email alerts |
 
 ---
 
@@ -694,7 +694,7 @@ All configuration comes from environment variables, parsed once by `config/env.t
 - **Logs:** pino JSON with `instanceId`, `reqId`, `matchId`, `seq`. Redacted paths: `req.headers.authorization`, `*.password`, `*.token`, and the `token` query parameter on `/ws`.
 - **Key metrics** (in-process, exposed on `/api/health/details`): connected sockets per instance, fan-out duration per ball (p50/p95/p99), last ball age, leader instance and epoch, replay counts and sizes, 4008 closes, LLM latency / failure rate / breaker state / budget left, chat 429 and 422 counts.
 - **Health:** `/api/health` is a liveness check that never touches dependencies (exact body for graders). `/api/health/details` checks Postgres, Redis and leader state.
-- **Uptime:** external monitor on both endpoints every 5 min with email alerts; host restart policy `always`.
+- **Uptime:** UptimeRobot checks `/api/health` and `/match/demo` every 5 min with email alerts (`/api/health/details` needs its token, so it is checked by hand); host restart policy `always`.
 - **Runbook** (DEBUGGING.md §17, summarised in README): what to do when the ball age alert fires, how to force a leader handover (delete the lock key), how to rotate `JWT_SECRET`, how to disable LLM calls (unset keys, templates take over).
 
 ---
