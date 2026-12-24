@@ -574,6 +574,7 @@ Results are only ever copied from real runs. A _TBD_ is better than an estimate.
 
 | Date | Change |
 |---|---|
+| 24 Dec 2026 | Signed out, Predict shows the three ranges disabled with the points rule and Ask shows example questions, each with Sign in and Create an account; new browser test |
 | 24 Dec 2026 | Motion: score digits roll, leaderboard rows slide to their new rank with rolling rank and points, tab changes fade in, tabs and send buttons press; forced-ball browser tests run one at a time in one project (they shared the match's single forced ball), and the wicket and prediction-lock tests no longer depend on old feed rows or an over that never starts |
 | 24 Dec 2026 | Big moments: a large W, 4 or 6 tile pops up beside the batters on the score card for 1.2 s when a wicket, four or six arrives live, still under reduced motion; browser tests for the wicket and a reduced-motion six |
 | 24 Dec 2026 | Landing page at `/`: headline, Watch live and Create an account, the live match card in the batting team's colour, a predictions tile with chat and Ask beside it, top predictors of the game, and the match list only when there is more than one match; checked against unslop (no logo dot, no pill buttons, no side bars, headings at weight 500) |

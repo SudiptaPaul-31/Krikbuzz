@@ -147,14 +147,45 @@ export function PredictPanel({
         ) : null}
 
         {!signedIn ? (
-          <div className="flex flex-col gap-3">
-            <p>Sign in to predict the next over.</p>
-            <Link
-              href={`/login?next=${encodeURIComponent(`/match/${matchId}`)}`}
-              className="type-title grid h-12 place-items-center rounded-control bg-accent px-5 font-semibold text-on-accent hover:brightness-95"
+          // Signed out: the same three ranges, disabled (DESIGN.md states table), so the game is
+          // on show, with the scoring rule and the way in.
+          <div className="flex flex-col gap-4">
+            <div
+              className="grid grid-cols-1 gap-2 sm:grid-cols-3"
+              role="group"
+              aria-label="Runs in the over"
             >
-              Sign in
-            </Link>
+              {BUCKETS.map(({ bucket, label, range }) => (
+                <button
+                  key={bucket}
+                  data-bucket={bucket}
+                  type="button"
+                  disabled
+                  className="flex h-14 items-center justify-between rounded-control bg-surface-2 px-4 text-ink"
+                >
+                  <span className="type-title">{range}</span>
+                  <span className="type-small">{label}</span>
+                </button>
+              ))}
+            </div>
+            <p>
+              Sign in to predict the next over. An exact call scores 10 points, the range next to it
+              3.
+            </p>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <Link
+                href={`/login?next=${encodeURIComponent(`/match/${matchId}`)}`}
+                className="type-title grid h-12 flex-1 place-items-center rounded-control bg-accent px-5 font-semibold text-on-accent transition-transform hover:brightness-95 active:scale-[0.98]"
+              >
+                Sign in
+              </Link>
+              <Link
+                href={`/signup?next=${encodeURIComponent(`/match/${matchId}`)}`}
+                className="type-small flex h-11 items-center text-ink underline"
+              >
+                Create an account
+              </Link>
+            </div>
           </div>
         ) : (
           <div

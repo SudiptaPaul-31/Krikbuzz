@@ -447,7 +447,7 @@ Run at the end of each day against the **live URL**. A failed gate is fixed befo
   - The wicket wash and "Wicket" line stay on past 1.2 s: in `apps/web/lib/use-moment.ts` the effect re-runs when a ball's commentary arrives (same seq, new object), and its cleanup cancels the timer that clears the moment.
   - Tab labels are cramped at 375 px ("SCORECARD" and "PREDICT" nearly touch).
   - The Day 3 gate accounts ("Gate Check 1", "Gate Check 2") are on the live leaderboard; delete them once 5.7 adds account deletion.
-  - Ask and the lower part of Predict are mostly empty when signed out.
+  - Ask and the lower part of Predict are mostly empty when signed out. *Done 24 Dec: Predict shows the three ranges disabled with the points rule; Ask shows what it answers from and four example questions; both offer Sign in and Create an account.*
   - Plus anything the owner flags about colours, layout or spacing, and the motion items left from 4.3 (score-digit roll, leaderboard row slide).
 - **Owner's direction (22 Dec):** an extremely smooth, attractive UI and UX: colourful, not plain black.
   - **Colour:** a brighter, more colourful palette in place of the near-black night theme. Before changing anything, show 2–3 colour directions as live previews on the match page and let the owner pick.

@@ -13,6 +13,13 @@ import type { MatchStore } from '@/stores/match-store';
 import { Icon } from '../ui/Icon';
 
 const SUGGESTIONS = ['Top scorer?', 'Run rate?', 'Last over?'];
+/** Shown signed out: questions the tools can answer (AGENTS.md §5.4). */
+const EXAMPLES = [
+  'Who is the top scorer so far?',
+  'How many runs came off the last over?',
+  'What run rate do they need now?',
+  'How many sixes have been hit this innings?',
+];
 
 interface Answer {
   question: string;
@@ -130,14 +137,37 @@ export function AskPanel({
 
   if (!session && !forced) {
     return (
-      <div className="flex flex-col gap-3 px-4 py-6 sm:px-6">
-        <p>Sign in to ask about the match.</p>
-        <Link
-          href={`/login?next=${encodeURIComponent(`/match/${matchId}`)}`}
-          className="type-title grid h-12 place-items-center rounded-control bg-accent px-5 font-semibold text-on-accent hover:brightness-95"
-        >
-          Sign in
-        </Link>
+      // Signed out: what Ask does and the kind of thing to ask, then the way in.
+      <div className="flex flex-col gap-5 px-4 py-6 sm:px-6">
+        <div className="flex flex-col gap-1">
+          <h2 className="type-title">Ask the scorebook</h2>
+          <p className="text-muted">
+            Questions about this match, typed or spoken, answered from its ball-by-ball record as of
+            the latest ball.
+          </p>
+        </div>
+        <ul aria-label="Questions you can ask" className="flex flex-col">
+          {EXAMPLES.map((q) => (
+            <li key={q} className="border-b border-hairline py-3">
+              {q}
+            </li>
+          ))}
+        </ul>
+        <p>Sign in to ask your own.</p>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Link
+            href={`/login?next=${encodeURIComponent(`/match/${matchId}`)}`}
+            className="type-title grid h-12 flex-1 place-items-center rounded-control bg-accent px-5 font-semibold text-on-accent transition-transform hover:brightness-95 active:scale-[0.98]"
+          >
+            Sign in
+          </Link>
+          <Link
+            href={`/signup?next=${encodeURIComponent(`/match/${matchId}`)}`}
+            className="type-small flex h-11 items-center text-ink underline"
+          >
+            Create an account
+          </Link>
+        </div>
       </div>
     );
   }

@@ -349,10 +349,10 @@ Labels above inputs in small/ink. Inputs 48px, surface-2 fill, 1px hairline, 12p
 |---|---|---|---|
 | Feed | 4 skeleton rows | "First ball coming up." | "Can't reach the match. Retrying…" + Retry |
 | Scorecard | Skeleton table | "Innings not started." | Last cached card + "Offline, as of 16.3 ov" |
-| Predict | Disabled buttons | "Sign in to predict the next over." + Sign in (primary) | Server message in place of the countdown |
+| Predict | Disabled buttons | Signed out: the three ranges shown disabled in their colours, "Sign in to predict the next over. An exact call scores 10 points, the range next to it 3.", Sign in (primary) and a Create an account link | Server message in place of the countdown |
 | Leaderboard | Skeleton rows | "No predictions yet. Be first." | Retry |
 | Chat | Skeleton rows | "Say hi to the fans." | Inline 422 / 429 / network line |
-| Ask | Thinking dots | Suggestion pills | "Couldn't answer right now." |
+| Ask | Thinking dots | Suggestion pills. Signed out: "Ask the scorebook", one line on what it answers from, four example questions in hairline rows, "Sign in to ask your own." with Sign in and Create an account | "Couldn't answer right now." |
 
 Empty states are one sentence of ink text plus at most one action. No illustrations.
 
