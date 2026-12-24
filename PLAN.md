@@ -451,7 +451,7 @@ Run at the end of each day against the **live URL**. A failed gate is fixed befo
   - Plus anything the owner flags about colours, layout or spacing, and the motion items left from 4.3 (score-digit roll, leaderboard row slide).
 - **Owner's direction (22 Dec):** an extremely smooth, attractive UI and UX: colourful, not plain black.
   - **Colour:** a brighter, more colourful palette in place of the near-black night theme. Before changing anything, show 2–3 colour directions as live previews on the match page and let the owner pick.
-  - **Big moments:** a large "W" in wicket red that pops up from the background on a wicket, and the same for a 4 and a 6 in their colours. Short (≤ 1.5 s), never blocking the score, and a still version under reduced motion.
+  - **Big moments:** a large "W" in wicket red that pops up from the background on a wicket, and the same for a 4 and a 6 in their colours. Short (≤ 1.5 s), never blocking the score, and a still version under reduced motion. *Done 24 Dec: a 64px W / 4 / 6 tile beside the batters for 1.2 s, still under reduced motion.*
   - **Smoothness:** score digits roll, the leaderboard rows slide, tab changes and new feed rows animate, chips pop in, and buttons press; at 60 fps on a mid-range phone, using transform and opacity only.
   - **Anything else that lifts the look**, proposed and shown before it lands.
   - **DESIGN.md changes in the same commit:** its Colors section (dark, near-black canvas), its Motion section, and the don'ts that rule out gradients and celebratory effects get rewritten to match what the owner picks. Accessibility stays: text contrast AA, axe 0, reduced motion honoured, Lighthouse still passing.

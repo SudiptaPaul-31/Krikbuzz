@@ -191,6 +191,23 @@
     opacity: 0;
   }
 }
+/* The big W / 4 / 6: rises and grows in, holds, then fades as it grows a touch. Transform and
+   opacity only, one ease-out curve, no overshoot; 1.2 s in all, inside the moment. */
+@keyframes krik-moment-pop {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.6);
+  }
+  20%,
+  75% {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.08);
+  }
+}
 @keyframes krik-breath {
   50% {
     opacity: 0.4;
@@ -230,6 +247,9 @@
 @utility animate-boundary {
   animation: krik-boundary var(--duration-slow) var(--ease-krik-out);
 }
+@utility animate-moment-pop {
+  animation: krik-moment-pop 1.2s var(--ease-krik-out) forwards;
+}
 /* The LIVE dot: the only ambient animation. */
 @utility animate-breath {
   animation: krik-breath 2s ease-in-out infinite;
@@ -243,6 +263,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .wicket-wash,
+  .animate-moment-pop,
   .animate-breath,
   .animate-spin-slow {
     animation: none !important;

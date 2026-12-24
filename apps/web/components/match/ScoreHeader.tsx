@@ -4,6 +4,7 @@
 import type { BallMessage, MatchState, Score } from '@krikbuzz/shared';
 import { dismissalLine } from '@/lib/delivery';
 import { useMoment } from '@/lib/use-moment';
+import { MomentPop } from './MomentPop';
 import type { ConnectionStatus } from '@/lib/ws-client';
 import { ConnectionPill } from './ConnectionPill';
 import { DeliveryChip } from './DeliveryChip';
@@ -171,6 +172,7 @@ export function ScoreHeader({
           </ul>
 
           <OverStrip over={over} recent={recent} />
+          <MomentPop moment={moment} />
         </>
       ) : (
         <div role="status" className="flex flex-col gap-3" aria-label="Loading the score">

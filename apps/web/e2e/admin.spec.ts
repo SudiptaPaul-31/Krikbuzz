@@ -34,11 +34,45 @@ test('admin forces a wicket; the fan page shows it', async ({ browser, baseURL }
   // arrives in between (it used to stay until the next ball).
   const wicketLine = fan.locator('header').getByText('Wicket', { exact: true });
   await expect(wicketLine).toBeVisible({ timeout: 20_000 });
+  // The big W rises behind the score card with it, and goes with the moment.
+  const pop = fan.locator('[data-moment-pop="wicket"]');
+  await expect(pop).toHaveText('W');
   await expectNoAxeViolations(fan, 'header during the wicket wash');
   await expect(wicketLine).toBeHidden({ timeout: 3_000 });
+  await expect(pop).toHaveCount(0);
   await expect
     .poll(() => fan.getByRole('img', { name: /^Wicket/ }).count(), { timeout: 20_000 })
     .toBeGreaterThan(wicketsBefore);
+
+  await fanContext.close();
+  await adminContext.close();
+});
+
+test('a forced six pops a still 6 under reduced motion', async ({ browser, baseURL }) => {
+  test.skip(!isLocal(baseURL), 'controls the match: local servers only');
+  test.skip(
+    !adminCredentials(),
+    'set E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD (an ADMIN_EMAILS address)',
+  );
+  test.setTimeout(60_000);
+
+  const fanContext = await browser.newContext({ reducedMotion: 'reduce' });
+  const fan = await fanContext.newPage();
+  await fan.goto('/match/demo');
+  await expect(fan.getByRole('list', { name: 'Ball by ball' })).toBeVisible({ timeout: 15_000 });
+
+  const adminContext = await browser.newContext();
+  const admin = await adminContext.newPage();
+  await signInAdmin(admin);
+  await admin.goto('/admin');
+  await admin.getByRole('button', { name: '6', exact: true }).click();
+
+  // Still, not animated: fully visible at once, gone when the 1.2 s moment ends.
+  const pop = fan.locator('[data-moment-pop="six"]');
+  await expect(pop).toHaveText('6', { timeout: 20_000 });
+  expect(await pop.evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
+  expect(await pop.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
+  await expect(pop).toHaveCount(0, { timeout: 3_000 });
 
   await fanContext.close();
   await adminContext.close();
