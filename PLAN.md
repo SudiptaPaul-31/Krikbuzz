@@ -176,7 +176,7 @@ Run at the end of each day against the **live URL**. A failed gate is fixed befo
   3. Create the app service (1 replica for now), set env from the host secret store, release command `pnpm db:migrate && pnpm seed`.
   4. Put the URL in README; add the demo fan login.
 - **Done when:** Day 1 gate passes on the public URL.
-- **Notes:** live at <https://krikbuzz.up.railway.app> (Railway Hobby, Singapore). The project is declared in `.railway/railway.ts` (Infrastructure as Code) instead of `railway.json`, which Railway has deprecated, new services can't use, and which stops working on 1 Jan 2027. The release step is one command, `node apps/server/dist/release.js` (roles → migrations → seed), because Railway runs it without a shell; it also creates the app roles, so Postgres needs no public address. CI runs the built release step. `GET /api/health/details` added so the gate has an admin route. Found and fixed on the way: `next.config.ts` needs TypeScript at runtime (now `.mjs`), Railway's default `PORT` 8080 (pinned to 3000), and error logs that included query parameters (emails, a password hash). Pushes to `main` deploy automatically once CI passes (Railway's GitHub app has access to this repo only; the trigger waits for check suites).
+- **Notes:** live at <https://krikbuzz.up.railway.app> (Railway, Singapore; on the Trial plan's one-time $5 credit, see 6.3). The project is declared in `.railway/railway.ts` (Infrastructure as Code) instead of `railway.json`, which Railway has deprecated, new services can't use, and which stops working on 1 Jan 2027. The release step is one command, `node apps/server/dist/release.js` (roles → migrations → seed), because Railway runs it without a shell; it also creates the app roles, so Postgres needs no public address. CI runs the built release step. `GET /api/health/details` added so the gate has an admin route. Found and fixed on the way: `next.config.ts` needs TypeScript at runtime (now `.mjs`), Railway's default `PORT` 8080 (pinned to 3000), and error logs that included query parameters (emails, a password hash). Pushes to `main` deploy automatically once CI passes (Railway's GitHub app has access to this repo only; the trigger waits for check suites).
 - **Commit:** `chore(deploy): add Dockerfile and first production deploy`
 
 ---
@@ -476,7 +476,7 @@ Only documentation and bug-fix commits after this point.
 - Uptime monitor on `/api/health` and `/api/health/details` every 5 min with email alerts.
 - Spending limits on the host and the Anthropic Console; confirm plans cover 6 weeks.
 - Demo fan account works from a private window.
-- **Done 24 Dec:** UptimeRobot (owner's free account) checks `/api/health` and `/match/demo` every 5 min, email alerts on. The match page stands in for `/api/health/details`, which needs the `X-Health-Token` secret; that token stays out of a third-party service. Demo fan login checked on the live site. Still open: the owner confirms the Railway plan and spending limit cover the site until 31 Jan 2027.
+- **Done 24 Dec:** UptimeRobot (owner's free account) checks `/api/health` and `/match/demo` every 5 min, email alerts on. The match page stands in for `/api/health/details`, which needs the `X-Health-Token` secret; that token stays out of a third-party service. Demo fan login checked on the live site. Hosting stays on Railway's Trial plan by the owner's choice (no paid upgrade): a one-time $5 credit, and deployments stop when it runs out. On 24 Dec, $4.71 was left after $0.29 over 22–24 Dec (load tests included), about 10¢ a day, which lasts to roughly early February: a thin margin over 31 Jan. So: no more live load tests or extra replicas, and check the remaining credit (Railway → Usage) each week.
 
 #### [ ] 6.4 Submit by 8 PM IST
 Run the §11 checklist, then submit the repo, the live link and the 3-line description (PRD §18).
@@ -494,7 +494,7 @@ why one origin, the prediction lock SQL (DATABASE §5.3), what happens when Clau
 | Cadence | Task |
 |---|---|
 | Daily (2 min) | Check uptime alerts, `/api/health/details` (last ball age, leader, breaker, AI budget), Anthropic and host spend |
-| Weekly | Review error logs and `pg_stat_statements`; confirm database size vs plan (DATABASE §10.1) |
+| Weekly | Review error logs and `pg_stat_statements`; confirm database size vs plan (DATABASE §10.1); check the Railway trial credit left (Railway → Usage): at ~10¢ a day it must stay above the days left to 31 Jan × 10¢ |
 | On alert | Follow the README/ARCHITECTURE runbook: stuck leader → delete lock key; AI failing → `AI_ENABLED=false`; DB near full → enable retention |
 | Before any deploy | CI green, `docker compose up` smoke test, deploy outside 7–11 PM IST when fans are most likely watching |
 
@@ -524,7 +524,7 @@ Drop from the bottom first. Never drop anything above the line.
 |---|---|---|---|---|
 | Grader client fails our WebSocket handshake | Low | Critical | Plain `ws`, no Origin requirement, `types=ball`, tested with `wscat` and a raw client | 1.7 |
 | Reconnect test finds a gap or duplicate | Medium | Critical | Buffer-then-flush, committed-before-publish, injected-race test, client dedupe | 1.7, 1.8 |
-| Host free tier sleeps or expires before 31 Jan | Medium | Critical | Paid never-sleep plan chosen on Day 1; uptime monitor | 0.8, 6.3 |
+| Host free tier sleeps or expires before 31 Jan | Medium | Critical | Trial credit doesn't sleep but is finite ($4.71 on 24 Dec, ~10¢/day); no live load tests or extra replicas, weekly credit check, uptime monitor alerts if it stops | 0.8, 6.3 |
 | Database fills before 31 Jan | Medium | High | ≥ 2 GB plan or 72 h retention flag | 0.8, 5.6 |
 | Claude latency above budgets at `low` effort | Medium | Medium | Templates absorb misses; measure in 3.8; feed never waits | 3.1, 3.8 |
 | Claude spend higher than expected | Medium | Medium | Per-agent budgets, connected-fan gate, Console spend limit | 3.1, 6.3 |
