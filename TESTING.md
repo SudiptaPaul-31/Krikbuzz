@@ -442,7 +442,12 @@ cricket events happen on demand in local runs.
 As built: the admin spec needs `E2E_ADMIN_EMAIL` and `E2E_ADMIN_PASSWORD` (an address in the
 server's `ADMIN_EMAILS`; the account is created on first use) and skips without them. Specs that
 create accounts or control the match skip against non-local URLs. The server for a full local run
-needs `SIGNUP_RATE_LIMIT=1000`, since the suite signs up about 25 fans from one IP.
+needs `SIGNUP_RATE_LIMIT=1000`, since the suite signs up about 25 fans from one IP. The suite also
+logs in close to 10 times a minute (the per-IP login limit, not configurable), so a second full run
+straight after the first gets 429s; specs check a deleted or signed-out account with its old token
+rather than another login. `account.spec.ts` covers rename, password change (the other device is
+signed out), sign out everywhere and account deletion; the admin spec also finds a fan by name in
+the user list and deletes it.
 
 ### 6.9 Design QA
 

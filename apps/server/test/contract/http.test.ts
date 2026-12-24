@@ -107,6 +107,12 @@ describe('error envelope', () => {
     expectEnvelope(res.body, 'UNSUPPORTED_MEDIA_TYPE');
   });
 
+  it('an empty request is not a non-JSON body: validation answers, not 415', async () => {
+    const res = await request(app).post('/api/_probe').set('Content-Type', 'text/plain');
+    expect(res.status).toBe(400);
+    expectEnvelope(res.body, 'VALIDATION_FAILED');
+  });
+
   it('body over 10 KB → 413 PAYLOAD_TOO_LARGE', async () => {
     const res = await request(app)
       .post('/api/_probe')

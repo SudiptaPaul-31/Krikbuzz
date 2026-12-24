@@ -428,11 +428,18 @@ Run at the end of each day against the **live URL**. A failed gate is fixed befo
 
 ---
 
-#### [ ] 5.7 Account management
+#### [x] 5.7 Account management
 - **Implements:** AUTHENTICATION.md §8; API §4.2 and §4.11 (1.1).
 - **Steps:** `token_version` check in `requireAuth`; `PATCH`/`DELETE /auth/me`, `/auth/password`, `/auth/logout-all`; `GET`/`DELETE /admin/users`; per-account login limit; `/account` page and admin user list.
 - **Tests:** AUTHENTICATION §15.2 management rows.
 - **Commit:** `feat(auth): add account self-service and admin user moderation`
+- **Done (24 Dec):**
+  - The `token_version` check in `requireAuth` and the per-account login limit already existed (task 1.4); this task added the six routes, `/account` and the admin user list.
+  - Deletion: chat messages become "Deleted fan" and the user row goes in one transaction (predictions and push rows cascade), then the user leaves the Redis boards.
+  - Found on the way: `requireJsonBody` refused a bodiless POST (`Content-Length: 0`, which browsers send for logout-all) with 415. An empty request now passes; a test covers it.
+  - Kept zod out of the account page (31.4 → 3.37 kB) by using the zod-free `TEXT_LIMITS`.
+  - Tests: `test/contract/account.test.ts` (20: every §15.2 management row, the sensitive limit, admin paging and search, no secrets in logs), `e2e/account.spec.ts` (3) and one more admin spec. Unit 1,002, browser 74 (3 full runs clean).
+  - Not done here: deleting the two "Gate Check" test accounts on the live site needs an admin login on it; that's in 5.8.
 
 #### [ ] 5.8 UI polish pass
 - **When:** after 5.7, before the 6.1 code freeze (owner's call, 22 Dec: polish in one pass, not piecemeal).

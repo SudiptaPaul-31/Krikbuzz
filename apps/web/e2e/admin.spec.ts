@@ -1,7 +1,13 @@
 // Admin (TESTING §6.8): an admin forces a wicket and a fan's page shows it; a fan gets no controls
 // on /admin and 403 from the API.
 import { expect, test } from '@playwright/test';
-import { adminCredentials, isLocal, signInAdmin, signInFan } from './helpers';
+import {
+  adminCredentials,
+  expectNoAxeViolations,
+  isLocal,
+  signInAdmin,
+  signInFan,
+} from './helpers';
 
 test('admin forces a wicket; the fan page shows it', async ({ browser, baseURL }) => {
   test.skip(!isLocal(baseURL), 'controls the match: local servers only');
@@ -49,4 +55,37 @@ test('a fan sees no controls on /admin, and the API says 403', async ({ page, ba
     data: { action: 'force', wicket: true },
   });
   expect(res.status()).toBe(403);
+});
+
+test('an admin finds a fan by name and deletes the account', async ({ page, browser, baseURL }) => {
+  test.skip(!isLocal(baseURL), 'creates and deletes accounts: local servers only');
+  test.skip(
+    !adminCredentials(),
+    'set E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD (an ADMIN_EMAILS address)',
+  );
+  const name = `Doomed ${Date.now()}`;
+  const fanCtx = await browser.newContext();
+  const fan = await fanCtx.newPage();
+  const signup = await fan.request.post('/api/auth/signup', {
+    data: { name, email: `e2e+doomed-${Date.now()}@test.local`, password: 'pw-doomed-123' },
+  });
+  const token = (await signup.json()).token as string;
+
+  page.on('dialog', (d) => void d.accept());
+  await signInAdmin(page);
+  await page.goto('/admin');
+  await page.getByRole('searchbox', { name: 'Search by email or name' }).fill(name);
+  await page.getByRole('button', { name: 'Search' }).click();
+  const users = page.getByRole('list', { name: 'Users' });
+  await expect(users.getByText(name)).toBeVisible();
+  await expectNoAxeViolations(page, '/admin users (signed in)');
+  await page.getByRole('button', { name: `Delete ${name}` }).click();
+  await expect(page.getByText(`Deleted ${name}.`)).toBeVisible();
+  await expect(users).toHaveCount(0);
+
+  const me = await fan.request.get('/api/auth/me', {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  expect(me.status()).toBe(401);
+  await fanCtx.close();
 });

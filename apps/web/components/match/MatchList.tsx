@@ -96,6 +96,9 @@ export function MatchList({ initial = null }: { initial?: MatchSummary[] | null 
         {session ? (
           <>
             <span>Signed in as {session.user.name}</span>
+            <Link href="/account" className="flex h-11 items-center text-ink underline">
+              Account
+            </Link>
             {session.user.role === 'admin' ? (
               <Link href="/admin" className="text-ink underline">
                 Admin

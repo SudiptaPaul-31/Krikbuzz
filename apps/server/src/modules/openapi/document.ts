@@ -4,14 +4,18 @@
 // schemas where one exists. The route table here is also what the cross-cutting contract tests
 // walk (TESTING §6.3), and a test checks every route in it is mounted.
 import {
+  AdminUsersQuery,
+  AdminUsersResponse,
   AskBody,
   AskResponse,
   AuthResponse,
   BallsQuery,
   ChatBody,
   ChatMessage,
+  ChangePasswordBody,
   ChatPageQuery,
   CreatePredictionBody,
+  DeleteMeBody,
   ErrorEnvelope,
   InningsSummary,
   LeaderboardQuery,
@@ -24,6 +28,7 @@ import {
   SignupBody,
   SimulateBody,
   SummaryQuery,
+  UpdateMeBody,
 } from '@krikbuzz/shared';
 import { z } from 'zod';
 
@@ -81,6 +86,52 @@ export const ROUTES: readonly RouteDoc[] = [
     access: 'user',
     summary: 'Current user',
     ok: { status: 200, schema: MeResponse },
+  },
+  {
+    method: 'patch',
+    path: '/auth/me',
+    access: 'user',
+    summary: 'Change your display name',
+    body: UpdateMeBody,
+    ok: { status: 200, schema: MeResponse },
+  },
+  {
+    method: 'post',
+    path: '/auth/password',
+    access: 'user',
+    summary: 'Change your password; signs out every other device',
+    body: ChangePasswordBody,
+    ok: { status: 200, schema: AuthResponse },
+  },
+  {
+    method: 'post',
+    path: '/auth/logout-all',
+    access: 'user',
+    summary: 'Sign out everywhere, this device included',
+    ok: { status: 204 },
+  },
+  {
+    method: 'delete',
+    path: '/auth/me',
+    access: 'user',
+    summary: 'Delete your account',
+    body: DeleteMeBody,
+    ok: { status: 204 },
+  },
+  {
+    method: 'get',
+    path: '/admin/users',
+    access: 'admin',
+    summary: 'List accounts, newest first',
+    query: AdminUsersQuery,
+    ok: { status: 200, schema: AdminUsersResponse },
+  },
+  {
+    method: 'delete',
+    path: '/admin/users/:id',
+    access: 'admin',
+    summary: 'Delete a fan account (never an admin or yourself)',
+    ok: { status: 204 },
   },
   {
     method: 'get',

@@ -60,3 +60,51 @@ export type AuthResponse = z.output<typeof AuthResponse>;
 
 export const MeResponse = z.strictObject({ user: PublicUser });
 export type MeResponse = z.output<typeof MeResponse>;
+
+// ---- Account management (API.md §4.2 and §4.11, version 1.1; AUTHENTICATION.md §8) ----
+
+/** Only the name can change: email changes need verification, which isn't built (§8.2). */
+export const UpdateMeBody = z.object({ name: DisplayName });
+export type UpdateMeBody = z.output<typeof UpdateMeBody>;
+
+/** The current password is checked like a login (presence and size only). */
+const CurrentPassword = z
+  .string('Enter your current password.')
+  .min(1, 'Enter your current password.')
+  .max(PASSWORD_MAX);
+
+export const ChangePasswordBody = z.object({
+  currentPassword: CurrentPassword,
+  newPassword: Password,
+});
+export type ChangePasswordBody = z.output<typeof ChangePasswordBody>;
+
+export const DeleteMeBody = z.object({ password: CurrentPassword });
+export type DeleteMeBody = z.output<typeof DeleteMeBody>;
+
+export const ADMIN_USERS_PAGE_MAX = 100;
+export const ADMIN_USERS_PAGE_DEFAULT = 50;
+
+export const AdminUsersQuery = z.object({
+  /** Prefix of the email or the name, any case. */
+  query: z.string().trim().max(EMAIL_MAX).optional(),
+  /** The last id of the previous page (UUID v7 ids are time ordered, newest first). */
+  cursor: z.uuid().optional(),
+  limit: z.coerce.number().int().min(1).max(ADMIN_USERS_PAGE_MAX).default(ADMIN_USERS_PAGE_DEFAULT),
+});
+export type AdminUsersQuery = z.output<typeof AdminUsersQuery>;
+
+export const AdminUser = z.strictObject({
+  id: z.uuid(),
+  email: z.string(),
+  name: z.string(),
+  role: Role,
+  createdAt: z.string(),
+});
+export type AdminUser = z.output<typeof AdminUser>;
+
+export const AdminUsersResponse = z.strictObject({
+  users: z.array(AdminUser),
+  nextCursor: z.uuid().nullable(),
+});
+export type AdminUsersResponse = z.output<typeof AdminUsersResponse>;

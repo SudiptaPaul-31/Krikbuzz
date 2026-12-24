@@ -1,6 +1,13 @@
 // /api/auth/* (API.md §4.2). Rate limits run before validation and bcrypt, so a flood costs one
 // Redis call per request (AUTHENTICATION.md §10).
-import { LoginBody, RATE_LIMITS, SignupBody } from '@krikbuzz/shared';
+import {
+  ChangePasswordBody,
+  DeleteMeBody,
+  LoginBody,
+  RATE_LIMITS,
+  SignupBody,
+  UpdateMeBody,
+} from '@krikbuzz/shared';
 import { Router } from 'express';
 import type { AuthMiddleware } from '../../http/middleware/require-auth.js';
 import { clientIp, rateLimit, type Limiter } from '../../http/middleware/rate-limit.js';
@@ -62,6 +69,47 @@ export function authRoutes({ service, auth, limiter, signupPerMinute }: AuthRout
   router.get('/auth/me', auth.requireAuth, (req, res) => {
     res.json({ user: req.user });
   });
+
+  // Account management (AUTHENTICATION.md §8.2). Password checks cost a bcrypt compare each, so
+  // they share one per-user limit that runs before validation.
+  const sensitive = rateLimit({
+    limiter,
+    rule: RATE_LIMITS.SENSITIVE_PER_USER,
+    key: (req) => keys.rateLimit('sensitive:user', req.user!.id),
+  });
+
+  router.patch('/auth/me', auth.requireAuth, validate({ body: UpdateMeBody }), async (req, res) => {
+    const { body } = inputOf<{ body: typeof UpdateMeBody }>(res);
+    res.json({ user: await service.updateName(req.user!.id, body.name) });
+  });
+
+  router.post(
+    '/auth/password',
+    auth.requireAuth,
+    sensitive,
+    validate({ body: ChangePasswordBody }),
+    async (req, res) => {
+      const { body } = inputOf<{ body: typeof ChangePasswordBody }>(res);
+      res.json(await service.changePassword(req.user!.id, body));
+    },
+  );
+
+  router.post('/auth/logout-all', auth.requireAuth, async (req, res) => {
+    await service.logoutAll(req.user!.id);
+    res.status(204).end();
+  });
+
+  router.delete(
+    '/auth/me',
+    auth.requireAuth,
+    sensitive,
+    validate({ body: DeleteMeBody }),
+    async (req, res) => {
+      const { body } = inputOf<{ body: typeof DeleteMeBody }>(res);
+      await service.deleteAccount(req.user!.id, body.password);
+      res.status(204).end();
+    },
+  );
 
   return router;
 }

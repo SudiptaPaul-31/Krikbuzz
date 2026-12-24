@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { api } from '@/lib/api';
 import { signOut, useSession } from '@/lib/session';
+import { UserList } from './UserList';
 
 interface Simulator {
   status: string;
@@ -178,6 +179,8 @@ export function SimulatorControls() {
           ? ` Simulator ${sim.status}, ${sim.intervalMs} ms per ball, last ball ${sim.lastSeq}, leader ${sim.leader}.`
           : null}
       </p>
+
+      <UserList session={session} />
     </div>
   );
 }

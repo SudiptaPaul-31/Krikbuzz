@@ -158,6 +158,17 @@ export function createLeaderboardService(deps: {
 
     /** Leader only: on taking the lead, and whenever the board may have been lost. */
     rebuild,
+
+    /**
+     * After an account is deleted: off the Redis boards and out of this instance's cache. Other
+     * instances' caches expire within `cacheMs`, and Redis reads skip users Postgres no longer has.
+     */
+    async forgetUser(matchId: string, userId: string): Promise<void> {
+      cache.clear();
+      if (!store) return;
+      const game = await repo.currentGame(matchId);
+      if (game !== null) await store.removeUser(matchId, game, userId);
+    },
   };
 }
 

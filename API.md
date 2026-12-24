@@ -63,7 +63,7 @@ the OpenAPI document is generated from it.
 
 ### 2.1 Requests
 
-- `POST`/`DELETE` bodies must be `Content-Type: application/json`, otherwise **415** `UNSUPPORTED_MEDIA_TYPE`.
+- `POST`/`DELETE` bodies must be `Content-Type: application/json`, otherwise **415** `UNSUPPORTED_MEDIA_TYPE`. An empty request (`Content-Length: 0`, e.g. `POST /api/auth/logout-all`) has no body and needs no content type.
 - Body limit **10 KB**, otherwise **413** `PAYLOAD_TOO_LARGE`. Malformed JSON → **400** `VALIDATION_FAILED`.
 - Unknown body keys are **stripped**, never applied (this is what makes `role` in a signup body harmless).
 - Strings are trimmed; control characters are removed from free text (chat, ask, names).
@@ -748,7 +748,7 @@ Errors: 400, 401, 403.
 #### `DELETE /api/admin/users/:id`
 
 Auth: admin. **204**. Same effects as `DELETE /api/auth/me`. Errors: 401; 403 `FORBIDDEN` when the
-target is an admin or the caller; 404 `NOT_FOUND`. There is no API to change a role: admins come
+target is an admin or the caller; 404 `NOT_FOUND`; 400 when `:id` is not a user id. There is no API to change a role: admins come
 only from `ADMIN_EMAILS` and the seed scripts (AUTHENTICATION §9).
 
 ---

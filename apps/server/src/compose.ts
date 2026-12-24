@@ -1,12 +1,13 @@
 // Wires modules into the /api app. main.ts calls it with real connections; contract tests call it
 // with a test database and Redis, so both run exactly the same routes and middleware.
-import { SIMULATOR, type ChatEventMessage } from '@krikbuzz/shared';
+import { DEFAULT_MATCH_ID, SIMULATOR, type ChatEventMessage } from '@krikbuzz/shared';
 import type { Router } from 'express';
 import type { Db } from './db/client.js';
 import { createApiApp } from './http/app.js';
 import { createAuthMiddleware, type AuthMiddleware } from './http/middleware/require-auth.js';
 import type { SimulatorPort } from './modules/admin/port.js';
 import { adminRoutes } from './modules/admin/routes.js';
+import { adminUsersRoutes } from './modules/admin/users-routes.js';
 import { createBallsRepo } from './modules/balls/repo.js';
 import { ballsRoutes } from './modules/balls/routes.js';
 import { createBallsService } from './modules/balls/service.js';
@@ -103,6 +104,8 @@ export function composeApi(deps: ApiDeps) {
     adminEmails: deps.adminEmails,
     hashKey: deps.jwt.secret,
     logger: deps.logger,
+    onUserDeleted: (userId) =>
+      leaderboard.forgetUser(deps.simulator?.matchId ?? DEFAULT_MATCH_ID, userId),
   });
 
   const matches = createMatchesService({
@@ -161,6 +164,7 @@ export function composeApi(deps: ApiDeps) {
         limiter,
         signupPerMinute: deps.signupPerMinute,
       }),
+      adminUsersRoutes({ service: authService, auth }),
       matchesRoutes({ service: matches, limiter }),
       ballsRoutes({ service: ballsService, limiter }),
       predictionsRoutes({ service: predictions, auth, limiter }),

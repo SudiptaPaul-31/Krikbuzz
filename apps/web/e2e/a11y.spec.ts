@@ -13,6 +13,7 @@ for (const path of [
   '/login',
   '/signup',
   '/admin',
+  '/account',
 ]) {
   test(`axe: ${path}`, async ({ page }) => {
     await page.goto(path);

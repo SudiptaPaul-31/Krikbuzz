@@ -301,6 +301,10 @@ npx wscat -c "wss://krikbuzz.up.railway.app/ws?matchId=demo&since=0"
 | GET | `/api/matches/:id/summary` | — | AI innings summary |
 | POST | `/api/matches/:id/simulate` | admin | Control the simulator |
 | POST | `/api/push/subscribe` | fan | Wicket push |
+| PATCH / DELETE | `/api/auth/me` | fan | Rename / delete your account |
+| POST | `/api/auth/password`, `/api/auth/logout-all` | fan | Change password / sign out everywhere |
+| GET / DELETE | `/api/admin/users`, `/api/admin/users/:id` | admin | List users / delete a fan |
+| GET | `/api/openapi.json` | — | Machine-readable API description |
 
 Every error looks like `{"error":{"code":"OVER_LOCKED","message":"..."}}`. Codes are listed in
 [API.md §6](API.md).
@@ -570,6 +574,7 @@ Results are only ever copied from real runs. A _TBD_ is better than an estimate.
 
 | Date | Change |
 |---|---|
+| 24 Dec 2026 | Account management: rename, change password (other devices signed out), sign out everywhere and delete account on a new `/account` page; admins list, search and delete fan accounts on `/admin`; an empty POST is no longer refused as non-JSON; 20 new contract tests and 4 new browser tests |
 | 23 Dec 2026 | Security and operations: CSP with a per-request nonce and security headers on every page, `GET /api/openapi.json` with contract tests over its route table, optional retention job, `pnpm restore:drill` with a ledger consistency check, `pnpm audit` clean |
 | 23 Dec 2026 | Load test on the live site: 500 clients (p99 231 ms) and 1,000 clients (p99 628 ms) for 5 minutes each, 0 missed and 0 duplicated balls; `load-ws.ts` now separates mid-stream gaps from clients still reconnecting at the end |
 | 23 Dec 2026 | End-to-end tests for the fan journey, reconnecting without gaps, the prediction lock, chat limits, sign-in across tabs and the admin's forced wicket |

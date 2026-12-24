@@ -89,6 +89,15 @@ export function createLeaderboardStore(redis: Redis) {
       if (!res || failed) throw failed?.[0] ?? new Error('leaderboard rebuild aborted');
     },
 
+    /** A deleted account leaves the match board and the given game's board. */
+    async removeUser(matchId: string, game: number, userId: string): Promise<void> {
+      await redis
+        .multi()
+        .zrem(keyFor(matchId, 'all'), userId)
+        .zrem(keyFor(matchId, { game }), userId)
+        .exec();
+    },
+
     async exists(matchId: string, scope: 'all' | { game: number }): Promise<boolean> {
       return (await redis.exists(keyFor(matchId, scope))) === 1;
     },

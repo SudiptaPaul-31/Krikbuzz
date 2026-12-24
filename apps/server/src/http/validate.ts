@@ -52,10 +52,14 @@ export function inputOf<S extends Schemas>(res: {
   return res.locals.input as ValidatedInput<S>;
 }
 
-/** POST/PUT/PATCH/DELETE with a body that is not JSON → 415 (API.md §2.1). */
+/**
+ * POST/PUT/PATCH/DELETE with a body that is not JSON → 415 (API.md §2.1). An empty request
+ * (`Content-Length: 0`, as browsers send for a bodiless POST such as logout-all) has no body to judge.
+ */
 export const requireJsonBody: RequestHandler = (req, _res, next) => {
   if (
     ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) &&
+    req.headers['content-length'] !== '0' &&
     req.is('application/json') === false
   ) {
     next(

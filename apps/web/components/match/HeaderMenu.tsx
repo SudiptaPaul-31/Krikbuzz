@@ -83,6 +83,7 @@ function WicketAlerts() {
 }
 
 export function HeaderMenu() {
+  const session = useSession();
   const [open, setOpen] = useState(false);
   const everyBall = useAnnounceEveryBall();
   const id = useId();
@@ -144,6 +145,14 @@ export function HeaderMenu() {
               For screen readers. Off: only wickets, boundaries and over ends.
             </p>
           </div>
+          {session ? (
+            <Link
+              href="/account"
+              className="flex min-h-11 items-center border-t border-hairline pt-3 text-ink underline"
+            >
+              Account settings
+            </Link>
+          ) : null}
         </div>
       ) : null}
     </div>

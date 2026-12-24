@@ -592,6 +592,16 @@ admin powers over people.
 | Tokens | Invalid immediately (user lookup fails) | §6.3 |
 | Redis leaderboard | The service calls `ZREM` for the user in `lb:{match}:all` and `lb:{match}:game:{n}` after commit | ARCHITECTURE §9 |
 
+As built (`modules/auth/{repo,service,routes}.ts`, `modules/admin/users-routes.ts`; PLAN 5.7):
+- The chat update and the user delete run in one transaction; the leaderboard clean-up runs after it
+  commits and only logs if Redis fails, since leaderboard reads already skip users Postgres no longer has.
+- Password change and account deletion share the `rl:sensitive:user:{id}` limit, which runs before
+  validation and bcrypt.
+- The admin list matches email or name prefixes case-insensitively, with `%`, `_` and `\` taken
+  literally; a malformed `:id` on delete is 400.
+- `/account` holds the four self-service forms (DESIGN Forms); `/admin` adds the user list, with
+  Delete offered only on fans other than the caller.
+
 ---
 
 ## 9. Admin provisioning
