@@ -7,8 +7,11 @@
 // Normalisation, in order: NFKC (full-width and styled letters), lowercase, zero-width characters
 // dropped, `*` inside words dropped, the leetspeak map (0→o 1→i 3→e 4→a 5→s 7→t @→a $→s), split
 // into tokens, runs of single-letter tokens joined, then repeated letters collapsed for matching.
+// `!` between letters reads as i ("b!tch"). Phrase rules (phrases.ts) then catch threats, hate,
+// insults and spam that need more than one word.
 // The same normalisation is applied to the word lists, so the lists stay readable.
 import type { BlockCategory } from '@krikbuzz/shared';
+import { phraseCategory } from './phrases.js';
 import { ALLOWED_TOKENS, SCRIPT_TERMS, TERMS, type Term } from './word-lists.js';
 
 export type LocalVerdict = { allowed: true } | { allowed: false; category: BlockCategory };
@@ -40,6 +43,7 @@ function baseText(text: string): string {
 function tokens(base: string): string[] {
   const mapped = base
     .replace(/(?<=[\p{L}\p{N}])\*+(?=[\p{L}\p{N}])/gu, '')
+    .replace(/(?<=\p{L})!(?=\p{L})/gu, 'i')
     .replace(/[0134578@$]/g, (c) => LEET[c] ?? c);
   const raw = mapped.split(/[^\p{L}\p{N}\p{M}]+/u).filter(Boolean);
   const out: string[] = [];
@@ -117,5 +121,8 @@ export function localFilter(text: string): LocalVerdict {
       (i + 1 < toks.length ? matchToken(toks[i]! + toks[i + 1]!, MIN_JOINED_TERM) : undefined);
     if (hit) return { allowed: false, category: hit.category };
   }
+  // Phrases last: a threat, slur or insult that no single word gives away (phrases.ts).
+  const phrase = phraseCategory(toks.join(' '), base);
+  if (phrase) return { allowed: false, category: phrase };
   return { allowed: true };
 }

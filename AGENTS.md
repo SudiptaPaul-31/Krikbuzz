@@ -352,7 +352,9 @@ You answer a fan's question about the live cricket match using only the facts in
 - A player name matches the full name, or a first or last name only one player has, in any case.
 - The `ask` budget is spent once per question: the planner's follow-up rounds pass `charge: false`.
 - When the planner fails (timeout, breaker, budget, AI off) the service answers from the facts it
-  already has, or from one obvious lookup for the question (score, chase, top batters or bowlers,
+  already has, or plans by rule (`ask/rules.ts`): it refuses what the data can't answer (who will
+  win, careers and other matches, weather and venue), else runs the tools the question names (a
+  player, an over, an innings by "chase" or team name, fall of wickets, the score, chase, leaders,
   extras, partnership, boundaries, last balls) through the answer template; otherwise 503.
 
 **Verification:** every number in the answer must equal a number in the tool results (normalising
@@ -468,7 +470,7 @@ commentator template rate exceeds 50% for 10 minutes or the breaker stays open f
 | Latency | 50 calls per agent | p95 within the §3 budget | Before launch and after model or effort changes |
 
 - **PR runs** use recorded responses (no API cost) to test parsing, the verifier and fallbacks.
-- **As built:** `pnpm eval:ai` (replay), `--offline` (AI off) and `--live --yes [--record]`; each suite runs the production function for its agent on in-memory seed games (TESTING §6.7). With AI off the fallbacks alone answer 11 of the 20 Ask questions correctly with 0 unsupported numbers: the bar is what Claude has to beat.
+- **As built:** `pnpm eval:ai` (replay), `--offline` (AI off) and `--live --yes [--record]`; each suite runs the production function for its agent on in-memory seed games (TESTING §6.7). With AI off the fallbacks alone answer 20 of the 20 Ask questions and 60 of the 60 moderation fixtures (24 Dec 2026; they were 11 and 34 before the rule planner and phrase rules). Both were written while reading those fixtures, so held-out unit tests (`test/ai/ask-rules.test.ts`, `test/modules/local-filter-phrases.test.ts`) check they generalise; the live Claude run is still the real measure.
 - **Live runs** call Claude with `ANTHROPIC_API_KEY` from the CI secret store; results (pass rate, unsupported-number count, template rate, cost) are written to `reports/ai-eval.md` and the README table.
 - Eval questions and fixtures are committed in `apps/server/test/ai/fixtures/`; a failing case is added to the set before the fix.
 

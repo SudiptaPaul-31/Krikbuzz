@@ -637,7 +637,7 @@ A scored over moves the board on every connected phone within a second.
    return {1, 0}
    ```
    `Retry-After = ceil(ms / 1000)`, minimum 1.
-3. **Local filter** (`chat/moderation/local-filter.ts`): normalise (lowercase, NFKC, leetspeak map `0→o 1→i 3→e 4→a 5→s 7→t @→a $→s`, strip separators between letters, collapse 3+ repeats to 1), then match English, Hindi and Bengali (romanised) word lists; block URLs and phone numbers (`pii` / `link`); apply the cricket allow-list before blocking.
+3. **Local filter** (`chat/moderation/local-filter.ts`): normalise (lowercase, NFKC, leetspeak map `0→o 1→i 3→e 4→a 5→s 7→t @→a $→s`, strip separators between letters, collapse 3+ repeats to 1), then match English, Hindi and Bengali (romanised) word lists; block URLs and phone numbers (`pii` / `link`); apply the cricket allow-list before blocking; then phrase rules (`chat/moderation/phrases.ts`) for threats, hate, insults, sexual content and spam that need a target or shape, not one word ("I will kill the umpire" blocks, "killer yorker" doesn't).
 4. **Service pipeline** — the order is the feature:
    ```ts
    async send(user: User, matchId: string, raw: string) {
