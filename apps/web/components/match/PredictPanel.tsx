@@ -17,6 +17,14 @@ const BUCKETS: Array<{ bucket: Bucket; label: string; range: string }> = [
   { bucket: '6-10', label: 'Steady', range: '6–10' },
   { bucket: '11+', label: 'Big over', range: '11+' },
 ];
+// The three ranges as one joined scale, low to high (DESIGN.md Predict card): neutral until a pick
+// fills its segment with the accent. No per-range colours, stripes or separate tiles.
+const SCALE =
+  'grid grid-cols-3 divide-x divide-hairline overflow-hidden rounded-card border border-hairline bg-surface-2';
+const SEGMENT =
+  'flex h-20 flex-col items-center justify-center gap-0.5 transition-colors duration-150';
+const RANGE = 'text-[22px] leading-7 font-semibold tabular-nums';
+
 const rangeOf = (b: Bucket) => BUCKETS.find((x) => x.bucket === b)!.range;
 
 interface Detail {
@@ -150,21 +158,17 @@ export function PredictPanel({
           // Signed out: the same three ranges, disabled (DESIGN.md states table), so the game is
           // on show, with the scoring rule and the way in.
           <div className="flex flex-col gap-4">
-            <div
-              className="grid grid-cols-1 gap-2 sm:grid-cols-3"
-              role="group"
-              aria-label="Runs in the over"
-            >
+            <div className={SCALE} role="group" aria-label="Runs in the over">
               {BUCKETS.map(({ bucket, label, range }) => (
                 <button
                   key={bucket}
                   data-bucket={bucket}
                   type="button"
                   disabled
-                  className="flex h-14 items-center justify-between rounded-control bg-surface-2 px-4 text-ink"
+                  className={`${SEGMENT} text-ink`}
                 >
-                  <span className="type-title">{range}</span>
-                  <span className="type-small">{label}</span>
+                  <span className={RANGE}>{range}</span>
+                  <span className="type-small text-muted">{label}</span>
                 </button>
               ))}
             </div>
@@ -188,11 +192,7 @@ export function PredictPanel({
             </div>
           </div>
         ) : (
-          <div
-            className="grid grid-cols-1 gap-2 sm:grid-cols-3"
-            role="group"
-            aria-label="Runs in the over"
-          >
+          <div className={SCALE} role="group" aria-label="Runs in the over">
             {BUCKETS.map(({ bucket, label, range }) => {
               const chosen = pick?.bucket === bucket;
               const disabled = !next || !!pick || sending !== null;
@@ -204,18 +204,20 @@ export function PredictPanel({
                   disabled={disabled}
                   aria-pressed={chosen}
                   onClick={() => void predict(bucket)}
-                  className={`flex h-14 items-center justify-between rounded-control px-4 transition-colors ${
+                  className={`${SEGMENT} ${
                     chosen
                       ? 'bg-accent text-on-accent'
                       : pick
-                        ? 'bg-surface-2 text-muted'
-                        : 'bg-surface-2 text-ink hover:brightness-110 active:scale-[0.98] disabled:text-muted'
+                        ? 'text-faint'
+                        : 'text-ink hover:bg-surface active:bg-surface disabled:text-muted'
                   }`}
                 >
-                  <span className="type-title">{range}</span>
-                  <span className="type-small flex items-center gap-2">
-                    {sending === bucket ? 'Saving…' : label}
+                  <span className={`${RANGE} flex items-center gap-1.5`}>
+                    {range}
                     {chosen ? <Icon name="check" /> : null}
+                  </span>
+                  <span className={`type-small ${chosen ? '' : 'text-muted'}`}>
+                    {sending === bucket ? 'Saving…' : label}
                   </span>
                 </button>
               );

@@ -1,7 +1,7 @@
 /*
  * Colour fills (PLAN 5.8): colour covers whole areas, solid, never as a gradient or glow. The score
  * card takes the batting team's colour, the open tab is a filled pill, 4s, 6s and wickets tint
- * their feed rows, and each prediction range is its own tile. Unlayered, so these win over
+ * their feed rows. Unlayered, so these win over
  * Tailwind's utilities.
  */
 
@@ -86,27 +86,6 @@ li[data-outcome='wicket'] {
     margin-inline: -24px;
     padding-inline: 24px;
   }
-}
-
-/* Predict: each range is its own colour tile; the pick fills solid. */
-[data-bucket] {
-  --tile: var(--accent);
-  --tile-ink: var(--on-accent);
-  background: color-mix(in srgb, var(--tile) 16%, var(--surface));
-  box-shadow: inset 4px 0 0 var(--tile);
-}
-[data-bucket='6-10'] {
-  --tile: var(--four);
-  --tile-ink: var(--on-outcome);
-}
-[data-bucket='11+'] {
-  --tile: var(--six);
-  --tile-ink: var(--on-outcome);
-}
-[data-bucket][aria-pressed='true'] {
-  background: var(--tile);
-  color: var(--tile-ink);
-  box-shadow: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

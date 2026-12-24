@@ -583,6 +583,8 @@ Results are only ever copied from real runs. A _TBD_ is better than an estimate.
 
 | Date | Change |
 |---|---|
+| 24 Dec 2026 | Connection pill text at full strength in every state (Reconnecting failed contrast on the blue score card); the reconnect browser test now runs an accessibility check mid-outage |
+| 24 Dec 2026 | Predict choices redrawn as one joined low-to-high scale (no coloured edge stripes or separate tiles); colour only on the pick |
 | 24 Dec 2026 | Emoji picker in the chat composer: 24 emoji suited to cricket chat, inserted at the cursor; emoji allowed only in fans' chat |
 | 24 Dec 2026 | Icons beside their words: match tabs (icon above label), header menu, landing feature titles, account and admin headings, password Show/Hide, recovery-code Copy/Download; DESIGN's icon rule widened to match |
 | 24 Dec 2026 | Sign out from the match page menu (with who is signed in) and from the landing page's top bar |

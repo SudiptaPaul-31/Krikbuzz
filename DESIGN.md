@@ -328,9 +328,10 @@ Each chip has an `aria-label` in words ("Four", "Wicket, caught"). Colour is nev
 Full radius, label style, 24px tall.
 
 - **Live:** wicket-red dot (breathing) + "LIVE" in ink.
-- **Reconnecting:** faint spinner (static ring under reduced motion) + "RECONNECTING".
+- **Reconnecting:** faint spinner (static ring under reduced motion) + "RECONNECTING" in ink.
 - **Caught up:** "CAUGHT UP 14 BALLS" for 3s, then back to Live.
-- **Offline:** outlined, muted, "OFFLINE · 16.3 OV".
+- **Offline:** outlined, ink, "OFFLINE · 16.3 OV".
+- Every state's text is ink, never muted: on the team-coloured score card, muted text on the pill's tint falls below 4.5:1.
 
 ### Tabs
 
@@ -342,7 +343,7 @@ The most "engaging" surface, and still calm.
 
 - Title: "Over 17" in display; under it, small/muted: "Locks when the first ball is bowled".
 - Countdown bar: 4px, full width, accent fill emptying over the window (shown only when the window length is known).
-- Three buttons, stacked full-width on phones, 56px tall, 12px radius, surface-2 fill, label + range in title (`0–5`, `6–10`, `11+`).
+- One joined scale of three segments, low to high, side by side at every width: one surface-2 track with the card radius and a hairline edge, segments split by hairlines, 80px tall. Each segment centres the range (22px semibold, `0–5`, `6–10`, `11+`) over its small/muted label (Quiet, Steady, Big over). No per-range colours, edge stripes or separate tiles.
 - **Selected:** accent fill, on-accent text, a check icon. This is the screen's one accent.
 - **Locked:** buttons at faint, "Locked. Over 17 is underway." Your pick stays outlined in accent.
 - **Result toast:** level 2, display size `+10` or `+3` (ink), small line "Over 17 went for 12". Zero points shows "0 · Over 17 went for 4", no sad faces.
