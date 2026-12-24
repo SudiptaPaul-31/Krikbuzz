@@ -4,6 +4,7 @@
 import type { BallMessage, MatchState, Score } from '@krikbuzz/shared';
 import { dismissalLine } from '@/lib/delivery';
 import { useMoment } from '@/lib/use-moment';
+import { useWicketWalk } from '@/lib/wicket-walk';
 import { RollingNumber } from '../ui/RollingNumber';
 import { BoundaryRain } from './BoundaryRain';
 import { MomentPop } from './MomentPop';
@@ -31,6 +32,7 @@ export function ScoreHeader({
   collapsed = false,
 }: ScoreHeaderProps) {
   const moment = useMoment(recent.at(-1));
+  const walk = useWicketWalk(moment, state);
   // The header block's background sits on the sticky wrapper; the wash lies over it.
   const wash =
     moment?.kind === 'wicket' ? (
@@ -173,7 +175,7 @@ export function ScoreHeader({
             ) : null}
           </ul>
 
-          <OverStrip over={over} recent={recent} />
+          <OverStrip over={over} recent={recent} walk={walk} />
           <MomentPop moment={moment} />
           <BoundaryRain moment={moment} />
         </>

@@ -226,6 +226,62 @@
     transform: translate3d(var(--rain-drift, 0px), 105vh, 0) rotate(var(--rain-spin, 0deg));
   }
 }
+/* Wicket walk: the figure crosses the over track once, from just off its left end to just
+   off its right (100cqw is the track's width), fading in and out at the ends. Its legs swing,
+   it bobs (the batter trudges, the duck waddles) and its tears fall, only while it walks. */
+@keyframes krik-walk {
+  from {
+    opacity: 0;
+    transform: translateX(-36px);
+  }
+  8%,
+  90% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateX(100cqw);
+  }
+}
+@keyframes krik-leg {
+  from {
+    transform: rotate(-14deg);
+  }
+  to {
+    transform: rotate(14deg);
+  }
+}
+@keyframes krik-trudge {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-1.5px);
+  }
+}
+@keyframes krik-waddle {
+  0%,
+  100% {
+    transform: rotate(-7deg);
+  }
+  50% {
+    transform: rotate(7deg);
+  }
+}
+@keyframes krik-tear {
+  from {
+    opacity: 0;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
 /* A changed score digit rolling up into its slot. */
 @keyframes krik-roll-in {
   from {
@@ -286,6 +342,40 @@
   animation-timing-function: cubic-bezier(0.3, 0.1, 0.7, 1);
   animation-fill-mode: both;
 }
+@utility animate-walk {
+  animation-name: krik-walk;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+}
+.walk-lane {
+  container-type: inline-size;
+}
+.walk-trudge > svg {
+  animation: krik-trudge 0.6s ease-in-out infinite;
+}
+.walk-waddle > svg {
+  transform-origin: 50% 100%;
+  animation: krik-waddle 0.5s ease-in-out infinite;
+}
+.walk-leg-a,
+.walk-leg-b {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: krik-leg 0.3s ease-in-out infinite alternate;
+}
+.walk-waddle .walk-leg-a,
+.walk-waddle .walk-leg-b {
+  animation-duration: 0.25s;
+}
+.walk-leg-b {
+  animation-direction: alternate-reverse;
+}
+.walk-tear {
+  animation: krik-tear 0.9s ease-in infinite;
+}
+.walk-tear-late {
+  animation-delay: 0.45s;
+}
 @utility animate-roll-in {
   animation: krik-roll-in var(--duration-base) var(--ease-krik-out);
 }
@@ -307,6 +397,8 @@
   .wicket-wash,
   .animate-moment-pop,
   .animate-rain,
+  .animate-walk,
+  .walk-lane *,
   .animate-breath,
   .animate-spin-slow {
     animation: none !important;

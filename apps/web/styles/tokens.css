@@ -65,6 +65,16 @@
   --team-mum: #1652b8;
   --team-kol: #9c3508;
   --team-other: #2b3240;
+  /* The wicket walk's two figures (DESIGN.md Motion): a sad batter and, on a duck, a duck in
+     batting kit. Same in both themes, since they walk on the team-coloured score card. */
+  --figure-kit: #ffffff;
+  --figure-helmet: #14213d;
+  --figure-skin: #d9a27a;
+  --figure-bat: #c8955a;
+  --figure-tear: #8fd3ff;
+  --figure-duck: #ffd23f;
+  --figure-beak: #f28c28;
+  --figure-line: #14213d;
   /* Google's brand colours, only for its G in "Continue with Google" (their branding rules). */
   --brand-google-blue: #4285f4;
   --brand-google-green: #34a853;

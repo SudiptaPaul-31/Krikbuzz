@@ -269,6 +269,7 @@ Motion is the engagement layer, and it only fires on cricket.
 | Wicket | Header background crossfades to wicket at 16% mix for 1.2s, "WICKET" label + dismissal line appear under the score, optional `navigator.vibrate(60)` | slow in, slow out |
 | Big moment (wicket, four, six) | A 64px tile in the outcome colour with a large W, 4 or 6 rises (12px, scale 0.6 → 1) and fades in on the right of the score card beside the batters, holds, then fades as it grows to 1.08. Never over the score, target or over strip; full header only, hidden from screen readers | 1.2s, ease-out |
 | Boundary rain (four, six) | 24 small tiles (22–40px) with the same 4 or 6, filled in the four, six, accent and both team colours, fall once from above the screen to below it, each drifting a little and turning up to 35°, staggered over 0.45s. Taps pass through; hidden from screen readers; not shown at all under reduced motion | about 1.7s each, 2.6s in all |
+| Wicket walk | The out batter, a small drawn figure (helmet, white kit, bat dragging, a frown and falling tears), walks once along the top of the over track from left to right, bobbing with each step. Out for 0 (a duck), a duck in a helmet and pads, bat under its wing, waddles the track instead. Figure colours are the `--figure-*` tokens, the same in both themes. Taps pass through; hidden from screen readers; not shown at all under reduced motion | 3.2s, linear |
 | Commentary ready | Skeleton line crossfades to text | base |
 | Over ends | Pips flash once to ink, then reset to empty; over-end row appears with runs in the over | slow |
 | Prediction locks | The countdown bar on the Predict card empties and the buttons dim to locked state | linear to lock |
@@ -438,7 +439,7 @@ The score size never scales up past 44px on large screens; the header grows wide
 
 - Add gradients, glows, neon shadows, glassmorphism or blurred blobs.
 - Use purple, teal-to-pink or any "AI" gradient, or sparkle ✨ icons for AI features. AI commentary is marked only by a small "AI" label in muted when the user opens a row's detail.
-- Use emoji, trophies, confetti, flames or fake urgency ("Hurry!") to drive engagement. The one exception is the boundary rain (Motion), which is made of the 4 or 6 itself, fires only on a live boundary and never loops.
+- Use emoji, trophies, confetti, flames or fake urgency ("Hurry!") to drive engagement. The exceptions are the boundary rain and the wicket walk (Motion): each is made of the cricket moment itself, fires only when that moment arrives live, plays once and is skipped under reduced motion.
 - Put cards inside cards, or turn feed rows into cards.
 - Use more than one font family, or mono fonts for scores.
 - Use icons outside the eight in the Icons section, coloured icons, or icons in tabs, headings and empty states.
