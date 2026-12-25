@@ -9,6 +9,7 @@ export type RateLimitScope =
   | 'chat'
   | 'ask'
   | 'predictions'
+  | 'forecast'
   | 'simulate'
   | 'get:ip'
   | 'google:ip'

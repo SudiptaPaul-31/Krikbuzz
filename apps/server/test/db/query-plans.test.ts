@@ -110,6 +110,21 @@ describe.skipIf(!hasTestDatabase)(`query plans on balls (${SKIP_REASON})`, () =>
     expect(seqScansOnBalls(n)).toEqual([]);
   });
 
+  it('earlier results (/results): an index range over the last few games', async () => {
+    // The same SQL as results/repo.ts `inningsEnds`: games 203 to 207 before current game 208.
+    const res = await t.migrate.query(
+      `EXPLAIN (FORMAT JSON)
+       SELECT DISTINCT ON (game_no, innings) game_no, innings, batting_team_id, score,
+              seq AS last_seq, min(seq) OVER (PARTITION BY game_no) AS first_seq
+         FROM balls
+        WHERE match_id = $1 AND game_no < $2 AND game_no >= $3
+        ORDER BY game_no DESC, innings, seq DESC`,
+      ['demo', 208, 203],
+    );
+    const n = nodes((res.rows[0]['QUERY PLAN'] as Array<{ Plan: PlanNode }>)[0]!);
+    expect(seqScansOnBalls(n)).toEqual([]);
+  });
+
   it('my predictions (/predictions/me): the unique key, not the whole table', async () => {
     // The same builder as predictions/repo.ts `findMine` (scope=all).
     const q = db

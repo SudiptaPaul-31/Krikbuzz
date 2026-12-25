@@ -6,11 +6,14 @@ import type { MatchState } from '@krikbuzz/shared';
 import { useEffect, useMemo, useState } from 'react';
 import { useForcedState } from '@/lib/forced-state';
 import { loadScorecard, type SavedScorecard } from '@/lib/offline-store';
+import { inningsOvers } from '@/lib/over-charts';
 import { inningsCards, type InningsCard } from '@/lib/scorecard';
 import type { GameBalls } from '@/lib/use-game-balls';
 import { useMatchView } from '@/lib/use-match-feed';
 import type { MatchStore, MatchView } from '@/stores/match-store';
 import { Segmented } from '../ui/Segmented';
+import { EarlierGames } from './EarlierGames';
+import { OverCharts } from './OverCharts';
 
 const selectState = (v: MatchView) => v.state;
 const selectStatus = (v: MatchView) => v.connection.status;
@@ -47,6 +50,16 @@ export function ScorecardPanel({
   const state: MatchState | null = fromSaved ? saved.state : liveState;
   const balls = fromSaved ? saved.balls : game.balls;
   const cards = useMemo(() => (balls ? inningsCards(balls, state) : []), [balls, state]);
+  const series = useMemo(
+    () =>
+      balls && state
+        ? inningsOvers(balls, state.game, {
+            1: cards.find((c) => c.innings === 1)?.team ?? null,
+            2: cards.find((c) => c.innings === 2)?.team ?? null,
+          })
+        : [],
+    [balls, state, cards],
+  );
 
   const [picked, setPicked] = useState<1 | 2 | null>(null);
   const shown =
@@ -91,6 +104,8 @@ export function ScorecardPanel({
         />
       ) : null}
       <InningsTables card={shown} />
+      <OverCharts series={series} shown={shown.innings} />
+      {offline ? null : <EarlierGames matchId={matchId} game={state.game} />}
     </div>
   );
 }

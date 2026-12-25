@@ -29,6 +29,9 @@
   --four: #0b7a4b;
   --six: #8a5a00;
   --elevation-raised: 0 8px 24px rgb(16 20 26 / 0.12);
+  /* Graph series per team (DESIGN.md Graphs), checked with the dataviz palette validator. */
+  --chart-mum: #1652b8;
+  --chart-kol: #9c3508;
 }
 
 :root[data-theme='night'] {
@@ -48,6 +51,9 @@
   --four: #3ccf8e;
   --six: #f2c14e;
   --elevation-raised: 0 10px 30px rgb(0 0 0 / 0.55);
+  /* Lighter steps of the team hues: the day ones fall below 3:1 on the night surface. */
+  --chart-mum: #5b8ff0;
+  --chart-kol: #e0773f;
 }
 
 :root {

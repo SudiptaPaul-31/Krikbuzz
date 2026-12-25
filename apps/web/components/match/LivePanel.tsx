@@ -3,19 +3,23 @@
 // between them.
 import { useMemo } from 'react';
 import { useForcedState } from '@/lib/forced-state';
+import type { GameBalls } from '@/lib/use-game-balls';
 import { useMatchView } from '@/lib/use-match-feed';
 import { feedItems, type MatchStore, type MatchView } from '@/stores/match-store';
 import { Icon } from '../ui/Icon';
 import { BallRow, EventRow } from './FeedRow';
+import { KeyStats } from './KeyStats';
 
 const selectBalls = (v: MatchView) => v.balls;
 const selectEvents = (v: MatchView) => v.events;
 const selectStatus = (v: MatchView) => v.connection.status;
+const selectState = (v: MatchView) => v.state;
 
-export function LivePanel({ store }: { store: MatchStore }) {
+export function LivePanel({ store, game }: { store: MatchStore; game: GameBalls }) {
   const balls = useMatchView(store, selectBalls);
   const events = useMatchView(store, selectEvents);
   const status = useMatchView(store, selectStatus);
+  const state = useMatchView(store, selectState);
   const forced = useForcedState();
   const real = useMemo(() => feedItems({ balls, events }), [balls, events]);
   const items = forced ? [] : real;
@@ -65,14 +69,21 @@ export function LivePanel({ store }: { store: MatchStore }) {
   }
 
   return (
-    <ol aria-label="Ball by ball" className="px-4 sm:px-6">
-      {items.map((item) =>
-        item.kind === 'ball' ? (
-          <BallRow key={`b${item.ball.seq}`} ball={item.ball} pending={item.ball.seq === newest} />
-        ) : (
-          <EventRow key={`e${item.event.type}${item.event.atSeq}`} event={item.event} />
-        ),
-      )}
-    </ol>
+    <div className="px-4 sm:px-6">
+      <KeyStats balls={game.balls} state={state} />
+      <ol aria-label="Ball by ball">
+        {items.map((item) =>
+          item.kind === 'ball' ? (
+            <BallRow
+              key={`b${item.ball.seq}`}
+              ball={item.ball}
+              pending={item.ball.seq === newest}
+            />
+          ) : (
+            <EventRow key={`e${item.event.type}${item.event.atSeq}`} event={item.event} />
+          ),
+        )}
+      </ol>
+    </div>
   );
 }

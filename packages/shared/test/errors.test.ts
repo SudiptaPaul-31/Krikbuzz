@@ -48,6 +48,7 @@ describe('error codes', () => {
     EMAIL_TAKEN: 409,
     PREDICTION_EXISTS: 409,
     OVER_LOCKED: 409,
+    FORECAST_CLOSED: 409,
     PAYLOAD_TOO_LARGE: 413,
     UNSUPPORTED_MEDIA_TYPE: 415,
     MESSAGE_BLOCKED: 422,
@@ -58,9 +59,9 @@ describe('error codes', () => {
     AI_UNAVAILABLE: 503,
   };
 
-  it('matches API §6 exactly (21 codes, same statuses)', () => {
+  it('matches API §6 exactly (22 codes, same statuses)', () => {
     expect(ERROR_HTTP_STATUS).toEqual(apiTable);
-    expect(ErrorCode.options).toHaveLength(21);
+    expect(ErrorCode.options).toHaveLength(22);
   });
 
   it('only uses 4xx and 5xx statuses', () => {

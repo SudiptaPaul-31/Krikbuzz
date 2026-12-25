@@ -331,6 +331,25 @@ CREATE INDEX predictions_scored_idx ON predictions (match_id, user_id)
 - `locked` from the PRD lifecycle is **derived, not stored**: an `open` prediction is locked once its over has a ball. Storing it would mean a write per prediction at every over start.
 - `predictions_open_over_idx` is partial, so it only ever holds the few hundred open rows; the over-end `UPDATE` touches exactly those.
 
+**Fan forecast** (migration 0005, API §4.12): one pick per fan per game.
+
+```sql
+CREATE TABLE forecasts (
+  match_id   text        NOT NULL REFERENCES matches(id),
+  game_no    integer     NOT NULL,
+  user_id    uuid        NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  team_id    text        NOT NULL REFERENCES teams(id),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT forecasts_pkey PRIMARY KEY (match_id, game_no, user_id),
+  CONSTRAINT forecasts_game_check CHECK (game_no >= 1)
+);
+CREATE INDEX forecasts_tally_idx ON forecasts (match_id, game_no, team_id);
+```
+
+- The primary key is the "one vote per fan per game" invariant; changing a pick is an upsert on it.
+- "Only in the first innings" is checked inside the same statement as the write (§5.9), not before it.
+
 ### 4.6 Chat
 
 ```sql
@@ -396,6 +415,8 @@ The primary key makes summary generation idempotent: a retried job does `INSERT 
 | `chat_messages_feed_idx` (partial) | `GET /chat?before=` | Keyset page in one index scan |
 | `users_email_key` | Login, signup 409 | |
 | `push_subscriptions_endpoint_key` | Upsert on subscribe | |
+| `forecasts_pkey` | One vote per fan per game, `mine` lookup | Constraint and lookup in one |
+| `forecasts_tally_idx` | Forecast tally `GROUP BY team_id` | Index-only count for one game |
 
 No other indexes. Every new index needs a query in §5 that uses it and an `EXPLAIN` in the PR.
 
@@ -636,6 +657,39 @@ Cricket accounting rules encoded above: byes and leg byes are not charged to the
 are not bowler wickets; wides are not balls faced; no-balls are. A game is ~250 rows, so these
 aggregates finish in well under a millisecond on `balls_over_idx`.
 
+### 5.9 Fan forecast vote (API §4.12)
+
+```sql
+WITH s AS (
+  SELECT game_no, innings FROM match_state WHERE match_id = $match FOR SHARE
+)
+INSERT INTO forecasts (match_id, game_no, user_id, team_id)
+SELECT $match, s.game_no, $user, $team FROM s
+ WHERE s.innings = 1 AND s.game_no = $game
+ON CONFLICT (match_id, game_no, user_id)
+  DO UPDATE SET team_id = EXCLUDED.team_id, updated_at = now()
+RETURNING game_no;
+```
+
+`FOR SHARE` waits for a ball transaction in flight (it holds `match_state` `FOR UPDATE`, §5.1), so a
+vote racing the first ball of innings 2 sees the new innings and inserts nothing: no row returned
+means 409 `FORECAST_CLOSED`. The tally is
+`SELECT team_id, count(*) FROM forecasts WHERE match_id = $m AND game_no = $g GROUP BY team_id`.
+
+### 5.10 Earlier results (API §4.13)
+
+```sql
+SELECT DISTINCT ON (game_no, innings) game_no, innings, batting_team_id, score,
+       seq AS last_seq, min(seq) OVER (PARTITION BY game_no) AS first_seq
+  FROM balls
+ WHERE match_id = $match AND game_no < $current AND game_no >= $current - $limit
+ ORDER BY game_no DESC, innings, seq DESC;
+```
+
+The last ball of each innings carries the final scoreboard in `score`; the window gives the game's
+first `seq`, so the client can replay a past game by range on `balls_pkey`.
+At most 10 games × ~250 rows are read on `balls_over_idx` (checked in `test/db/query-plans.test.ts`).
+
 ---
 
 ## 6. Concurrency and consistency summary
@@ -687,10 +741,11 @@ GRANT SELECT                 ON teams, players                                  
 GRANT SELECT, INSERT, UPDATE ON users, matches, match_state, balls, predictions,
                                 chat_messages, innings_summaries, push_subscriptions TO krikbuzz_app;
 GRANT DELETE                 ON users, push_subscriptions, balls                 TO krikbuzz_app;  -- account deletion, dead endpoints, retention
+GRANT SELECT, INSERT, UPDATE, DELETE ON forecasts                                 TO krikbuzz_app;  -- migration 0005
 GRANT EXECUTE ON FUNCTION bucket_for(integer), bucket_rank(text), bucket_points(text, text) TO krikbuzz_app, krikbuzz_ai_ro;
 
 GRANT SELECT ON teams, players, matches, match_state, balls, innings_summaries TO krikbuzz_ai_ro;
--- No access to users, predictions, chat_messages or push_subscriptions.
+-- No access to users, predictions, forecasts, chat_messages or push_subscriptions.
 
 ALTER ROLE krikbuzz_app   SET statement_timeout = '5s';
 ALTER ROLE krikbuzz_app   SET lock_timeout = '2s';
@@ -744,6 +799,7 @@ A separate `pnpm seed:game` fixture writes one complete, deterministic game used
 | `chat_messages` visible / removed | 30 days | Daily batch delete |
 | `chat_messages` blocked | 30 days (audit window) | Same job |
 | `innings_summaries` | Follows `balls` | Same job |
+| `forecasts` | Follows `balls` | Same job: votes of pruned games go with them |
 | `push_subscriptions` | Until 404/410 from the push service | Deleted on send failure |
 | `users` | Until the user deletes the account | Cascades to predictions and subscriptions; chat keeps `author_name` with `user_id = NULL` |
 

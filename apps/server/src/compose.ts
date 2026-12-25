@@ -40,6 +40,12 @@ import { createRecheckQueue } from './modules/chat/recheck.js';
 import { createChatService, type Moderator } from './modules/chat/service.js';
 import { createPredictionsRepo } from './modules/predictions/repo.js';
 import { predictionsRoutes } from './modules/predictions/routes.js';
+import { createForecastRepo } from './modules/forecast/repo.js';
+import { forecastRoutes } from './modules/forecast/routes.js';
+import { createForecastService } from './modules/forecast/service.js';
+import { createResultsRepo } from './modules/results/repo.js';
+import { resultsRoutes } from './modules/results/routes.js';
+import { createResultsService } from './modules/results/service.js';
 import { createPredictionsService } from './modules/predictions/service.js';
 import { createLeaderboardRepo } from './modules/leaderboard/repo.js';
 import { leaderboardRoutes } from './modules/leaderboard/routes.js';
@@ -185,6 +191,15 @@ export function composeApi(deps: ApiDeps) {
       matchesRoutes({ service: matches, limiter }),
       ballsRoutes({ service: ballsService, limiter }),
       predictionsRoutes({ service: predictions, auth, limiter }),
+      forecastRoutes({
+        service: createForecastService({ repo: createForecastRepo(deps.db), matches }),
+        auth,
+        limiter,
+      }),
+      resultsRoutes({
+        service: createResultsService({ repo: createResultsRepo(deps.db), matches }),
+        limiter,
+      }),
       leaderboardRoutes({ service: leaderboard, auth, limiter }),
       chatRoutes({ service: chat, auth, limiter }),
       summaryRoutes({

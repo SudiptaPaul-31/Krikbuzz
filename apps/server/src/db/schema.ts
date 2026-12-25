@@ -349,6 +349,30 @@ export const predictions = pgTable(
   ],
 );
 
+/** The fan forecast (DATABASE §4.5b): one pick per fan per game, changeable in innings 1. */
+export const forecasts = pgTable(
+  'forecasts',
+  {
+    matchId: text('match_id')
+      .notNull()
+      .references(() => matches.id),
+    gameNo: integer('game_no').notNull(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    teamId: text('team_id')
+      .notNull()
+      .references(() => teams.id),
+    createdAt: createdAt(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ name: 'forecasts_pkey', columns: [t.matchId, t.gameNo, t.userId] }),
+    check('forecasts_game_check', sql`${t.gameNo} >= 1`),
+    index('forecasts_tally_idx').on(t.matchId, t.gameNo, t.teamId),
+  ],
+);
+
 // ---------------------------------------------------------------------------
 // 4.6 Chat
 // ---------------------------------------------------------------------------

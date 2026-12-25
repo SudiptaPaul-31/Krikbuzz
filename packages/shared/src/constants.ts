@@ -82,6 +82,7 @@ export const RATE_LIMITS = {
   CHAT_PER_USER: { limit: 5, windowMs: 10_000 },
   ASK_PER_USER: { limit: 10, windowMs: MINUTE },
   PREDICTIONS_PER_USER: { limit: 30, windowMs: MINUTE },
+  FORECAST_PER_USER: { limit: 10, windowMs: MINUTE },
   SIMULATE_PER_USER: { limit: 60, windowMs: MINUTE },
   GET_PER_IP: { limit: 3000, windowMs: MINUTE },
 } as const satisfies Record<string, RateLimitRule>;

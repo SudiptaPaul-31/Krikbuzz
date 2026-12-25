@@ -218,3 +218,24 @@ export type MatchMessage =
 /** Everything a fan's socket can receive so far. Later tasks add commentary and summaries. */
 export type ServerMessage =
   MatchMessage | ChatEventMessage | PredictionResultMessage | SnapshotMessage | PongMessage;
+
+/** API §4.12: the fan forecast for the current game. Every figure is a count of real votes. */
+export interface Forecast {
+  game: number;
+  /** Votes are taken during the first innings only. */
+  open: boolean;
+  teams: Array<{ team: TeamRef; votes: number }>;
+  total: number;
+  /** The signed-in fan's pick, or null (also when signed out). */
+  mine: string | null;
+}
+
+/** API §4.13: a finished game, from its last ball in each innings. */
+export interface GameResultCard {
+  game: number;
+  /** The game's first and last ball `seq`: `GET /balls?since=from-1` replays the whole game. */
+  seqs: { from: number; to: number };
+  innings: Array<{ team: TeamRef; runs: number; wickets: number; overs: string }>;
+  /** "MUM won by 6 wickets", "KOL won by 12 runs" or "The match was tied". */
+  result: string;
+}

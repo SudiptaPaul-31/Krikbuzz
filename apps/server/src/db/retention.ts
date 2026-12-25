@@ -80,6 +80,10 @@ export function createRetention(o: RetentionOptions) {
           sql`DELETE FROM innings_summaries WHERE match_id = ${o.matchId} AND game_no < ${before}`,
         );
         summaries = s.rowCount ?? 0;
+        // Votes of the pruned games go with them (DATABASE §9.3).
+        await o.db.execute(
+          sql`DELETE FROM forecasts WHERE match_id = ${o.matchId} AND game_no < ${before}`,
+        );
       }
       const run = { chat, balls, summaries, throughGame: balls > 0 ? before! - 1 : null };
       if (chat || balls || summaries) o.logger.info(run, 'retention pruned old rows');

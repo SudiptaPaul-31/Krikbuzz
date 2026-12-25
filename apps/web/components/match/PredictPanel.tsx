@@ -11,6 +11,7 @@ import { signOut, type Session } from '@/lib/session';
 import { useMatchView } from '@/lib/use-match-feed';
 import { currentOver, type MatchStore, type MatchView } from '@/stores/match-store';
 import { Icon } from '../ui/Icon';
+import { ForecastCard } from './ForecastCard';
 import { LeaderboardPanel } from './LeaderboardPanel';
 
 const BUCKETS: Array<{ bucket: Bucket; label: string; range: string }> = [
@@ -235,6 +236,7 @@ export function PredictPanel({
         ) : null}
       </section>
 
+      <ForecastCard matchId={matchId} store={store} session={session} />
       <LeaderboardPanel matchId={matchId} store={store} session={session} />
     </div>
   );

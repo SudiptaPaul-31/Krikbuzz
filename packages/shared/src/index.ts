@@ -7,6 +7,7 @@ export * from './schemas/predictions.js';
 export * from './schemas/chat.js';
 export * from './schemas/ai.js';
 export * from './schemas/push.js';
+export * from './schemas/forecast.js';
 export * from './constants.js';
 export * from './text.js';
 export * from './predictions/buckets.js';

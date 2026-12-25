@@ -36,6 +36,13 @@
       "when": 1798094530893,
       "tag": "0004_google_two_factor",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798173262399,
+      "tag": "0005_fan_forecast",
+      "breakpoints": true
     }
   ]
 }

@@ -51,6 +51,9 @@ the OpenAPI document is generated from it.
 | GET | `/api/matches/:id/chat` | — | Recent chat | PRD |
 | POST | `/api/matches/:id/ask` | user | Ask the match | PRD |
 | GET | `/api/matches/:id/summary` | — | AI innings summary | PRD |
+| GET | `/api/matches/:id/forecast` | optional | Fan forecast: real vote counts per team (1.4) | Added |
+| POST | `/api/matches/:id/forecast` | user | Back a team to win this game (1.4) | Added |
+| GET | `/api/matches/:id/results` | — | Earlier games' results (1.4) | Added |
 | POST | `/api/matches/:id/simulate` | admin | Control the simulator | PRD |
 | POST | `/api/push/subscribe` | user | Register for wicket push | PRD |
 | DELETE | `/api/push/subscribe` | user | Unregister | Added |
@@ -828,6 +831,72 @@ only from `ADMIN_EMAILS` and the seed scripts (AUTHENTICATION §9).
 
 ---
 
+### 4.12 Fan forecast (1.4)
+
+Who fans back to win the current game. Every figure is a count of real votes: there is no modelled
+win probability anywhere in the product. One pick per fan per game, changeable while the game is in
+its first innings; votes close when the second innings starts and the tally stays as the fans' call.
+
+#### `GET /api/matches/:id/forecast`
+
+Public; with a token, `mine` is that fan's pick. `Cache-Control: no-store`.
+
+```json
+{
+  "game": 266,
+  "open": true,
+  "teams": [
+    { "team": { "id": "KOL", "name": "Kolkata Comets", "shortName": "KOL" }, "votes": 53 },
+    { "team": { "id": "MUM", "name": "Mumbai Monsoons", "shortName": "MUM" }, "votes": 87 }
+  ],
+  "total": 140,
+  "mine": "MUM"
+}
+```
+
+#### `POST /api/matches/:id/forecast`
+
+Body `{ "teamId": "MUM" }` (strict). 200 with the same body as `GET`. The vote and the "first
+innings of this game" check are one SQL statement that reads `match_state` `FOR SHARE`
+(DATABASE §5.9), so a vote racing the last ball of the innings either lands before it or is refused.
+
+| Status | Code | When |
+|---|---|---|
+| 400 | `VALIDATION_FAILED` | `teamId` is not one of the match's two teams, or extra fields |
+| 401 | `UNAUTHORIZED` | No or bad token |
+| 404 | `MATCH_NOT_FOUND` | Unknown match |
+| 409 | `FORECAST_CLOSED` | The second innings has started |
+| 429 | `RATE_LIMITED` | Over 10 votes a minute |
+
+### 4.13 Earlier results (1.4)
+
+#### `GET /api/matches/:id/results?limit=<n>`
+
+The games finished before the current one, newest first; `limit` 1–10, default 5. Each innings is
+its last ball's scoreboard as stored; the result is worded from the engine's own `gameResult`, as
+the innings summary is. `seqs` is the game's first and last ball: `GET /balls?since=<from - 1>&limit=<to - from + 1>`
+replays the whole game, which the web app uses to show its full scorecard. A game whose balls
+retention has pruned is not listed.
+`Cache-Control: public, max-age=15`.
+
+```json
+{
+  "results": [
+    {
+      "game": 265,
+      "seqs": { "from": 61201, "to": 61449 },
+      "innings": [
+        { "team": { "id": "KOL", "name": "Kolkata Comets", "shortName": "KOL" }, "runs": 192, "wickets": 8, "overs": "20.0" },
+        { "team": { "id": "MUM", "name": "Mumbai Monsoons", "shortName": "MUM" }, "runs": 140, "wickets": 10, "overs": "18.5" }
+      ],
+      "result": "KOL won by 52 runs"
+    }
+  ]
+}
+```
+
+---
+
 ## 5. WebSocket protocol
 
 ### 5.1 Connecting
@@ -1023,6 +1092,7 @@ Frames over 1 KB close the connection with 1009.
 | 409 | `EMAIL_TAKEN` | Signup with an existing email |
 | 409 | `PREDICTION_EXISTS` | Second prediction for the same over |
 | 409 | `OVER_LOCKED` | The over has started or its innings is over |
+| 409 | `FORECAST_CLOSED` | Fan forecast after the first innings (1.4) |
 | 413 | `PAYLOAD_TOO_LARGE` | Body over 10 KB |
 | 415 | `UNSUPPORTED_MEDIA_TYPE` | Body is not JSON |
 | 422 | `MESSAGE_BLOCKED` | Chat moderation rejected the message |
@@ -1050,6 +1120,7 @@ All limits are sliding windows stored in Redis and shared by every instance.
 | `POST /api/matches/:id/ask` | user | 10 / 60 s |
 | `POST /api/matches/:id/predictions` | user | 30 / 60 s (abuse guard; normal use is 1 per over) |
 | `POST /api/matches/:id/simulate` | user | 60 / 60 s |
+| `POST /api/matches/:id/forecast` | user | 10 / 60 s (1.4) |
 | WebSocket connections | client IP | 2,000 concurrent (`WS_MAX_PER_IP`) |
 | All other `GET` routes | client IP | 3,000 / 60 s |
 
@@ -1148,4 +1219,5 @@ nightly, against the live URL.
 |---|---|
 | 1.1 | Account management (`PATCH`/`DELETE /auth/me`, `/auth/password`, `/auth/logout-all`), admin user list and delete, token claims `ver`/`iss`/`aud`, per-account login limit. Additive only |
 | 1.2 | Sign in with Google (`/auth/providers`, `/auth/google/*`), two-step sign-in (`/auth/security`, `/auth/2fa/*`, optional login `code`, two error codes), `confirmEmail` on account deletion, `/passwords/range/:prefix`. Additive only: accounts without two-step sign-in log in as before |
+| 1.4 | Fan forecast (`GET`/`POST /matches/:id/forecast`, error `FORECAST_CLOSED`) and earlier results (`GET /matches/:id/results`). Additive only |
 | 1.0 | Initial contract: PRD §6 routes plus `/auth/me`, `/health/details`, `/push/public-key`, `DELETE /push/subscribe`, `/openapi.json`; optional `nextSince`, `truncatedBefore`, `nextBefore`, `me`; WebSocket `atSeq`, `prediction_result`, `pong` |

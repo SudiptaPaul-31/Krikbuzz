@@ -112,6 +112,7 @@ morning match is light and an evening match dark. The choice is kept on the devi
 | four | #0B7A4B | #3CCF8E | Four chip and row |
 | six | #8A5A00 | #F2C14E | Six chip and row |
 | team MUM / KOL | #1652B8 / #9C3508 | same | The score card while that side bats |
+| chart MUM / KOL | #1652B8 / #9C3508 | #5B8FF0 / #E0773F | Team series in the graphs, forecast bar and result dots |
 
 **Colour fills** (`styles/fills.css`): colour covers whole areas, solid, never as a gradient or a glow.
 
@@ -324,6 +325,7 @@ Each chip has an `aria-label` in words ("Four", "Wicket, caught"). Colour is nev
 - Commentary in body. While pending: one skeleton line (surface-2, 60% width, 3 pulses max).
 - Wicket rows add a second line in small: dismissal (`c Mehta b Sen 48 (31)`).
 - **Over-end row:** full-width hairline-bounded band, label style: `END OF OVER 16 · 11 RUNS · 141/4`. Reads like a scorebook ruling.
+- **Key stats strip** (top of the Live tab): three equal cells split by hairlines, label style title over a title-size tabular figure and a small/muted note. Partnership (`33 (22)`, the two surnames), Last 5 ov (`43/3`, runs an over), then Projected (innings 1, at the current rate) or To win (innings 2, `41 off 30`). All computed in `packages/shared/src/scoring/stats.ts` from the same balls the feed shows; a skeleton until the game's history has loaded.
 - **Innings-summary card:** surface, 16px radius, display headline, three highlights as a numbered list, "AI summary · as of 20.0 overs" in small/muted.
 
 ### Connection pill
@@ -350,6 +352,30 @@ The most "engaging" surface, and still calm.
 - **Selected:** accent fill, on-accent text, a check icon. This is the screen's one accent.
 - **Locked:** buttons at faint, "Locked. Over 17 is underway." Your pick stays outlined in accent.
 - **Result toast:** level 2, display size `+10` or `+3` (ink), small line "Over 17 went for 12". Zero points shows "0 · Over 17 went for 4", no sad faces.
+
+### Fan forecast
+
+Top of the Predict tab, above the leaderboard. Title "Fan forecast: who wins?", with "Open" or "Closed" in small/muted at the right.
+
+- Two team buttons side by side, 64px tall, card radius: team dot, short name, vote count in small/muted, the team's share at 22px semibold on the right. The fan's pick is the accent fill with on-accent text and "Your pick". Disabled (no hover) when signed out or closed.
+- A 8px split bar in the two team chart colours under them, then one sentence in small/muted: "62% of 140 fans back MUM.", "1 fan backs KOL.", "No votes yet. Be the first to call it."
+- Every figure is a count of real votes. Never a modelled win probability, never seeded numbers.
+- Signed out: "Join as a guest to back a team." (the guest link).
+
+### Graphs (Scorecard tab)
+
+Under the innings tables, for the innings shown. Two SVG charts on one 340 × 150 frame, recessive hairline grid, small/muted axis labels, one y-axis each.
+
+- **Runs per over (Manhattan):** one bar per over, 4px rounded tops anchored to the baseline, 2px surface gap; an over in progress is the same colour at 45% opacity. Wickets are 8px wicket-red dots with a 2px surface ring above the bar. Hover or tap shows "Over 7: 12 runs, 1 wicket".
+- **Worm:** each innings' running total as a 2px line in its batting team's chart colour, wicket dots on the line, a crosshair with the over and both totals on hover. A legend with swatch and short name (identity is never colour alone).
+- "Show as table" (a `<details>`) gives every over's runs, wickets and total.
+- Team chart colours are tokens (`--chart-mum`, `--chart-kol`), their own steps per theme, checked with the dataviz palette validator against both surfaces.
+
+### Earlier games (Scorecard tab)
+
+Below the graphs: the last five finished games, newest first, as 224px cards in a row that scrolls sideways with snap. Each card: "GAME 265" in label style, one line per innings (team dot, short name, `192/8 (20.0)` tabular), the result in small accent ink ("KOL won by 52 runs"), and "Full scorecard ›" top right (the card's visible text is its accessible name). Hidden when there is no finished game or the page is offline.
+
+Each card is a button that opens that game's **full scorecard** in a modal dialog: full screen on a phone, 640px wide and 90% tall with the card radius on larger screens, over a dimmed backdrop. Header: "Game 265" in title, the result in small accent ink, and a close button (44px, `close` icon). Body: the same innings toggle, batting and bowling tables, fall of wickets and graphs as the Scorecard tab, built from the game's balls with the same shared scorer. Escape, the close button or a tap on the backdrop closes it, and focus goes back to the card.
 
 ### Leaderboard
 

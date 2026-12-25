@@ -44,7 +44,7 @@ describe.skipIf(!hasTestDatabase)(`migrations and seed (${SKIP_REASON})`, () => 
     const { rows } = await t.migrate.query(
       'SELECT count(*)::int AS n FROM drizzle.__drizzle_migrations',
     );
-    expect(rows[0].n).toBe(5);
+    expect(rows[0].n).toBe(6);
   });
 
   it('creates every table, index, trigger and storage setting from DATABASE.md', async () => {
@@ -55,6 +55,7 @@ describe.skipIf(!hasTestDatabase)(`migrations and seed (${SKIP_REASON})`, () => 
     expect(tables.rows.map((r) => r.relname)).toEqual([
       'balls',
       'chat_messages',
+      'forecasts',
       'innings_summaries',
       'match_state',
       'matches',
@@ -84,6 +85,8 @@ describe.skipIf(!hasTestDatabase)(`migrations and seed (${SKIP_REASON})`, () => 
         'predictions_open_over_idx',
         'predictions_scored_idx',
         'chat_messages_feed_idx',
+        'forecasts_pkey',
+        'forecasts_tally_idx',
         'users_email_key',
         'push_subscriptions_endpoint_key',
       ]),

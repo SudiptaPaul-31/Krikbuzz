@@ -162,7 +162,7 @@ export function MatchCentre({ matchId }: { matchId: string }) {
             className="flex flex-1 flex-col"
           >
             <div key={active} className="animate-tab-in flex flex-1 flex-col">
-              {active === 'live' ? <LivePanel store={store} /> : null}
+              {active === 'live' ? <LivePanel store={store} game={game} /> : null}
               {active === 'scorecard' ? (
                 <ScorecardPanel matchId={matchId} store={store} game={game} />
               ) : null}
