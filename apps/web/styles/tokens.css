@@ -81,6 +81,8 @@
   --figure-duck: #ffd23f;
   --figure-beak: #f28c28;
   --figure-line: #14213d;
+  /* The logo's ball (DESIGN.md Logo): one red in both themes, as in the app icons. */
+  --brand-ball: #ff5a4f;
   /* Google's brand colours, only for its G in "Continue with Google" (their branding rules). */
   --brand-google-blue: #4285f4;
   --brand-google-green: #34a853;

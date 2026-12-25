@@ -672,6 +672,7 @@ Results are only ever copied from real runs. A _TBD_ is better than an estimate.
 
 | Date | Change |
 |---|---|
+| 25 Dec 2026 | A logo: three stumps that double as a runs-per-over chart, with the ball in flight. In the landing and page headers (theme-aware), the app and home-screen icons, the tab icon and the link preview card |
 | 25 Dec 2026 | README: an AI usage log (how the project was built with Claude Code, who decided what, what was caught and how) |
 | 25 Dec 2026 | Match centre extras: a key stats strip on the Live tab (partnership, last 5 overs, projected score or chase), runs-per-over and worm graphs on the Scorecard tab with a table view, an Earlier games strip (`GET /api/matches/:id/results`) whose cards open each past game's full scorecard, and a fan forecast on the Predict tab (`GET`/`POST /api/matches/:id/forecast`, new `forecasts` table, migration 0005) counting real votes only |
 | 24 Dec 2026 | Umpire's signal: on a live wide or no-ball an umpire rises over the over track giving the signal (both arms out for a wide, one for a no-ball) for 2.4 s, skipped under reduced motion |

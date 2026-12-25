@@ -2,12 +2,14 @@
 // The landing page's top bar, hero buttons and footer account row.
 import Link from 'next/link';
 import { signOut, useSession } from '@/lib/session';
+import { Logo } from '../ui/Logo';
 
 export function HomeNav() {
   const session = useSession();
   return (
     <header className="flex h-16 items-center justify-between gap-4">
-      <Link href="/" className="type-title">
+      <Link href="/" className="type-title flex items-center gap-2.5">
+        <Logo size={32} />
         Krikbuzz Live
       </Link>
       {session ? (

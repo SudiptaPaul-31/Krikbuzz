@@ -32,8 +32,15 @@ export default function OpengraphImage() {
         color: '#fff',
       }}
     >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 18, fontSize: 34 }}>
-        <div style={{ width: 18, height: 18, borderRadius: 9, background: '#ff5a4f' }} />
+      <div style={{ display: 'flex', alignItems: 'center', gap: 20, fontSize: 38 }}>
+        {/* The logo, reversed for the blue card: white tile, sea-blue stumps, the red ball. */}
+        <svg width="64" height="64" viewBox="0 0 96 96">
+          <rect width="96" height="96" rx="24" fill="#ffffff" />
+          <rect x="26" y="40" width="11" height="34" rx="5.5" fill="#146c94" />
+          <rect x="42.5" y="30" width="11" height="44" rx="5.5" fill="#146c94" />
+          <rect x="59" y="48" width="11" height="26" rx="5.5" fill="#146c94" />
+          <circle cx="64.5" cy="31" r="8" fill="#ff5a4f" />
+        </svg>
         Krikbuzz Live
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>

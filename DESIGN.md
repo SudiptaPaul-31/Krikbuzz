@@ -247,6 +247,23 @@ anywhere else. A new one goes in this table and that file together, with a reaso
 - Icon-only buttons always carry an `aria-label` ("Send message", "Ask by voice") and a visible tooltip on pointer devices.
 - Phosphor's mic and bell icons are outline drawings; they never switch to the Fill weight to show an "active" state. Show active with text or the accent underline instead.
 
+**Logo.** Three stumps of different heights that double as a runs-per-over chart, with the red
+ball in flight above the shortest: live cricket, told in numbers. A 96-unit square with 24-unit
+corners; stumps 11 wide with round ends at heights 34, 44 and 26; the ball an 8-unit-radius
+circle.
+
+- In the app (`components/ui/Logo.tsx`) it is drawn from tokens: tile `accent`, stumps `on-accent`,
+  ball `brand-ball` (#FF5A4F in both themes). So it is sea blue with white stumps by day and ocean
+  blue with dark stumps at night.
+- Shown at 32px in the landing top bar and 20px beside "Krikbuzz Live" in the page header of
+  sign-in, sign-up, account, admin and privacy. Always next to the wordmark and decorative
+  (`aria-hidden`); the text names the link.
+- App icons (`public/icons/`) are rendered from `public/brand/logo.svg`, the day version: rounded
+  tile for the 192 and 512 icons, full-bleed square for the Apple touch icon, and the mark scaled to
+  78% inside the safe zone for the maskable icon.
+- On the link preview card it is reversed: white tile, sea-blue stumps, red ball.
+- Never recolour it, add a gradient or shadow, or put it on the team-coloured score card.
+
 **Brand-mark exception.** "Continue with Google" shows Google's four-colour G, as Google's sign-in
 branding rules require: drawn in `components/auth/GoogleButton.tsx` from the
 `--brand-google-blue/green/yellow/red` tokens, which are used nowhere else. It is the only
@@ -287,7 +304,7 @@ Motion is the engagement layer, and it only fires on cricket.
 
 ### Landing page (`/`)
 
-- Top bar: the "Krikbuzz Live" wordmark alone (no logo dot) and a Sign in button, or the fan's name.
+- Top bar: the logo (32px) beside the "Krikbuzz Live" wordmark, and a Sign in button, or the fan's name.
 - Hero, split on wide screens and stacked on phones: the headline "Every ball, live. Call the next over.", one line of copy, a primary **Watch live** and a secondary **Create an account** button. Beside it the live card: the current match in the batting team's colour (as the scoreboard header), score, overs, chase or run rate, both batters, the bowler and the last six delivery chips, refreshed every 4 s while the tab is visible.
 - "Three ways to play along": a large predictions tile with the one preview (the three run ranges, one picked in the accent), and one smaller panel with chat and Ask as text rows split by a hairline.
 - "Top predictors this game": the top three, softly tinted gold, green and blue, only when someone has points.

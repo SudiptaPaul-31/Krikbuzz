@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Icon } from './Icon';
+import { Logo } from './Logo';
 
 interface PageShellProps {
   title: string;
@@ -23,7 +24,10 @@ export function PageShell({ title, back = false, children }: PageShellProps) {
             <Icon name="back" />
           </Link>
         ) : null}
-        <span className="type-label text-muted">Krikbuzz Live</span>
+        <span className="type-label flex items-center gap-2 text-muted">
+          <Logo size={20} />
+          Krikbuzz Live
+        </span>
       </header>
       <main id="main" className="flex flex-1 flex-col gap-4 py-6">
         <h1 className="type-display">{title}</h1>
