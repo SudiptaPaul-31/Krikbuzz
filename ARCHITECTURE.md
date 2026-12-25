@@ -159,6 +159,8 @@ krikbuzz-live/
 │  │  │  │  ├─ balls/       routes.ts  service.ts  repo.ts  mapper.ts   # row → wire Ball shape
 │  │  │  │  ├─ predictions/ routes.ts  service.ts  repo.ts  scoring.ts
 │  │  │  │  ├─ leaderboard/ routes.ts  service.ts  store.ts             # Redis ZSET + PG fallback
+│  │  │  │  ├─ forecast/    routes.ts  service.ts  repo.ts              # fan forecast: one vote per fan per game
+│  │  │  │  ├─ results/     routes.ts  service.ts  repo.ts              # earlier games' results
 │  │  │  │  ├─ chat/        routes.ts  service.ts  repo.ts  moderation/{local-filter.ts, word-lists.ts}
 │  │  │  │  ├─ ask/         routes.ts  service.ts  tools.ts  planner.ts  answerer.ts
 │  │  │  │  ├─ summary/     routes.ts  service.ts  facts.ts
@@ -302,6 +304,7 @@ the authoritative schema. In summary:
 | `match_state` | Live snapshot incl. `last_ball_over` (the over lock) and `rng_state` | Updated in the ball transaction |
 | `balls` | Append-only ledger; wicket stored as columns; `score` jsonb is the post-ball scoreboard | `PK(match_id, seq)`, cricket-rule `CHECK`s, generated `total_runs` |
 | `predictions` | One per fan per over; `open` / `scored` / `void` | `UNIQUE(user_id, match_id, game_no, innings, over)` |
+| `forecasts` | Fan forecast: who a fan backs to win a game | `PK(match_id, game_no, user_id)`; written only in the first innings, checked in the same statement |
 | `chat_messages` | Chat with moderation status, `author_name` snapshot | Partial keyset index on visible messages |
 | `innings_summaries` | AI summary + 3 highlights | `PK(match_id, game_no, innings)` (idempotent) |
 | `push_subscriptions` | Web Push endpoints | `UNIQUE(endpoint)` |
@@ -472,6 +475,7 @@ If no ball has committed for `2 × interval + 1 s` (6 s at default speed), the l
 - **Rebuild:** on becoming leader, and when the leader's next over finds the `all` ZSET missing (the Lua script returns -1 instead of incrementing an empty key), the leaderboard is rebuilt from `SUM(points)` in Postgres in one `MULTI`. Only the leader writes, on one serial chain, so a rebuild and an over's increments never interleave; a rebuild also marks overs scored in the last 10 minutes as applied, so an over still in flight from a previous leader can't be added twice. `GET /leaderboard` reads Redis when the board exists and otherwise (missing key, Redis down) ranks straight from Postgres; readers never write.
 - **Ranking ties:** points desc, exact hits desc, earliest first prediction asc. The ZSET stores points only; the service takes the top 50 by points from Redis, breaks ties with a small Postgres lookup (exact hits, first prediction time) and caches the ranked result for 2 s. Packing tie-breakers into one floating-point score would be fragile.
 - **Broadcasts:** `leaderboard` (top 20) to everyone, `prediction_result` to each connected predictor.
+- **Fan forecast:** a separate, simpler vote: one pick per fan per game, changeable in the first innings. The upsert reads `match_state` `FOR SHARE` in the same statement, like the prediction insert, so a vote racing the first ball of innings 2 is refused (409 `FORECAST_CLOSED`) rather than slipping in. Counts are read straight from Postgres (`forecasts_tally_idx`); no Redis projection, since the page re-reads it every 20 s ([DATABASE.md §5.9](DATABASE.md)).
 
 ---
 
@@ -565,6 +569,8 @@ WebSocket message; this section covers only how the API layer is built.
 | `GET /api/matches`, `/:id`, `/:id/balls` | matches, balls | `validate` |
 | `POST /api/matches/:id/predictions`, `GET …/predictions/me` | predictions | `requireAuth`, `validate` |
 | `GET /api/matches/:id/leaderboard` | leaderboard | optional auth (for `me`) |
+| `GET/POST /api/matches/:id/forecast` | forecast | optional auth on GET; `requireAuth`, `rateLimit(user)`, `validate` on POST |
+| `GET /api/matches/:id/results` | results | `validate` |
 | `POST/GET /api/matches/:id/chat` | chat | `requireAuth` + limiter on POST |
 | `POST /api/matches/:id/ask` | ask | `requireAuth`, `rateLimit(user)` |
 | `GET /api/matches/:id/summary` | summary | `validate` |

@@ -35,15 +35,16 @@ AI answers only from the match's real data.
 9. [API in five minutes](#api-in-five-minutes)
 10. [Design decisions](#design-decisions)
 11. [AI features and how they stay honest](#ai-features-and-how-they-stay-honest)
-12. [Testing and results](#testing-and-results)
-13. [Deployment](#deployment)
-14. [Scaling to 100,000 fans](#scaling-to-100000-fans)
-15. [Project structure](#project-structure)
-16. [Documentation map](#documentation-map)
-17. [Glossary](#glossary)
-18. [Keeping this README current](#keeping-this-readme-current)
-19. [Known limits](#known-limits)
-20. [Changelog](#changelog)
+12. [AI usage log](#ai-usage-log)
+13. [Testing and results](#testing-and-results)
+14. [Deployment](#deployment)
+15. [Scaling to 100,000 fans](#scaling-to-100000-fans)
+16. [Project structure](#project-structure)
+17. [Documentation map](#documentation-map)
+18. [Glossary](#glossary)
+19. [Keeping this README current](#keeping-this-readme-current)
+20. [Known limits](#known-limits)
+21. [Changelog](#changelog)
 
 ---
 
@@ -377,6 +378,59 @@ never wrong. Details: [AGENTS.md](AGENTS.md).
 
 ---
 
+## AI usage log
+
+How AI was used to **build** this project (the AI features inside the product are the section
+above). The short version: Claude wrote most of the code and documents; the owner decided what to
+build, how it should look and what was good enough, set up every account, and approved every push.
+
+**Tools.** Claude Code in the Claude desktop app, on Claude Opus 5.5, for the whole build: planning,
+code, tests, documents, browser checks and deployment commands. No other AI tool was used.
+
+**How the work was run.**
+
+1. **Documents first (21–22 Dec).** From the brief, Claude drafted the requirements and design set
+   (PRD, API, ARCHITECTURE, DATABASE, DESIGN, PLAN, AGENTS and the rest). The owner reviewed them,
+   and they became the contract the code is checked against.
+2. **One plan task at a time (22–24 Dec).** The owner started each PLAN.md task ("start task 4.3");
+   Claude built it with tests, ran the checks, ticked PLAN.md and updated the README. Each task was
+   committed and pushed before the next began.
+3. **Show before push (24–25 Dec).** For anything visible, Claude ran the app locally, checked it
+   in a browser at phone size, and showed the owner. Nothing was committed until the owner said
+   "push it".
+
+| Area | What Claude did | What the owner did |
+|---|---|---|
+| Requirements and docs | Drafted every Markdown document and kept them in step with the code | Set scope and priorities, reviewed, asked for changes |
+| Backend, database, realtime | Wrote the server, SQL, migrations, WebSocket hub and simulator, with tests | Chose to keep it free to run (no paid AI, no paid hosting upgrade) |
+| Web app and UI | Built the screens, themes and animations; checked contrast and accessibility | Picked the look: the black and ocean-blue night theme, the daylight theme and auto switching, and the cricket animations (boundary rain, wicket walk, umpire's signals). Rejected generic "AI-looking" designs |
+| Features after the plan | Built the guest sign-in, Google sign-in, two-step sign-in, emoji picker, key stats, graphs, earlier games and fan forecast | Asked for each one and approved it |
+| Deployment and operations | Wrote the build and deploy setup, ran the load tests and checked each deploy | Created and owns the Railway, Google Cloud and UptimeRobot accounts; typed every secret into Railway themself (Claude never saw them) |
+| Review and testing | Ran unit, contract, realtime, concurrency, browser and accessibility tests before every push | Tested on their own Android phone and in the browser; reported bugs from screenshots |
+
+**What Claude got wrong, and how it was caught.** AI output was never trusted unchecked. Some real
+examples:
+
+- The first colour themes looked generic; the owner rejected them and picked palettes from Color Hunt.
+- The night-mode chart colours failed a contrast check, so lighter shades were chosen and checked again.
+- The umpire animation sat off-centre; the owner spotted it in a screenshot.
+- A past game's scorecard showed "Innings 1" instead of the team name; found in the browser check.
+- Accessibility tests caught a sideways-scrolling row keyboard users couldn't reach, and a button
+  whose spoken name didn't match its text.
+- Test chat messages leaked into the owner's local copy; the tests were moved to their own database.
+
+**Limits, stated plainly.**
+
+- **AI is off on the live site.** The owner chose not to pay for Claude API credit, so production
+  runs on the template and rule fallbacks. The Claude path is built and tested with a scripted
+  Claude.
+- **The live AI evals (`pnpm eval:ai -- --live`) were not run** because they cost money. The
+  offline evals are in [Testing and results](#testing-and-results).
+- Every file can be explained by the owner: [WALKTHROUGH.md](WALKTHROUGH.md) maps the walkthrough
+  questions to the files that answer them.
+
+---
+
 ## Testing and results
 
 ### Running the tests
@@ -618,6 +672,7 @@ Results are only ever copied from real runs. A _TBD_ is better than an estimate.
 
 | Date | Change |
 |---|---|
+| 25 Dec 2026 | README: an AI usage log (how the project was built with Claude Code, who decided what, what was caught and how) |
 | 25 Dec 2026 | Match centre extras: a key stats strip on the Live tab (partnership, last 5 overs, projected score or chase), runs-per-over and worm graphs on the Scorecard tab with a table view, an Earlier games strip (`GET /api/matches/:id/results`) whose cards open each past game's full scorecard, and a fan forecast on the Predict tab (`GET`/`POST /api/matches/:id/forecast`, new `forecasts` table, migration 0005) counting real votes only |
 | 24 Dec 2026 | Umpire's signal: on a live wide or no-ball an umpire rises over the over track giving the signal (both arms out for a wide, one for a no-ball) for 2.4 s, skipped under reduced motion |
 | 24 Dec 2026 | Wicket walk: on a live wicket the out batter, crying, walks once along the over track; out for a duck, a duck in batting kit waddles it instead (3.2 s, skipped under reduced motion) |

@@ -467,10 +467,11 @@ Run at the end of each day against the **live URL**. A failed gate is fixed befo
 #### [ ] 6.1 Code freeze at 4 PM IST
 Only documentation and bug-fix commits after this point.
 
-#### [ ] 6.2 Documentation complete
+#### [x] 6.2 Documentation complete
 - README: live link, demo login, every Progress row, Results tables, screenshots or a GIF, Known limits, Changelog.
 - ARCHITECTURE: diagrams match what shipped; trade-offs section reviewed.
 - Every doc cross-checked against the code (routes, env vars, tables).
+- **Done 25 Dec:** README AI usage log added; ARCHITECTURE, API, DATABASE and DESIGN updated for the fan forecast, results and past-game scorecards.
 
 #### [ ] 6.3 Operations ready
 - Uptime monitor on `/api/health` and `/api/health/details` every 5 min with email alerts.
